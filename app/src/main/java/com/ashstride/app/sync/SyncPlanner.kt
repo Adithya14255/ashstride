@@ -75,12 +75,42 @@ object SyncPlanner {
         return fromMs + (offset / sliceMs) * sliceMs
     }
 
-    /** Real ratio of the imported history, used when the primary source writes steps but no distance. */
+    /**
+     * The step app's own stride, measured over the 500 imported days (total km / total steps = 0.000770, every day between
+     * 0.00070 and 0.00087). The imported history and the step app's screen use this model.
+     */
     const val KM_PER_STEP = 0.00077
 
-    /** Distance for a day: the source's own figure when it has one, otherwise an estimate from the steps. */
-    fun kmOrEstimate(steps: Int, km: Double): Double =
-        if (km > 0.0 || steps <= 0) km else steps * KM_PER_STEP
+    /**
+     * Distance for a day: whichever is larger, the source's own distance records or the steps times the step app's stride.
+     * Step apps often write less distance to Health Connect than they show (partial GPS sessions, overlapping records), and a
+     * day's distance should not read lower than the step app shows, so Health Connect's figure can raise it but never undercut it.
+     */
+    fun kmOrEstimate(steps: Int, km: Double, bucketSteps: List<Int> = emptyList()): Double =
+        if (steps <= 0) km else maxOf(km, modelKm(steps, bucketSteps))
+
+    /**
+     * Jogging stride, fitted to two days of the step app's own figures (walking stride fixed at [KM_PER_STEP]):
+     * 51,764 steps with a 5 km jog = 42.05 km, and 52,651 steps with a 10 km jog = 44.4 km. The two days give 1.25 m and
+     * 1.37 m; 1.3 m reproduces both within 0.3 km.
+     */
+    const val JOG_KM_PER_STEP = 0.0013
+
+    /** A 15-minute bucket with at least this many steps (130 a minute) is treated as jogging; brisk walking rarely goes above that. */
+    const val JOG_BUCKET_STEPS = 1_950
+
+    /**
+     * The step app's model of a day's distance: steps in jogging buckets at a jogging stride, every other step at the
+     * walking stride. [bucketSteps] are the day's 15-minute step buckets (only the current and previous week are kept, so
+     * older days come out as plain walking). The jog steps can never exceed the day's total.
+     */
+    fun modelKm(daySteps: Int, bucketSteps: List<Int>): Double {
+        if (daySteps <= 0) return 0.0
+        var jog = 0
+        for (b in bucketSteps) if (b >= JOG_BUCKET_STEPS) jog += b
+        val jogSteps = minOf(jog, daySteps)
+        return jogSteps * JOG_KM_PER_STEP + (daySteps - jogSteps) * KM_PER_STEP
+    }
 
     /** Aggregate minus manual entries. The aggregate API de-duplicates sources but cannot exclude manual records itself. */
     fun netSteps(aggregate: Long, manual: Long): Int = (aggregate - manual).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()

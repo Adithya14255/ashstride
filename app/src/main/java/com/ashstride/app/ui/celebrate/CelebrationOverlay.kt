@@ -60,6 +60,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
         is Celebration.WaypointReached -> Ember
         is Celebration.ChallengeWon -> rimColor(c.challenge.rim)
         is Celebration.ShardsEarned -> Gold
+        is Celebration.FeatEarned -> rimColor(c.record.def.rim)
     }
     val appear = (t.value * 1.8f).coerceIn(0f, 1f)
     val pop = 0.7f + 0.3f * appear
@@ -140,6 +141,31 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
                             ChallengeText.rewardText(c.challenge),
                             color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    is Celebration.FeatEarned -> {
+                        BadgeArt(
+                            kind = BadgeKind.FEAT,
+                            rim = c.record.def.rim,
+                            glyph = c.record.def.glyph,
+                            stitched = false,
+                            badgeSize = 130.dp,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Title("Great feat")
+                        Sub(c.record.def.title)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            c.record.def.description + "  |  +${c.record.def.honor} honor",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            "Honor buys Mender Shards at the shrine.",
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                     is Celebration.ShardsEarned -> {

@@ -375,6 +375,18 @@ class AppModel(private val app: AshstrideApp) {
                 }
             }
             if (!baselined) uiPrefs.setRewardsBaselined(true)
+
+            // A new great feat gets its own moment. The first run records the feats you already have, silently.
+            val featNow = FeatEngine.evaluate(ledgerNow)
+            val ids = featNow.records.map { it.def.id }.toSet()
+            val seenFeats = uiPrefs.seenFeats()
+            if (seenFeats == null) {
+                uiPrefs.setSeenFeats(ids)
+            } else if (!seenFeats.containsAll(ids)) {
+                val fresh = featNow.records.filter { it.def.id !in seenFeats }
+                uiPrefs.setSeenFeats(seenFeats + ids)
+                _celebrations.value = _celebrations.value + fresh.map { Celebration.FeatEarned(it) }
+            }
             if (paid.isNotEmpty()) _celebrations.value = _celebrations.value + paid.map { Celebration.ShardsEarned(it) }
         }
     }

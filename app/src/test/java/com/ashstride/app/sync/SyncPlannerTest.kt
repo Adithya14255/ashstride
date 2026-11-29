@@ -106,9 +106,32 @@ class SyncPlannerTest {
     }
 
     @Test
-    fun distanceIsEstimatedOnlyWhenTheSourceHasNone() {
-        assertEquals(7.5, SyncPlanner.kmOrEstimate(10_000, 7.5), 1e-9)
+    fun distanceNeverReadsBelowTheStepAppsStride() {
+        assertEquals(9.0, SyncPlanner.kmOrEstimate(10_000, 9.0), 1e-9) // the source is higher: keep it
+        assertEquals(7.7, SyncPlanner.kmOrEstimate(10_000, 7.5), 1e-9) // the source is lower than the stride model: raise it
         assertEquals(7.7, SyncPlanner.kmOrEstimate(10_000, 0.0), 1e-9)
         assertEquals(0.0, SyncPlanner.kmOrEstimate(0, 0.0), 1e-9)
+    }
+
+    @Test
+    fun joggingBucketsGetAJoggingStride() {
+        // 20,000 steps, of which four 15-minute buckets of 2,500 steps are jogging: 10,000 x 1.3 m + 10,000 x 0.77 m.
+        assertEquals(20.7, SyncPlanner.modelKm(20_000, listOf(2_500, 2_500, 2_500, 2_500, 900, 300)), 1e-9)
+        // Buckets under 130 steps a minute are walking.
+        assertEquals(20_000 * 0.00077, SyncPlanner.modelKm(20_000, listOf(1_949, 1_500)), 1e-9)
+        // Jog steps can never exceed the day's total.
+        assertEquals(1_000 * 0.0013, SyncPlanner.modelKm(1_000, listOf(2_500)), 1e-9)
+        // No buckets (older days): plain walking.
+        assertEquals(10_000 * 0.00077, SyncPlanner.modelKm(10_000, emptyList()), 1e-9)
+        // The source can still raise it.
+        assertEquals(30.0, SyncPlanner.kmOrEstimate(20_000, 30.0, listOf(2_500)), 1e-9)
+    }
+
+    @Test
+    fun modelMatchesTheStepAppOnTwoKnownDays() {
+        // 2025-11-03: 51,764 steps, a 5 km jog (about 3,850 jog steps), the step app said 42.05 km.
+        assertEquals(42.05, SyncPlanner.modelKm(51_764, listOf(2_600, 1_250)), 0.4)
+        // 2026-11-26: 52,651 steps, a 10 km jog (about 7,700 jog steps), the step app said 44.4 km.
+        assertEquals(44.4, SyncPlanner.modelKm(52_651, listOf(2_600, 2_550, 2_550)), 0.5)
     }
 }

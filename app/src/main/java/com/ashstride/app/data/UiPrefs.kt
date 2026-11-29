@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -33,6 +34,7 @@ class UiPrefs(private val context: Context) {
     private val seenResolvedKey = longPreferencesKey("seen_resolved_at")
     private val offersVersionKey = intPreferencesKey("offers_version")
     private val rewardsBaselinedKey = booleanPreferencesKey("rewards_baselined")
+    private val seenFeatsKey = stringSetPreferencesKey("seen_feats")
 
     val nameFlow: Flow<String> = context.uiStore.data.map { it[nameKey] ?: DEFAULT_NAME }
     val titleFlow: Flow<String?> = context.uiStore.data.map { it[titleKey] }
@@ -57,6 +59,10 @@ class UiPrefs(private val context: Context) {
     /** False until the shard-reward system has run once; that first run marks past rewards as paid without paying them. */
     suspend fun rewardsBaselined(): Boolean = context.uiStore.data.first()[rewardsBaselinedKey] ?: false
     suspend fun setRewardsBaselined(v: Boolean) { context.uiStore.edit { it[rewardsBaselinedKey] = v } }
+
+    /** Great feats already shown, or null before the first run (which records the current ones silently). */
+    suspend fun seenFeats(): Set<String>? = context.uiStore.data.first()[seenFeatsKey]
+    suspend fun setSeenFeats(v: Set<String>) { context.uiStore.edit { it[seenFeatsKey] = v } }
 
     suspend fun seen(): SeenMarks {
         val p = context.uiStore.data.first()

@@ -1,6 +1,7 @@
 package com.ashstride.app.ui.celebrate
 
 import com.ashstride.app.domain.Challenge
+import com.ashstride.app.domain.FeatRecord
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.LevelInfo
 import com.ashstride.app.domain.ShardReward
@@ -13,4 +14,5 @@ sealed interface Celebration {
     data class WaypointReached(val waypoint: Waypoint, val chapterTitle: String) : Celebration
     data class ChallengeWon(val challenge: Challenge) : Celebration
     data class ShardsEarned(val reward: ShardReward) : Celebration
+    data class FeatEarned(val record: FeatRecord) : Celebration
 }

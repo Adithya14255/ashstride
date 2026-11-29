@@ -21,6 +21,7 @@ class SyncPrefs(private val context: Context) {
     private val goalKey = intPreferencesKey("goal")
     private val primaryKey = stringPreferencesKey("primary_source")
     private val autoSourceKey = stringPreferencesKey("auto_source")
+    private val distanceChoiceKey = stringPreferencesKey("distance_choice")
 
     suspend fun token(): String? = context.syncStore.data.first()[tokenKey]
     suspend fun lastSyncDate(): String? = context.syncStore.data.first()[lastSyncDateKey]
@@ -46,6 +47,13 @@ class SyncPrefs(private val context: Context) {
     suspend fun autoSource(): String? = context.syncStore.data.first()[autoSourceKey]
     val autoSourceFlow: Flow<String?> = context.syncStore.data.map { it[autoSourceKey] }
 
+    /** "<steps source or ->|<yyyy-MM-dd>|<distance source or ->", worked out once a day so distance reads are cheap. */
+    suspend fun distanceChoice(): String? = context.syncStore.data.first()[distanceChoiceKey]
+    val distanceChoiceFlow: Flow<String?> = context.syncStore.data.map { it[distanceChoiceKey] }
+    suspend fun setDistanceChoice(v: String) {
+        context.syncStore.edit { it[distanceChoiceKey] = v }
+    }
+
     suspend fun setAutoSource(pkg: String) {
         context.syncStore.edit { it[autoSourceKey] = pkg }
     }
@@ -63,6 +71,7 @@ class SyncPrefs(private val context: Context) {
                 it[primaryKey] = pkg
             }
             it.remove(tokenKey)
+            it.remove(distanceChoiceKey)
         }
     }
 

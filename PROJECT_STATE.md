@@ -128,6 +128,22 @@ Known quirks carried over: picking a card late in the week can lock in progress 
 - Tests added: FeatEngineTest, RewardRulesTest, one SyncPlannerTest case.
 - To verify on device: Settings source picker lists your apps; Home steps equal the primary app's number; Tier map scrolls to your tier; showcase opens from the flame; Shrine shows Great feats panel with your retroactive honor; Badges shows feats earned and locked.
 
+## Session 8b (0.7.2: test fixes, Singularity colour stages, card export flame)
+- Test report: 4 failures, all caused by the Monday week and the 9-day bridge week (old Sat 21 Nov week now ends Sun 29 Nov). Fixed the tests; ShrineEngine.daysLeft before the week starts now returns the week length. Legendary test now picks a real Monday-week start.
+- Eternal Singularity colour stages (FlameEngine.singularityStageIndex): Golden White 90-99, Solar 100-199, then six colours of 20 days from day 200 (Crimson, Amber, Emerald, Azure, Sapphire, Orchid), repeating every 120 days from day 320. hueShiftDegrees is now stepped (0/60/120/180/240/300), not continuous. SingularityStrip shows the stages in the showcase and on the Tier X row of the tier map.
+- The gold dashed line through the flame is the mend seam (streak was repaired with a Mender). The showcase now says so.
+- Card export fix: drawCardFace used inset() from the scope size, which in the export sheet is the whole sheet, so the flame was drawn off the card. It now insets from the card's own box.
+
+## Session 8c (0.7.3: distance source fix, great-feat celebration)
+- Bug: the primary-source filter was applied to distance as well as steps. If the step app writes no distance (or another app does), distance read as 0 and fell back to steps x 0.00077, so distance goals and the road lagged. Distance now has its own source (HealthSync.resolveDistanceOrigins): the primary source if it writes at least 60% of the top distance writer's km over 14 days, else the top distance writer, else no filter + estimate. One source only, never added. Recomputed once a day; a change of source forces one full re-read of Health Connect days. Settings shows "Distance: from X / estimated from steps".
+- New: Celebration.FeatEarned when a NEW great feat rung is reached (UiPrefs.seenFeats; first run records existing feats silently). Done in AppModel.settleRewards.
+
+## Session 8d (0.7.4: distance never below the step app's stride)
+- Health Connect showed ~37 km for a day the step app shows as 44.4 km (the step app writes less distance to HC than it displays). The 500 imported days give a tight 0.00077 km/step, so SyncPlanner.kmOrEstimate is now max(HC distance, steps x 0.00077): HC can raise a day but never undercut the step app's model. Recent HC days are re-read once on install via the distance-source change.
+
+## Session 8e (0.7.5: jog-aware distance)
+- A 10 km jog was the cause of the 44.4 vs 37 km gap on a day. SyncPlanner.modelKm: steps in 15-minute buckets of >= 2,100 steps (140/min) count at 1.0 m, all other steps at 0.77 m; distance = max(HC distance, model). Buckets only exist for the current and previous week, so older re-read days stay at the plain 0.77 m. HealthSync now reads the buckets BEFORE the days. Constants fitted in 0.7.6 to two days of the step app: JOG_KM_PER_STEP = 0.0013 (1.3 m), JOG_BUCKET_STEPS = 1,950 (130 steps/min); walking stays 0.00077. Day 2025-11-03 (51,764 steps, 5 km jog) = 42.05 km and 2026-11-26 (52,651 steps, 10 km jog) = 44.4 km are both reproduced within 0.3 km (test modelMatchesTheStepAppOnTwoKnownDays).
+
 ## Remaining plan
 - Fix any first-build compile errors from Session 6. Then real-world polish from using it for a week (card layout on your screen, widget size, alert timing).
 

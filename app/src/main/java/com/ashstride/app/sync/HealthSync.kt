@@ -61,6 +61,11 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val today = LocalDate.now(zone)
             // Only the primary source counts: other apps writing the same walk are ignored, not added.
             val origins = resolveOrigins(client)
+            // Distance has its own source: a watch or GPS app often writes distance while the phone sensor writes the steps.
+            val prevDistance = prefs.distanceChoice()?.split("|")?.getOrNull(2)
+            val distOrigins = resolveDistanceOrigins(client, origins)
+            // A new distance source (or the first run of this logic) re-reads every Health Connect day once.
+            val distanceSourceChanged = prevDistance != prefs.distanceChoice()?.split("|")?.getOrNull(2)
             val newestImported = db.dayDao().newestDateBySource(SyncPlanner.SOURCE_IMPORTED)?.let(LocalDate::parse)
             val historyGranted = HealthPermissions.READ_HISTORY in granted
             val windowStart = SyncPlanner.windowStart(today, newestImported, historyGranted)
@@ -71,7 +76,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
                 ChangesTokenRequest(setOf(StepsRecord::class, DistanceRecord::class)),
             )
 
-            var fullResync = oldToken == null
+            var fullResync = oldToken == null || distanceSourceChanged
             val changed = mutableSetOf<LocalDate>()
             var deletionSeen = false
             if (oldToken != null) {
@@ -94,16 +99,16 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
 
             val lastSyncDate = prefs.lastSyncDate()?.let(LocalDate::parse)
             val days = SyncPlanner.daysToSync(today, windowStart, fullResync, lastSyncDate, changed, deletionSeen)
-            var written = 0
-            if (days.isNotEmpty()) {
-                written = syncDays(client, days.first(), days.last(), days, zone, origins)
-            }
-
-            // Hourly-ish data for Continuous Run. Optional: a failure here must never fail the daily sync.
+            // Hourly-ish data for Continuous Run (and for telling a jog from a walk when estimating distance). Read before the days so they can use it. Optional: a failure here must never fail the daily sync.
             try {
                 syncBuckets(client, zone, today, origins)
             } catch (e: Exception) {
                 // Buckets are best effort; the next sync tries again.
+            }
+
+            var written = 0
+            if (days.isNotEmpty()) {
+                written = syncDays(client, days.first(), days.last(), days, zone, origins, distOrigins)
             }
 
             val now = System.currentTimeMillis()
@@ -121,6 +126,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
         wanted: Set<LocalDate>,
         zone: ZoneId,
         origins: Set<DataOrigin>,
+        distOrigins: Set<DataOrigin>,
     ): Int {
         val startLdt = first.atStartOfDay()
         val endLdt = last.plusDays(1).atStartOfDay()
@@ -128,19 +134,24 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
         // 1. De-duplicated daily totals.
         val aggSteps = HashMap<LocalDate, Long>()
         val aggKm = HashMap<LocalDate, Double>()
-        val grouped = client.aggregateGroupByPeriod(
+        val groupedSteps = client.aggregateGroupByPeriod(
             AggregateGroupByPeriodRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL, DistanceRecord.DISTANCE_TOTAL),
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
                 timeRangeFilter = TimeRangeFilter.between(startLdt, endLdt),
                 timeRangeSlicer = Period.ofDays(1),
                 dataOriginFilter = origins,
             ),
         )
-        for (g in grouped) {
-            val d = g.startTime.toLocalDate()
-            aggSteps[d] = g.result[StepsRecord.COUNT_TOTAL] ?: 0L
-            aggKm[d] = (g.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0) / 1000.0
-        }
+        for (g in groupedSteps) aggSteps[g.startTime.toLocalDate()] = g.result[StepsRecord.COUNT_TOTAL] ?: 0L
+        val groupedKm = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(DistanceRecord.DISTANCE_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(startLdt, endLdt),
+                timeRangeSlicer = Period.ofDays(1),
+                dataOriginFilter = distOrigins,
+            ),
+        )
+        for (g in groupedKm) aggKm[g.startTime.toLocalDate()] = (g.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0) / 1000.0
 
         // 2. Manual-entry records, to subtract.
         val manualSteps = HashMap<LocalDate, Long>()
@@ -156,7 +167,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             page = r.pageToken
         } while (page != null)
         do {
-            val r = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range, dataOriginFilter = origins, pageSize = 1000, pageToken = page))
+            val r = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range, dataOriginFilter = distOrigins, pageSize = 1000, pageToken = page))
             for (rec in r.records) if (rec.metadata.recordingMethod == Metadata.RECORDING_METHOD_MANUAL_ENTRY) {
                 val d = dateOf(rec.startTime, rec.startZoneOffset, zone)
                 manualKm[d] = (manualKm[d] ?: 0.0) + rec.distance.inKilometers
@@ -164,7 +175,11 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             page = r.pageToken
         } while (page != null)
 
-        // 3. Merge into the ledger.
+        // 3. Merge into the ledger. The 15-minute buckets tell a jog from a walk when distance is estimated.
+        val bucketsByDay = HashMap<LocalDate, MutableList<Int>>()
+        for (b in db.bucketDao().getAll()) {
+            bucketsByDay.getOrPut(Instant.ofEpochMilli(b.startMs).atZone(zone).toLocalDate()) { ArrayList() }.add(b.steps)
+        }
         val existing = db.dayDao().getRange(first.toString(), last.toString()).associateBy { it.date }
         val goal = prefs.goal()
         val rows = wanted.mapNotNull { d ->
@@ -175,6 +190,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
                 km = SyncPlanner.kmOrEstimate(
                     SyncPlanner.netSteps(aggSteps[d] ?: 0L, manualSteps[d] ?: 0L),
                     SyncPlanner.netKm(aggKm[d] ?: 0.0, manualKm[d] ?: 0.0),
+                    bucketsByDay[d] ?: emptyList(),
                 ),
                 currentGoal = goal,
             )
@@ -242,6 +258,48 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
         val best = readSources(client, SOURCE_LOOKBACK_DAYS).firstOrNull()?.packageName ?: return emptySet()
         prefs.setAutoSource(best)
         return setOf(DataOrigin(best))
+    }
+
+    /**
+     * The one source distance comes from. The primary step source when it writes a fair share of the distance, otherwise
+     * the source that wrote the most distance in the last two weeks (never several added together). With no distance
+     * records anywhere the filter is empty and the day falls back to an estimate from its steps. Worked out once a day.
+     */
+    private suspend fun resolveDistanceOrigins(client: HealthConnectClient, stepOrigins: Set<DataOrigin>): Set<DataOrigin> {
+        val primary = stepOrigins.firstOrNull()?.packageName
+        val today = LocalDate.now().toString()
+        prefs.distanceChoice()?.split("|")?.let { p ->
+            if (p.size == 3 && p[0] == (primary ?: "-") && p[1] == today) {
+                return if (p[2] == "-") emptySet() else setOf(DataOrigin(p[2]))
+            }
+        }
+        val sources = readDistanceSources(client, SOURCE_LOOKBACK_DAYS)
+        val top = sources.firstOrNull()
+        val chosen = when {
+            top == null -> null
+            primary != null -> sources.firstOrNull { it.first == primary && it.second >= top.second * 0.6 }?.first ?: top.first
+            else -> top.first
+        }
+        prefs.setDistanceChoice((primary ?: "-") + "|" + today + "|" + (chosen ?: "-"))
+        return if (chosen == null) emptySet() else setOf(DataOrigin(chosen))
+    }
+
+    /** (package, km) for every app that wrote distance in the last [days] days, most first. Manual entries are not counted. */
+    private suspend fun readDistanceSources(client: HealthConnectClient, days: Long): List<Pair<String, Double>> {
+        val to = Instant.now()
+        val range = TimeRangeFilter.between(to.minus(Duration.ofDays(days)), to)
+        val totals = HashMap<String, Double>()
+        var page: String? = null
+        do {
+            val r = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range, pageSize = 1000, pageToken = page))
+            for (rec in r.records) {
+                if (rec.metadata.recordingMethod == Metadata.RECORDING_METHOD_MANUAL_ENTRY) continue
+                val pkg = rec.metadata.dataOrigin.packageName
+                totals[pkg] = (totals[pkg] ?: 0.0) + rec.distance.inKilometers
+            }
+            page = r.pageToken
+        } while (page != null)
+        return totals.entries.map { it.key to it.value }.sortedByDescending { it.second }
     }
 
     /** Apps that wrote steps in the last [days] days, most steps first. Manual entries are not counted. */

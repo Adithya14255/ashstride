@@ -257,6 +257,16 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
+            val distChoice by syncPrefs.distanceChoiceFlow.collectAsStateWithLifecycle(initialValue = null)
+            val distPkg = distChoice?.split("|")?.getOrNull(2)
+            Text(
+                "Distance: " + when {
+                    distChoice == null -> "worked out on the next sync"
+                    distPkg == null || distPkg == "-" -> "estimated from your steps (no app has written distance)"
+                    else -> "from " + SourceLabels.label(context, distPkg) + ", never below your steps at 0.77 m each"
+                },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             OutlinedButton(onClick = {
                 scope.launch {
                     sourceList = app.healthSync.listSources()
