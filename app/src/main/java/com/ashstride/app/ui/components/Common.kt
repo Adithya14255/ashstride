@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -34,55 +35,50 @@ import com.ashstride.app.ui.theme.AshRaised
 import com.ashstride.app.ui.theme.Ember
 import com.ashstride.app.ui.theme.ChamferShape
 import com.ashstride.app.ui.theme.Gilt
+import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.giltBorder
 
-/** Title row used on every screen. The goal is always visible and tappable. */
+/** Title row used on every screen. The goal is always visible and tappable, as tracked text with a gold underline. */
 @Composable
 fun ScreenHeader(title: String, goal: Int, onGoalClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                letterSpacing = 0.5.sp,
-            ),
-            color = Gilt.Cream,
-        )
-        Text(
-            "Goal ${Fmt.n(goal)}",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier
-                .clip(ChamferShape(10.dp))
-                .clickable(onClick = onGoalClick)
-                .background(Gilt.NightLift)
-                .giltBorder(ChamferShape(10.dp), 1.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-    }
-    GiltDivider()
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SerifNumber(title, 30.sp, color = Sky.Bright)
+            TrackedLabel(
+                "Goal ${Fmt.n(goal)}",
+                color = Sky.Dust,
+                size = 12.sp,
+                spacing = 2.sp,
+                modifier = Modifier
+                    .clickable(onClick = onGoalClick)
+                    .drawBehind {
+                        drawLine(
+                            Sky.Dust,
+                            androidx.compose.ui.geometry.Offset(0f, size.height - 6.dp.toPx()),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height - 6.dp.toPx()),
+                            strokeWidth = 1.dp.toPx(),
+                        )
+                    }
+                    .padding(horizontal = 2.dp, vertical = 10.dp),
+            )
+        }
+        SkyHair()
     }
 }
 
-/** Header for pages opened from Profile (Stats, Badges): back chip, title, and the goal chip like every other screen. */
+/** Header for pages opened from Profile (Stats, Badges): a plain back link, then the title and goal like every other screen. */
 @Composable
 fun BackHeader(title: String, goal: Int, onGoalClick: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TrackedLabel(
             "< Back",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier
-                .clip(ChamferShape(10.dp))
-                .clickable(onClick = onBack)
-                .background(Gilt.NightLift)
-                .giltBorder(ChamferShape(10.dp), 1.dp)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+            color = Sky.Dust,
+            size = 12.sp,
+            modifier = Modifier.clickable(onClick = onBack).padding(vertical = 10.dp, horizontal = 2.dp),
         )
         ScreenHeader(title, goal, onGoalClick)
     }

@@ -47,7 +47,11 @@ object NotificationRules {
         return sentOn != today.toString()
     }
 
-    /** On the first day of a new week (Monday), after the chosen time, cards still sealed, and not yet announced for this week. */
+    /**
+     * On the first day of a new week (Monday), after the chosen time, cards still sealed, and not yet announced for this week.
+     * [weekStatus] null means this week's row does not exist yet: the cards are only written when the app itself is opened,
+     * so a phone that has not been opened since the week began must still get the alert (the cards appear on opening).
+     */
     fun shouldAlertShrine(
         s: NotifySettings,
         minuteOfDay: Int,
@@ -59,7 +63,7 @@ object NotificationRules {
         if (today != ChallengeGenerator.weekStartFor(today)) return false
         if (minuteOfDay < s.shrineMinutes) return false
         if (inQuietHours(s, minuteOfDay)) return false
-        if (weekStatus != WeekStatus.OPEN) return false
+        if (weekStatus != null && weekStatus != WeekStatus.OPEN) return false
         return sentForWeek != ChallengeGenerator.weekStartFor(today).toString()
     }
 

@@ -105,7 +105,7 @@ object FeatEngine {
         val dayKm = sorted.map { it.date to it.distanceKm }
         val weeks = LinkedHashMap<LocalDate, Double>()
         for (d in sorted) {
-            val ws = ChallengeGenerator.weekStartFor(d.date)
+            val ws = ChallengeGenerator.statWeekStartFor(d.date)
             weeks[ws] = (weeks[ws] ?: 0.0) + d.steps
         }
         val weekSteps = weeks.entries.sortedBy { it.key }.map { it.key to it.value }

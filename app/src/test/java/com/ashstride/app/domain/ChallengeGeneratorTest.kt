@@ -56,6 +56,20 @@ class ChallengeGeneratorTest {
     }
 
     @Test
+    fun recordWeeksNeverUseTheNineDayBridge() {
+        // Challenge week: Sat 21 to Sun 29 Nov is one 9-day week. Record week: it stays Saturday-Friday, plus a 2-day stub.
+        assertEquals(date("2026-11-21"), ChallengeGenerator.statWeekStartFor(date("2026-11-27")))
+        assertEquals(date("2026-11-28"), ChallengeGenerator.statWeekStartFor(date("2026-11-28")))
+        assertEquals(date("2026-11-28"), ChallengeGenerator.statWeekStartFor(date("2026-11-29")))
+        assertEquals(date("2026-11-30"), ChallengeGenerator.statWeekStartFor(date("2026-11-30")))
+        assertEquals(date("2026-11-30"), ChallengeGenerator.statWeekStartFor(date("2026-12-06")))
+        assertEquals(date("2026-11-14"), ChallengeGenerator.statWeekStartFor(date("2026-11-20")))
+        // Away from the bridge nothing differs.
+        assertEquals(ChallengeGenerator.weekStartFor(date("2026-10-07")), ChallengeGenerator.statWeekStartFor(date("2026-10-07")))
+        assertEquals(ChallengeGenerator.weekStartFor(date("2026-12-09")), ChallengeGenerator.statWeekStartFor(date("2026-12-09")))
+    }
+
+    @Test
     fun oldWeeksRanSaturdayToFriday() {
         assertEquals(date("2026-11-21"), ChallengeGenerator.weekStartFor(date("2026-11-21"))) // Sat
         assertEquals(date("2026-11-21"), ChallengeGenerator.weekStartFor(date("2026-11-22"))) // Sun

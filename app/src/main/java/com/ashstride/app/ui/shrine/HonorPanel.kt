@@ -17,23 +17,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
-import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.FeatEngine
 import com.ashstride.app.domain.FeatLadder
 import com.ashstride.app.domain.HonorRules
+import com.ashstride.app.domain.ShrineSky
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.BadgeArt
-import com.ashstride.app.ui.components.Panel
-import com.ashstride.app.ui.components.SectionTitle
-import com.ashstride.app.ui.components.SoftBar
-import com.ashstride.app.ui.theme.Gold
+import com.ashstride.app.ui.components.HairBar
+import com.ashstride.app.ui.components.SerifNumber
+import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.rimColor
+import com.ashstride.app.ui.theme.Sky
 import kotlinx.coroutines.launch
 
 /**
- * Great feats at the shrine: honor earned from single big efforts (any day, trial or not), what the next rung of each
- * ladder is, and the redeem button that turns honor into Mender Shards.
+ * Great feats at the shrine: honor earned from single big efforts (any day, trial or not), the three ladders of four
+ * stars, and the redeem button that turns honor into Mender Shards. Rules unchanged; only the presentation is new.
  */
 @Composable
 fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
@@ -42,19 +43,19 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    Panel(tint = Gold) {
-        SectionTitle("Great feats and honor")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SkyHeading("Great feats and honor")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Column {
-                Text("Honor", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                Text(Fmt.n(honor.balance), style = MaterialTheme.typography.headlineMedium, color = Gold)
+                TrackedLabel("Honor", size = 11.sp)
+                SerifNumber(Fmt.n(honor.balance), 34.sp, color = Sky.Dust)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("Feats earned", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-                Text(feats.records.size.toString(), style = MaterialTheme.typography.headlineMedium)
+                TrackedLabel("Feats earned", size = 11.sp)
+                SerifNumber(feats.records.size.toString(), 34.sp)
             }
         }
-        SoftBar(honor.balance.coerceAtMost(HonorRules.SHARD_COST) / HonorRules.SHARD_COST.toFloat(), color = Gold)
+        HairBar(honor.balance.coerceAtMost(HonorRules.SHARD_COST) / HonorRules.SHARD_COST.toFloat(), color = Sky.Dust)
         Button(
             enabled = honor.canRedeem,
             modifier = Modifier.fillMaxWidth(),
@@ -72,33 +73,54 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
                 else -> "${honor.redeemedThisWeek} of ${HonorRules.WEEKLY_LIMIT} redeemed this week."
             },
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Sky.Muted,
         )
 
         for (ladder in FeatLadder.values()) {
+            val rungs = FeatEngine.rungs(ladder)
+            val lit = ShrineSky.ladderLit(feats, ladder)
             val next = FeatEngine.nextRung(feats, ladder)
             val best = feats.best(ladder)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (next == null) {
-                    Text("${ladder.label}: every rung reached.", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    BadgeArt(kind = BadgeKind.FEAT, rim = next.rim, glyph = next.glyph, stitched = false, locked = true, badgeSize = 44.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(next.title + "  |  " + next.description, style = MaterialTheme.typography.bodyMedium)
-                        SoftBar((best / next.threshold).toFloat(), color = Gold, height = 6)
-                        Text(
-                            "Best so far " + (if (ladder == FeatLadder.DAY_DISTANCE) Fmt.km(best) else Fmt.n(best.toLong()) + " steps") + "  |  +${next.honor} honor",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TrackedLabel(ladder.label, size = 11.sp)
+                    TrackedLabel(
+                        "Best " + (if (ladder == FeatLadder.DAY_DISTANCE) Fmt.km(best) else Fmt.n(best.toLong())),
+                        color = Sky.Silver,
+                        size = 11.sp,
+                    )
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    rungs.forEachIndexed { i, def ->
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            LadderStar(
+                                rim = def.rim,
+                                lit = i < lit,
+                                lineLeftLit = i < lit,
+                                lineRightLit = i + 1 < lit,
+                                first = i == 0,
+                                last = i == rungs.lastIndex,
+                            )
+                            TrackedLabel(def.glyph, color = if (i < lit) rimColor(def.rim) else Sky.Muted, size = 10.sp, spacing = 1.4.sp)
+                        }
                     }
+                }
+                if (next == null) {
+                    Text("Every rung reached.", color = Sky.Dust, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text(
+                        "Next: " + next.title + "  |  " + next.description + "  |  +${next.honor} honor",
+                        color = Sky.Silver,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    HairBar((best / next.threshold).toFloat(), color = Sky.Dust)
                 }
             }
         }
         Text(
             "A feat counts whenever it happens, trial week or not. The first time earns a badge and full honor; repeating it pays half as much each time, down to a fixed minimum.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Sky.Muted,
         )
         TextButton(onClick = onOpenBadges) { Text("See all feats and badges") }
     }

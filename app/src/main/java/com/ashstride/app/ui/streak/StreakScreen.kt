@@ -1,10 +1,8 @@
 package com.ashstride.app.ui.streak
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,11 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -30,28 +28,29 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
-import com.ashstride.app.domain.CalendarGrid
+import com.ashstride.app.domain.Constellations
 import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.MendCheck
 import com.ashstride.app.domain.MenderRules
+import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StreakEngine
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.Panel
 import com.ashstride.app.ui.components.ScreenHeader
-import com.ashstride.app.ui.components.StatRow
-import com.ashstride.app.ui.theme.AshHigh
-import com.ashstride.app.ui.theme.AshRaised
-import com.ashstride.app.ui.theme.Cinder
-import com.ashstride.app.ui.theme.Dim
-import com.ashstride.app.ui.theme.Ember
-import com.ashstride.app.ui.theme.Gold
-import com.ashstride.app.ui.theme.Parchment
+import com.ashstride.app.ui.components.SerifNumber
+import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.theme.Sky
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -68,8 +67,11 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     val inventory by model.inventory.collectAsStateWithLifecycle()
 
     var month by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
+    var yearView by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<LocalDate?>(null) }
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
+    val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
+    val lastMend = remember(ledger) { ledger.filter { it.mended }.maxByOrNull { it.date }?.date }
 
     Column(
         modifier = Modifier
@@ -77,66 +79,107 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
             .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         ScreenHeader("Streak", goal, onGoalClick)
 
         val s = snap
         if (s != null) {
-            Panel {
-                StatRow("Total streak", "${Fmt.n(s.streak.total)} days")
-                StatRow("Pure streak", "${Fmt.n(s.streak.pure)} days")
-                StatRow("Best total", "${Fmt.n(s.streak.bestTotal)} days")
-                StatRow("Best pure", "${Fmt.n(s.streak.bestPure)} days")
-                StatRow("Menders", "${inventory.menders} / ${MenderRules.MAX_MENDERS}  (${inventory.shards}/${MenderRules.SHARDS_PER_MENDER} shards)")
+            Row(Modifier.fillMaxWidth()) {
+                Headline("Total", Fmt.n(s.streak.total), Modifier.weight(1f))
+                Headline("Pure", Fmt.n(s.streak.pure), Modifier.weight(1f))
+                Headline("Best", Fmt.n(s.streak.bestTotal), Modifier.weight(1f))
+            }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (lastMend == null) "No day has been mended yet" else "Last mended " + DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(lastMend),
+                    color = Sky.Dust,
+                    fontSize = 14.sp,
+                )
+                TrackedLabel(
+                    "Menders ${inventory.menders} / ${MenderRules.MAX_MENDERS}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
+                    size = 11.sp,
+                    spacing = 1.6.sp,
+                )
             }
         }
 
-        Panel {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(onClick = { month = month.minusMonths(1) }) { Text("<") }
-                Text(
-                    DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()).format(month),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                TextButton(onClick = { month = month.plusMonths(1) }, enabled = month.isBefore(YearMonth.from(today))) { Text(">") }
-            }
-            Row(Modifier.fillMaxWidth()) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEach {
+        SkyHair()
+
+        // Month or year.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            ModeLabel("Month", !yearView) { yearView = false }
+            Spacer(Modifier.width(28.dp))
+            ModeLabel("Year", yearView) { yearView = true }
+        }
+
+        if (!yearView) {
+            val beast = Constellations.forMonth(month.monthValue)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Arrow("<", enabled = month.year > firstYear || month.monthValue > 1 && month.year == firstYear) { month = month.minusMonths(1) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    SerifNumber(
+                        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()).format(month).uppercase(),
+                        22.sp,
+                    )
                     Text(
-                        it,
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        "${beast.latin}  -  ${beast.name}",
+                        color = Sky.Dust,
+                        fontFamily = FontFamily.Serif,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 16.sp,
                     )
                 }
+                Arrow(">", enabled = month.isBefore(YearMonth.from(today))) { month = month.plusMonths(1) }
             }
-            CalendarGrid.weeks(month).forEach { week ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    week.forEach { date ->
-                        Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                            if (date != null) DayCell(date, byDate[date], today) { selected = date }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.size(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                LegendDot(Ember, "Met")
-                LegendDot(Gold, "Mended")
-                LegendDot(AshHigh, "Missed")
-            }
-            Text(
-                "Tap a day to see it or mend it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+            BeastChart(
+                month = month,
+                byDate = byDate,
+                today = today,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                onDay = { selected = it },
             )
+
+            val stars = remember(month, byDate, today) { StarChart.stars(month, byDate, today) }
+            Text(
+                "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} stars lit",
+                color = Sky.Silver,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Legend()
+            Text(
+                "Tap a star to see the day or mend it. Bigger stars mean more steps.",
+                color = Sky.Muted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Arrow("<", enabled = month.year > firstYear) { month = month.minusYears(1) }
+                SerifNumber("THE YEAR'S SKY", 22.sp)
+                Arrow(">", enabled = month.year < today.year) { month = month.plusYears(1) }
+            }
+            Planisphere(
+                year = month.year,
+                byDate = byDate,
+                today = today,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                onMonth = { month = it; yearView = false },
+            )
+            Text(
+                "Tap a month to open its chart.",
+                color = Sky.Muted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Legend()
         }
+        Spacer(Modifier.height(8.dp))
     }
 
     val sel = selected
@@ -154,33 +197,67 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
 }
 
 @Composable
-private fun LegendDot(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(color, CircleShape))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Headline(label: String, value: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SerifNumber(value, 40.sp)
+        TrackedLabel(label, size = 11.sp, spacing = 2.sp)
     }
 }
 
 @Composable
-private fun DayCell(date: LocalDate, day: LedgerDay?, today: LocalDate, onClick: () -> Unit) {
-    val future = date.isAfter(today)
-    val isToday = date == today
-    val bg: Color
-    val fg: Color
-    var ring: Color? = null
-    when {
-        day == null || future -> { bg = Color.Transparent; fg = Dim }
-        day.met -> { bg = Ember; fg = MaterialTheme.colorScheme.onPrimary }
-        day.mended -> { bg = AshHigh; fg = Gold; ring = Gold }
-        else -> { bg = AshRaised; fg = MaterialTheme.colorScheme.onSurfaceVariant }
+private fun ModeLabel(text: String, active: Boolean, onClick: () -> Unit) {
+    TrackedLabel(
+        text,
+        color = if (active) Sky.Bright else Sky.Muted,
+        size = 12.sp,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .drawBehind {
+                if (active) drawLine(Sky.Dust, Offset(0f, size.height - 6.dp.toPx()), Offset(size.width, size.height - 6.dp.toPx()), strokeWidth = 1.dp.toPx())
+            }
+            .padding(horizontal = 2.dp, vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun Arrow(glyph: String, enabled: Boolean, onClick: () -> Unit) {
+    Text(
+        glyph,
+        color = if (enabled) Sky.Dust else Sky.Muted.copy(alpha = 0.3f),
+        fontSize = 24.sp,
+        fontFamily = FontFamily.Serif,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun Legend() {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        LegendMark(0, "Met")
+        LegendMark(1, "Mended")
+        LegendMark(2, "Missed")
+        LegendMark(3, "Today")
     }
-    if (isToday && ring == null) ring = Parchment
-    var mod = Modifier.fillMaxSize().padding(2.dp).clip(CircleShape).background(bg, CircleShape)
-    if (ring != null) mod = mod.border(2.dp, ring, CircleShape)
-    if (day != null && !future) mod = mod.clickable(onClick = onClick)
-    Box(mod, contentAlignment = Alignment.Center) {
-        Text("${date.dayOfMonth}", color = fg, style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable
+private fun LegendMark(kind: Int, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(20.dp)) {
+            val c = center
+            when (kind) {
+                0 -> drawPath(sparklePath(c.x, c.y, 8.dp.toPx(), 2.4.dp.toPx()), Sky.Bright)
+                1 -> drawCircle(Sky.Dust, 4.dp.toPx(), c)
+                2 -> drawCircle(Sky.Muted.copy(alpha = 0.7f), 3.dp.toPx(), c, style = Stroke(1.dp.toPx()))
+                else -> drawCircle(Sky.Fire, 7.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
+            }
+        }
+        Spacer(Modifier.width(4.dp))
+        Text(label, color = Sky.Muted, fontSize = 12.5.sp)
     }
 }
 

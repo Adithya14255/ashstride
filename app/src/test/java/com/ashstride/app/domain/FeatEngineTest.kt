@@ -81,6 +81,16 @@ class FeatEngineTest {
     }
 
     @Test
+    fun theNineDayBridgeWeekIsNotOneFeatWeek() {
+        // Sat 21 to Sun 29 Nov 2026 is one 9-day CHALLENGE week. Nine days of 14,000 = 126,000 must not read as a 120k week.
+        val days = (0..8).map { day(it, 14_000, 8.0) }
+        val s = FeatEngine.evaluate(days)
+        assertFalse(s.has("feat_week_steps_100000"))
+        assertFalse(s.has("feat_week_steps_120000"))
+        assertEquals(98_000.0, s.bestWeekSteps, 0.0) // Sat 21 to Fri 27
+    }
+
+    @Test
     fun nextRungIsTheLowestUnearned() {
         val s = FeatEngine.evaluate(listOf(day(0, 31_000, 5.0)))
         assertEquals("feat_day_steps_40000", FeatEngine.nextRung(s, FeatLadder.DAY_STEPS)?.id)

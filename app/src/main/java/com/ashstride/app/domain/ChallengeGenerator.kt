@@ -86,6 +86,17 @@ object ChallengeGenerator {
         return start
     }
 
+    /**
+     * The week a day belongs to for records and feats ("best week", the week-steps ladder). Same as [weekStartFor] except
+     * that the 9-day bridge week is NOT one week here: its days stay in the Saturday-to-Friday week they always had, and
+     * the two days before the cutover (Sat 28 and Sun 29 Nov 2026) form a short stub. A 9-day total must never count as
+     * "steps in one week".
+     */
+    fun statWeekStartFor(date: LocalDate): LocalDate {
+        if (!date.isBefore(WEEK_CUTOVER)) return date.minusDays((date.dayOfWeek.value - 1).toLong())
+        return date.minusDays(((date.dayOfWeek.value + 1) % 7).toLong())
+    }
+
     /** The last day of the week that begins on [weekStart]: Sunday for new weeks, Friday for old ones, Sunday 29 Nov for the bridge week. */
     fun weekEndFor(weekStart: LocalDate): LocalDate {
         if (weekStart.isBefore(WEEK_CUTOVER) && !weekStart.plusDays(13).isBefore(WEEK_CUTOVER)) return WEEK_CUTOVER.minusDays(1)

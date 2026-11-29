@@ -85,3 +85,30 @@ fun giltBrush(width: Float = 600f): Brush =
 /** A gold border in the given [shape]. */
 fun Modifier.giltBorder(shape: Shape, width: Dp = 1.5.dp, alpha: Float = 0.85f): Modifier =
     this.border(width, Brush.linearGradient(Gilt.Metal.map { it.copy(alpha = alpha) }, start = Offset(0f, 0f), end = Offset(700f, 420f), tileMode = TileMode.Mirror), shape)
+
+/**
+ * Tokens of the Cosmic Lantern look (Session 10): a night sky you walk under. Midnight gradient, stardust gold used
+ * sparingly, celestial silver for text and Cosmic Fire for progress and the lit star of the navigation.
+ * Every text colour here is at least 4.5:1 on the night colours.
+ */
+object Sky {
+    /** Top, middle and bottom of the page gradient. */
+    val Zenith = Color(0xFF04050B)
+    val Mid = Color(0xFF0A0D1F)
+    val Horizon = Color(0xFF0E1230)
+
+    /** Stardust gold: accents and the few gold words. */
+    val Dust = Color(0xFFD8B867)
+    val DustLine = Color(0xFF8A7338)
+    val DustDeep = Color(0xFF6B5A2E)
+
+    /** Celestial silver-white: body text and emphasis. */
+    val Silver = Color(0xFFD9D9D9)
+    val Bright = Color(0xFFF1F4FF)
+
+    /** Muted lettering for labels. */
+    val Muted = Color(0xFF9AA3BD)
+
+    /** Cosmic Fire: progress, orbit rings, the active star. */
+    val Fire = Color(0xFFB3C8FF)
+}

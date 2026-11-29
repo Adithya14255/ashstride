@@ -68,6 +68,16 @@ class NotificationRulesTest {
     }
 
     @Test
+    fun shrineAlertStillFiresWhenTheWeekRowDoesNotExistYet() {
+        // The cards are only written when the app is opened, so a background check sees no row on a fresh Monday.
+        val mon = LocalDate.of(2026, 11, 30)
+        assertTrue(NotificationRules.shouldAlertShrine(s, 9 * 60, mon, null, null))
+        assertFalse(NotificationRules.shouldAlertShrine(s, 9 * 60, mon, null, "2026-11-30"))
+        assertFalse(NotificationRules.shouldAlertShrine(s, 8 * 60, mon, null, null))
+        assertFalse(NotificationRules.shouldAlertShrine(s, 9 * 60, mon, WeekStatus.WON, null))
+    }
+
+    @Test
     fun clockTextAndShiftWrap() {
         assertEquals("20:00", NotificationRules.clockText(20 * 60))
         assertEquals("07:05", NotificationRules.clockText(7 * 60 + 5))

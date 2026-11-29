@@ -1,15 +1,9 @@
 package com.ashstride.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,8 +12,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
@@ -27,7 +19,7 @@ import com.ashstride.app.ui.badges.BadgesScreen
 import com.ashstride.app.ui.celebrate.CelebrationOverlay
 import com.ashstride.app.ui.components.GoalDialog
 import com.ashstride.app.ui.components.NavGlyph
-import com.ashstride.app.ui.components.NavIcon
+import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.home.HomeScreen
 import com.ashstride.app.ui.journey.JourneyScreen
 import com.ashstride.app.ui.profile.ProfileScreen
@@ -36,12 +28,7 @@ import com.ashstride.app.ui.shrine.ShrineScreen
 import com.ashstride.app.ui.tiers.TierMapScreen
 import com.ashstride.app.ui.stats.StatsScreen
 import com.ashstride.app.ui.streak.StreakScreen
-import com.ashstride.app.ui.theme.AshDeep
-import com.ashstride.app.ui.theme.Ember
-import com.ashstride.app.ui.theme.EmberLight
-import com.ashstride.app.ui.theme.Smoke
 import kotlinx.coroutines.launch
-import androidx.compose.ui.unit.dp
 
 enum class Tab(val label: String, val glyph: NavGlyph) {
     HOME("Home", NavGlyph.HOME),
@@ -69,36 +56,11 @@ fun AppRoot(app: AshstrideApp) {
 
     BackHandler(enabled = sub != SubScreen.NONE) { sub = SubScreen.NONE }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF161A29), Color(0xFF0C0F18), Color(0xFF08090E)))),
-    ) {
+    Box(Modifier.fillMaxSize()) {
+        StarfieldBackground(Modifier.fillMaxSize())
         Scaffold(
             containerColor = Color.Transparent,
-            bottomBar = {
-                NavigationBar(
-                    containerColor = AshDeep,
-                    modifier = Modifier.drawBehind {
-                        drawLine(com.ashstride.app.ui.theme.Gilt.GoldMid.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), strokeWidth = 1.5.dp.toPx())
-                    },
-                ) {
-                    Tab.values().forEach { t ->
-                        val selected = tab == t
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { go(t) },
-                            icon = { NavIcon(t.glyph, if (selected) com.ashstride.app.ui.theme.Gilt.GoldBright else Smoke, filled = selected) },
-                            label = { Text(t.label) },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = com.ashstride.app.ui.theme.Gilt.NightLift,
-                                selectedTextColor = com.ashstride.app.ui.theme.Gilt.GoldBright,
-                                unselectedTextColor = Smoke,
-                            ),
-                        )
-                    }
-                }
-            },
+            bottomBar = { ConstellationNav(selected = tab, onSelect = go) },
         ) { inner ->
             when (sub) {
                 SubScreen.STATS -> StatsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
