@@ -172,7 +172,13 @@ fun DrawScope.drawChapterPanorama(chapterId: String, fogged: Boolean) {
         }
         else -> ridgeLine(size.height * 0.5f, Color(0xFF2A3040), floatArrayOf(0f, 0.12f, 1f, 0.12f), a)
     }
-    if (fogged) drawRect(Brush.verticalGradient(listOf(Color.Transparent, FOG.copy(alpha = 0.75f))))
+    if (fogged) {
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, FOG.copy(alpha = 0.75f))),
+            topLeft = Offset.Zero,
+            size = size,
+        )
+    }
 }
 
 fun DrawScope.drawWaypointGlyph(index: Int, unseen: Boolean) {
@@ -188,6 +194,8 @@ fun DrawScope.drawWaypointGlyph(index: Int, unseen: Boolean) {
             center = c,
             radius = size.minDimension * 0.9f,
         ),
+        topLeft = Offset.Zero,
+        size = size,
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
     )
     if (!unseen) drawNightSky(0.65f)
@@ -199,7 +207,9 @@ fun DrawScope.drawWaypointGlyph(index: Int, unseen: Boolean) {
                 c,
             )
             drawOval(
-                Brush.verticalGradient(listOf(Color(0xFF5A4038).copy(alpha = 0.85f * a), Color(0xFF2A2420).copy(alpha = a)),
+                brush = Brush.verticalGradient(
+                    listOf(Color(0xFF5A4038).copy(alpha = 0.85f * a), Color(0xFF2A2420).copy(alpha = a)),
+                ),
                 topLeft = Offset(c.x - 14 * d, c.y - 2 * d),
                 size = Size(28 * d, 12 * d),
             )
