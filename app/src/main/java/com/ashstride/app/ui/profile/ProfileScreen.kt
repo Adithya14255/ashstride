@@ -55,7 +55,8 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.SubScreen
 import com.ashstride.app.ui.components.BadgeArt
 import com.ashstride.app.ui.components.FlameShapes
-import com.ashstride.app.ui.components.Panel
+import com.ashstride.app.ui.components.SkySection
+import com.ashstride.app.ui.shrine.TrialSky
 import com.ashstride.app.ui.components.Pill
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SectionTitle
@@ -67,6 +68,7 @@ import com.ashstride.app.ui.theme.AshHigh
 import com.ashstride.app.ui.theme.Cinder
 import com.ashstride.app.ui.theme.Dim
 import com.ashstride.app.ui.theme.Gold
+import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Smoke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -118,6 +120,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
     val showcase by model.showcase.collectAsStateWithLifecycle()
     val badges by model.badgeEntries.collectAsStateWithLifecycle()
     val ledger by model.ledger.collectAsStateWithLifecycle()
+    val wins by model.wins.collectAsStateWithLifecycle()
 
     var editName by remember { mutableStateOf(false) }
     var pickEmblem by remember { mutableStateOf(false) }
@@ -183,7 +186,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Save card and stats as image") }
 
-            Panel(tint = tc) {
+            SkySection("Traveller") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvatarView(name, tc, s.level.immortalRank)
                     Spacer(Modifier.width(16.dp))
@@ -193,7 +196,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.clickable { editName = true },
                         )
-                        Text("tap to rename", style = MaterialTheme.typography.labelSmall, color = Dim)
+                        SkyBody("tap to rename", color = Sky.Muted)
                         Spacer(Modifier.height(6.dp))
                         Pill(title.name, tc)
                         Spacer(Modifier.height(4.dp))
@@ -211,15 +214,19 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                         }
                     }
                 }
+                SkyBody("Tap the emblem to equip any badge you have earned.", maxLines = 2)
+            }
+
+            SkySection("Trial sky") {
+                TrialSky(wins.size)
                 Text(
-                    "Tap the emblem to equip any badge you have earned.",
+                    if (wins.isEmpty()) "Each trial won adds a star." else "${wins.size} trial(s) won — one star for each.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = Sky.Muted,
                 )
             }
 
-            Panel {
-                SectionTitle("Showcase")
+            SkySection("Showcase") {
                 Row(Modifier.fillMaxWidth().clickable { pickShowcase = true }, horizontalArrangement = Arrangement.SpaceEvenly) {
                     for (i in 0 until 3) {
                         val e = badges.firstOrNull { it.key == showcase.getOrNull(i) }
@@ -232,11 +239,10 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                         }
                     }
                 }
-                Text("Tap to choose up to three badges.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SkyBody("Tap to choose up to three badges.")
             }
 
-            Panel {
-                SectionTitle("Titles")
+            SkySection("Titles") {
                 val all = TitleEngine.all(cs)
                 for (t in all) {
                     Row(
@@ -255,8 +261,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 }
             }
 
-            Panel {
-                SectionTitle("Career")
+            SkySection("Career") {
                 StatRow("Lifetime steps", Fmt.n(cs.totalSteps))
                 StatRow("Distance", "${Fmt.n(Math.round(cs.totalKm))} km")
                 StatRow("Best streak", "${Fmt.n(cs.bestTotalStreak)} days (pure ${Fmt.n(cs.bestPureStreak)})")
@@ -266,22 +271,11 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 StatRow("Badges earned", "${badges.size}")
             }
 
-            Panel(modifier = Modifier.clickable { onOpen(SubScreen.TIERS) }) {
-                SectionTitle("Tier map  >")
-                Text("Every flame tier and every rank, and where you stand on each.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Panel(modifier = Modifier.clickable { onOpen(SubScreen.BADGES) }) {
-                SectionTitle("Badges  >")
-                Text("${badges.size} earned. See them all and what is still locked.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Panel(modifier = Modifier.clickable { onOpen(SubScreen.STATS) }) {
-                SectionTitle("Stats  >")
-                Text("Day-of-week averages, months, records.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Panel(modifier = Modifier.clickable { onOpen(SubScreen.SETTINGS) }) {
-                SectionTitle("Settings  >")
-                Text("Goal, alerts, widget, backup and the background-sync guide.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SkySection(null) {
+                ProfileLink("Flame gallery & rank map  >", "Every colour the fire has reached, and every rank.") { onOpen(SubScreen.TIERS) }
+                ProfileLink("Badges  >", "${badges.size} earned.") { onOpen(SubScreen.BADGES) }
+                ProfileLink("Stats  >", "Averages, months, records.") { onOpen(SubScreen.STATS) }
+                ProfileLink("Settings  >", "Goal, alerts, backup, sync guide.") { onOpen(SubScreen.SETTINGS) }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -333,6 +327,19 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             },
             onDismiss = { pickShowcase = false },
         )
+    }
+}
+
+@Composable
+private fun ProfileLink(title: String, sub: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = Sky.Dust)
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = Sky.Muted)
     }
 }
 

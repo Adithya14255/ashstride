@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.theme.Gold
+import com.ashstride.app.ui.theme.Sky
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -456,18 +457,33 @@ internal fun DrawScope.drawFlame(
     val shimmer = when (tier) { 0 -> 0.03f; 8, 9 -> 0.18f; else -> 0.12f }
     val centre = Offset(cx, cy)
 
-    // 1. Halo.
+    // 1. Halo — cosmic lantern: blend tier glow with night-sky fire.
+    val cosmic = androidx.compose.ui.graphics.lerp(pal.glow, Sky.Fire, 0.22f)
     if (halo && glowK > 0f) {
         val r = fh * (if (tier >= 8) 0.95f else 0.80f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(pal.glow.copy(alpha = 0.34f * glowK * pulse), pal.base.copy(alpha = 0.10f * glowK), Color.Transparent),
+                colors = listOf(cosmic.copy(alpha = 0.32f * glowK * pulse), pal.base.copy(alpha = 0.08f * glowK), Sky.Zenith.copy(alpha = 0.06f), Color.Transparent),
                 center = centre,
                 radius = r,
             ),
             radius = r,
             center = centre,
         )
+        val ringR = r * 0.92f
+        drawCircle(cosmic.copy(alpha = 0.14f * glowK * pulse), ringR, centre, style = Stroke(lw * 0.9f))
+        if (tier >= 3) {
+            val tilt = fh * 0.22f
+            val path = Path()
+            for (i in 0..48) {
+                val th = TAU * i / 48f + spin * TAU
+                val px = centre.x + ringR * 1.08f * cos(th)
+                val py = centre.y + tilt * sin(th)
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            path.close()
+            drawPath(path, Sky.Dust.copy(alpha = 0.12f * glowK), style = Stroke(lw * 0.7f))
+        }
     }
 
     // 2. Ornaments behind the crystal.

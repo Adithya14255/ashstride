@@ -2,7 +2,6 @@ package com.ashstride.app.ui.tiers
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,45 +33,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
-import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.LevelCurve
 import com.ashstride.app.domain.LevelInfo
 import com.ashstride.app.domain.ProgressSnapshot
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.BackHeader
-import com.ashstride.app.ui.components.FLAME_TIER_DESCRIPTIONS
-import com.ashstride.app.ui.components.FLAME_TIER_NAMES
-import com.ashstride.app.ui.components.FlameView
-import com.ashstride.app.ui.components.Pill
-import com.ashstride.app.ui.components.SingularityStrip
-import com.ashstride.app.ui.components.SoftBar
+import com.ashstride.app.ui.components.HairBar
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkyHair
 import com.ashstride.app.ui.components.TierEmblem
-import com.ashstride.app.ui.components.crystalPalette
-import com.ashstride.app.ui.components.flameDaysToNextTier
-import com.ashstride.app.ui.components.flamePreviewInfo
-import com.ashstride.app.ui.components.flameRoman
-import com.ashstride.app.ui.components.flameStyle
-import com.ashstride.app.ui.components.flameTierRange
-import com.ashstride.app.ui.components.flameTotalDays
+import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.tierColor
-import com.ashstride.app.ui.theme.AshRaised
-import com.ashstride.app.ui.theme.ChamferShape
-import com.ashstride.app.ui.theme.Cinder
-import com.ashstride.app.ui.theme.Dim
-import com.ashstride.app.ui.theme.Gold
-import com.ashstride.app.ui.theme.Smoke
+import com.ashstride.app.ui.theme.Sky
 
-/**
- * Two scrolling ladders in the style of a league map: the ten flame tiers and the rank tiers, highest at the top,
- * each in its own colour, with a marker where you stand now. Opens scrolled to your current step.
- */
 @Composable
 fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: Int, onGoalClick: () -> Unit, onBack: () -> Unit) {
     val snap by app.model.snapshot.collectAsStateWithLifecycle()
@@ -91,18 +71,18 @@ fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: 
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .background(AshRaised)
+                .background(Sky.Horizon.copy(alpha = 0.85f))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            SegButton("Flame", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            SegButton("Gallery", tab == 0, Modifier.weight(1f)) { tab = 0 }
             SegButton("Rank", tab == 1, Modifier.weight(1f)) { tab = 1 }
         }
         val s = snap
         if (s == null) {
-            Text("Loading...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Loading...", color = Sky.Muted)
         } else if (tab == 0) {
-            FlameMap(s, Modifier.weight(1f))
+            FlameGallery(s, Modifier.weight(1f))
         } else {
             RankMap(s.level, Modifier.weight(1f))
         }
@@ -114,107 +94,35 @@ private fun SegButton(label: String, selected: Boolean, modifier: Modifier, onCl
     Box(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) Gold else Color.Transparent)
+            .background(if (selected) Sky.Dust else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
+        TrackedLabel(
             label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (selected) Color(0xFF0A0C13) else Smoke,
+            color = if (selected) Sky.Zenith else Sky.Silver,
+            size = 11.sp,
+            spacing = 1.6.sp,
+            maxLines = 1,
         )
     }
 }
 
-/** The vertical rail with its node. [litAbove] lights the segment towards the higher step, [litBelow] the one towards the lower step. */
 @Composable
-private fun Rail(accent: Color, reached: Boolean, current: Boolean, first: Boolean, last: Boolean, litAbove: Boolean, litBelow: Boolean) {
-    Canvas(Modifier.width(40.dp).fillMaxHeight()) {
+private fun StarRail(accent: Color, reached: Boolean, current: Boolean, first: Boolean, last: Boolean, litAbove: Boolean, litBelow: Boolean) {
+    Canvas(Modifier.width(36.dp).fillMaxHeight()) {
         val x = size.width / 2f
         val y = size.height / 2f
-        val stroke = 3.dp.toPx()
-        if (!first) drawLine(if (litAbove) accent else Cinder, Offset(x, 0f), Offset(x, y), stroke)
-        if (!last) drawLine(if (litBelow) accent else Cinder, Offset(x, y), Offset(x, size.height), stroke)
-        val r = (if (current) 11.dp else 8.dp).toPx()
-        if (current) drawCircle(accent.copy(alpha = 0.30f), r * 1.9f, Offset(x, y))
-        drawCircle(if (reached) accent else Cinder, r, Offset(x, y))
-        if (current) drawCircle(Color.White, 4.dp.toPx(), Offset(x, y))
+        val stroke = 2.dp.toPx()
+        if (!first) drawLine(if (litAbove) accent.copy(alpha = 0.85f) else Sky.Muted.copy(alpha = 0.25f), Offset(x, 0f), Offset(x, y), stroke)
+        if (!last) drawLine(if (litBelow) accent.copy(alpha = 0.85f) else Sky.Muted.copy(alpha = 0.25f), Offset(x, y), Offset(x, size.height), stroke)
+        val r = (if (current) 10.dp else 7.dp).toPx()
+        if (current) drawCircle(Sky.Fire.copy(alpha = 0.35f), r * 2f, Offset(x, y))
+        drawCircle(if (reached) accent else Sky.Muted.copy(alpha = 0.45f), r, Offset(x, y))
+        if (current) drawCircle(Sky.Bright, 3.5.dp.toPx(), Offset(x, y))
     }
 }
-
-// ---- Flame --------------------------------------------------------------------------------------
-
-@Composable
-private fun FlameMap(s: ProgressSnapshot, modifier: Modifier) {
-    val total = flameTotalDays(s.flame)
-    val curTier = flameStyle(s.flame).tier
-    val state = rememberLazyListState()
-    // The list runs from tier X (index 0) down to tier I (index 9); open with the current tier near the top of the screen.
-    LaunchedEffect(Unit) { state.scrollToItem((9 - curTier - 1).coerceAtLeast(0)) }
-    LazyColumn(state = state, modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
-        items((9 downTo 0).toList()) { tier ->
-            FlameTierRow(tier, curTier, total, s.flame)
-        }
-    }
-}
-
-@Composable
-private fun FlameTierRow(tier: Int, curTier: Int, total: Int, live: FlameInfo) {
-    val reached = tier <= curTier
-    val current = tier == curTier
-    val info = if (current) live else flamePreviewInfo(tier)
-    val pal = crystalPalette(info)
-    val accent = pal.glow
-    val shape = ChamferShape(14.dp)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Rail(accent, reached, current, first = tier == 9, last = tier == 0, litAbove = tier + 1 <= curTier, litBelow = reached)
-        Row(
-            Modifier
-                .weight(1f)
-                .padding(bottom = 12.dp)
-                .clip(shape)
-                .background(Brush.horizontalGradient(listOf(lerp(AshRaised, pal.deep, if (reached) 0.55f else 0.22f), AshRaised)), shape)
-                .border(if (current) 2.dp else 1.dp, if (reached) accent else Cinder, shape)
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(width = 64.dp, height = 86.dp).alpha(if (reached) 1f else 0.45f)) {
-                FlameView(info, Modifier.fillMaxSize(), halo = reached)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("TIER " + flameRoman(tier), style = MaterialTheme.typography.labelMedium, color = if (reached) accent else Dim)
-                    if (current) Pill("YOU ARE HERE", Gold)
-                }
-                Text(FLAME_TIER_NAMES[tier], style = MaterialTheme.typography.titleMedium, color = if (reached) MaterialTheme.colorScheme.onSurface else Smoke)
-                Text(flameTierRange(tier), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(FLAME_TIER_DESCRIPTIONS[tier], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                when {
-                    current -> {
-                        val toNext = flameDaysToNextTier(live)
-                        if (toNext != null) {
-                            SoftBar((total - tier * 10) / 10f, color = accent)
-                            Text(
-                                "Day ${total - tier * 10 + 1} of 10  |  $toNext day(s) to ${FLAME_TIER_NAMES[tier + 1]}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Smoke,
-                            )
-                        } else {
-                            Text("The last tier. Day ${Fmt.n(total)} and still burning.", style = MaterialTheme.typography.labelSmall, color = Smoke)
-                        }
-                    }
-                    reached -> Text("Reached", style = MaterialTheme.typography.labelSmall, color = accent)
-                    else -> Text("${tier * 10 - total} day(s) to go", style = MaterialTheme.typography.labelSmall, color = Dim)
-                }
-                if (tier == 9) SingularityStrip(total)
-            }
-        }
-    }
-}
-
-// ---- Rank ---------------------------------------------------------------------------------------
 
 private class RankNode(
     val title: String,
@@ -256,8 +164,12 @@ private fun RankMap(level: LevelInfo, modifier: Modifier) {
     val state = rememberLazyListState()
     LaunchedEffect(Unit) { state.scrollToItem((curIndex - 1).coerceAtLeast(0)) }
     LazyColumn(state = state, modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
+        item {
+            TrackedLabel("The road of ranks", color = Sky.Muted, modifier = Modifier.padding(bottom = 12.dp))
+        }
         items(nodes.size) { i ->
             RankRow(nodes[i], level, current = i == curIndex, first = i == 0, last = i == nodes.size - 1, aboveReached = i - 1 >= 0 && level.level >= nodes[i - 1].startLevel, isNext = i == curIndex - 1)
+            SkyHair(Modifier.padding(vertical = 8.dp))
         }
     }
 }
@@ -266,57 +178,49 @@ private fun RankMap(level: LevelInfo, modifier: Modifier) {
 private fun RankRow(n: RankNode, level: LevelInfo, current: Boolean, first: Boolean, last: Boolean, aboveReached: Boolean, isNext: Boolean) {
     val reached = level.level >= n.startLevel
     val accent = n.color
-    val shape = ChamferShape(14.dp)
-    // The emblem as it looks at the first level of this step.
     val emblemInfo = LevelCurve.infoFor(LevelCurve.xpToReach(n.startLevel))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Rail(accent, reached, current, first, last, litAbove = aboveReached, litBelow = reached)
+        StarRail(accent, reached, current, first, last, litAbove = aboveReached, litBelow = reached)
         Row(
             Modifier
                 .weight(1f)
-                .padding(bottom = 12.dp)
-                .clip(shape)
-                .background(Brush.horizontalGradient(listOf(lerp(AshRaised, accent, if (reached) 0.30f else 0.10f), AshRaised)), shape)
-                .border(if (current) 2.dp else 1.dp, if (reached) accent else Cinder, shape)
-                .padding(12.dp),
+                .padding(start = 10.dp, bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.alpha(if (reached) 1f else 0.5f)) { TierEmblem(emblemInfo, emblemSize = 64.dp) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.alpha(if (reached) 1f else 0.45f)) { TierEmblem(emblemInfo, emblemSize = 56.dp) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        if (n.endLevel == null) "LEVEL ${n.startLevel}+" else "LEVELS ${n.startLevel} TO ${n.endLevel}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (reached) accent else Dim,
+                    TrackedLabel(
+                        if (n.endLevel == null) "Lv ${n.startLevel}+" else "Lv ${n.startLevel}-${n.endLevel}",
+                        color = if (reached) accent else Sky.Muted,
+                        size = 10.sp,
+                        maxLines = 1,
                     )
-                    if (current) Pill("YOU ARE HERE", Gold)
+                    if (current) TrackedLabel("Here", color = Sky.Dust, size = 10.sp, maxLines = 1)
                 }
-                Text(n.title, style = MaterialTheme.typography.titleMedium, color = if (reached) MaterialTheme.colorScheme.onSurface else Smoke)
-                val need = LevelCurve.xpToReach(n.startLevel)
                 Text(
-                    if (n.tier == Tier.IMMORTAL) "From ${Fmt.n(need)} XP. A new rank every ${LevelCurve.LEVELS_PER_IMMORTAL_RANK} levels, with no end."
-                    else "From ${Fmt.n(need)} XP. A new gem on the emblem every 5 levels.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    n.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (reached) Sky.Bright else Sky.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val need = LevelCurve.xpToReach(n.startLevel)
+                SkyBody(
+                    if (n.tier == Tier.IMMORTAL) "From ${Fmt.n(need)} XP. A new rank every ${LevelCurve.LEVELS_PER_IMMORTAL_RANK} levels."
+                    else "From ${Fmt.n(need)} XP. A new gem every 5 levels.",
+                    maxLines = 3,
                 )
                 when {
                     current -> {
-                        Text(
-                            "Level ${level.level}  |  ${Fmt.n(level.xpIntoLevel)} / ${Fmt.n(level.xpForLevel)} XP to the next level",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Smoke,
-                        )
-                        SoftBar(level.fractionIntoLevel, color = accent)
+                        SkyBody("Level ${level.level}  |  ${Fmt.n(level.xpIntoLevel)} / ${Fmt.n(level.xpForLevel)} XP", maxLines = 2)
+                        HairBar(level.fractionIntoLevel, color = accent)
                     }
-                    reached -> Text("Reached", style = MaterialTheme.typography.labelSmall, color = accent)
+                    reached -> TrackedLabel("Reached", color = accent, size = 10.sp)
                     else -> {
                         val toGo = need - level.totalXp
-                        Text(
-                            (if (isNext) "Next: " else "") + "${Fmt.n(toGo)} XP to go",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Dim,
-                        )
+                        SkyBody((if (isNext) "Next: " else "") + "${Fmt.n(toGo)} XP to go", maxLines = 2)
                     }
                 }
             }

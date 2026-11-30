@@ -47,7 +47,7 @@ fun ScreenHeader(title: String, goal: Int, onGoalClick: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SerifNumber(title, 30.sp, color = Sky.Bright)
+            SerifNumber(title, 28.sp, color = Sky.Bright, modifier = Modifier.weight(1f, fill = false), maxLines = 1)
             TrackedLabel(
                 "Goal ${Fmt.n(goal)}",
                 color = Sky.Dust,
@@ -104,8 +104,8 @@ fun Panel(modifier: Modifier = Modifier, tint: Color? = null, content: @Composab
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif, letterSpacing = 0.4.sp),
-        color = Gilt.Cream,
+        style = MaterialTheme.typography.headlineSmall,
+        color = Sky.Bright,
         modifier = modifier,
     )
 }
@@ -113,8 +113,18 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun StatRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(label, color = Sky.Muted)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = Sky.Silver)
+    }
+}
+
+/** Open group on the night sky: optional title, content, hairline beneath. */
+@Composable
+fun SkySection(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (title != null) SectionTitle(title)
+        content()
+        SkyHair()
     }
 }
 

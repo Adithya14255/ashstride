@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -40,6 +41,32 @@ import java.time.YearMonth
 import java.util.Locale
 
 private fun chartPos(p: SkyPoint, left: Float, top: Float, w: Float, h: Float) = Offset(left + p.x * w, top + p.y * h)
+
+/** Angular constellation ink: cool outer stroke, bright inner, joints at every vertex. */
+private fun DrawScope.drawBeastInk(path: Path, points: List<SkyPoint>, left: Float, top: Float, w: Float, h: Float, finished: Boolean) {
+    path.reset()
+    points.forEachIndexed { i, p ->
+        val o = chartPos(p, left, top, w, h)
+        if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
+    }
+    val strokeW = 1.1.dp.toPx()
+    val outerA = if (finished) 0.42f else 0.16f
+    val innerA = if (finished) 0.38f else 0.10f
+    drawPath(
+        path,
+        Sky.Fire.copy(alpha = outerA * 0.7f),
+        style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter, miter = 6.dp.toPx()),
+    )
+    drawPath(
+        path,
+        Sky.Silver.copy(alpha = innerA),
+        style = Stroke(strokeW, cap = StrokeCap.Butt, join = StrokeJoin.Miter, miter = 4.dp.toPx()),
+    )
+    for (p in points) {
+        val o = chartPos(p, left, top, w, h)
+        drawCircle(Sky.Bright.copy(alpha = if (finished) 0.55f else 0.25f), 1.6.dp.toPx(), o)
+    }
+}
 
 /** Stars a tap can open: days that exist in the ledger (the same rule as the old calendar). */
 private fun tappable(s: Star, byDate: Map<LocalDate, LedgerDay>): Boolean =
@@ -132,17 +159,8 @@ fun BeastChart(
             drawLine(Sky.Muted.copy(alpha = 0.4f), Offset(pad - 12.dp.toPx(), pad + h * t), Offset(pad - 12.dp.toPx() + len, pad + h * t), strokeWidth = 1.dp.toPx())
         }
 
-        // The beast, inked in faintly once the month is over (a whisper of it while the month is still running).
         val ink = Path()
-        beast.path.forEachIndexed { i, p ->
-            val o = chartPos(p, pad, pad, w, h)
-            if (i == 0) ink.moveTo(o.x, o.y) else ink.lineTo(o.x, o.y)
-        }
-        drawPath(
-            ink,
-            Sky.Silver.copy(alpha = if (finished) 0.22f else 0.06f),
-            style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round),
-        )
+        drawBeastInk(ink, beast.path, pad, pad, w, h, finished)
 
         // Lines joining consecutive lit days; a mend makes the thread gold.
         for (l in links) {
@@ -291,11 +309,7 @@ fun Planisphere(
             val finished = StarChart.isFinished(YearMonth.of(year, m), today)
 
             val ink = Path()
-            beast.path.forEachIndexed { i, p ->
-                val q = chartPos(p, left, top, box, box)
-                if (i == 0) ink.moveTo(q.x, q.y) else ink.lineTo(q.x, q.y)
-            }
-            drawPath(ink, Sky.Silver.copy(alpha = if (finished) 0.2f else if (reached) 0.08f else 0.1f), style = Stroke(1.dp.toPx(), cap = StrokeCap.Round))
+            if (reached) drawBeastInk(ink, beast.path, left, top, box, box, finished)
 
             if (reached) {
                 for (l in StarChart.links(stars)) {

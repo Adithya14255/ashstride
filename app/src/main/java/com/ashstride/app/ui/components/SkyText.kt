@@ -5,21 +5,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ashstride.app.ui.theme.DisplaySerif
+import com.ashstride.app.ui.theme.LabelSans
 import com.ashstride.app.ui.theme.Sky
 
-/** Small tracked capitals for labels, distances and counts: the crisp sans of the Cosmic Lantern look. */
+/** Small tracked capitals for labels, distances and counts. */
 @Composable
 fun TrackedLabel(
     text: String,
@@ -28,6 +33,7 @@ fun TrackedLabel(
     size: TextUnit = 12.sp,
     spacing: TextUnit = 2.4.sp,
     textAlign: TextAlign? = null,
+    maxLines: Int = 2,
 ) {
     Text(
         text.uppercase(),
@@ -36,28 +42,89 @@ fun TrackedLabel(
         fontSize = size,
         lineHeight = size * 1.35f,
         letterSpacing = spacing,
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = LabelSans,
         fontWeight = FontWeight.Medium,
         textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        softWrap = true,
     )
 }
 
 /**
- * Big numbers and display headings in a thin editorial serif. The app bundles no font files, so this is the system
- * serif at its lightest weight; devices without a light serif show the regular one.
+ * Big numbers and display headings. [size] scales down slightly for long strings so they stay on one line where possible.
  */
 @Composable
-fun SerifNumber(text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = Sky.Bright, textAlign: TextAlign? = null) {
+fun SerifNumber(
+    text: String,
+    size: TextUnit,
+    modifier: Modifier = Modifier,
+    color: Color = Sky.Bright,
+    textAlign: TextAlign? = null,
+    maxLines: Int = 1,
+) {
+    val fit = when {
+        text.length > 8 -> size * 0.72f
+        text.length > 6 -> size * 0.82f
+        text.length > 4 -> size * 0.92f
+        else -> size
+    }
     Text(
         text,
         modifier = modifier,
         color = color,
-        fontSize = size,
-        lineHeight = size * 1.1f,
-        letterSpacing = 1.sp,
-        fontFamily = FontFamily.Serif,
+        fontSize = fit,
+        lineHeight = fit * 1.08f,
+        letterSpacing = 0.5.sp,
+        fontFamily = DisplaySerif,
         fontWeight = FontWeight.Light,
         textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+fun SkyBody(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Sky.Silver,
+    style: TextStyle = LocalTextStyle.current,
+    textAlign: TextAlign? = null,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        style = style.copy(fontFamily = LabelSans, fontSize = 15.sp, lineHeight = 21.sp),
+        textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Italic serif for lore and shrine lines. */
+@Composable
+fun SkyLore(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Sky.Muted,
+    textAlign: TextAlign? = null,
+    maxLines: Int = 4,
+) {
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        fontFamily = DisplaySerif,
+        fontStyle = FontStyle.Italic,
+        fontWeight = FontWeight.Light,
+        fontSize = 16.sp,
+        lineHeight = 23.sp,
+        textAlign = textAlign,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

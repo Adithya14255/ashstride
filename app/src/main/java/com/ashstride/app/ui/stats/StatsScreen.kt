@@ -27,10 +27,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.BackHeader
-import com.ashstride.app.ui.components.Panel
+import com.ashstride.app.ui.components.SkySection
 import com.ashstride.app.ui.components.StatRow
-import com.ashstride.app.ui.theme.Ember
-import com.ashstride.app.ui.theme.Gold
+import com.ashstride.app.ui.theme.Sky
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -55,8 +54,7 @@ fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: (
         if (s == null) {
             Text("Loading your history...", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Panel {
-                Text("Lifetime", style = MaterialTheme.typography.titleMedium)
+            SkySection("Lifetime") {
                 StatRow("Steps", Fmt.n(s.totalSteps))
                 StatRow("Distance", "${Fmt.n(Math.round(s.totalKm))} km")
                 StatRow("Days tracked", Fmt.n(s.days))
@@ -64,16 +62,14 @@ fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: (
                 StatRow("Average per day", Fmt.n(s.averageSteps))
             }
 
-            Panel {
-                Text("Average by day of week", style = MaterialTheme.typography.titleMedium)
+            SkySection("Average by day of week") {
                 BarChart(
                     values = s.dayOfWeekAverage.map { it.toLong() },
                     labels = listOf("M", "T", "W", "T", "F", "S", "S"),
                 )
             }
 
-            Panel {
-                Text("Last 12 months", style = MaterialTheme.typography.titleMedium)
+            SkySection("Last 12 months") {
                 BarChart(
                     values = s.monthly.map { it.steps },
                     labels = s.monthly.map { it.month.month.name.take(1) },
@@ -84,8 +80,7 @@ fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: (
                 }
             }
 
-            Panel {
-                Text("Records", style = MaterialTheme.typography.titleMedium)
+            SkySection("Records") {
                 val bd = s.bestDay
                 if (bd != null) StatRow("Best day", "${Fmt.n(bd.steps)}  (${dayFmt.format(bd.date)})")
                 val bw = s.bestWeek
@@ -116,7 +111,7 @@ private fun BarChart(values: List<Long>, labels: List<String>) {
                     Modifier
                         .fillMaxWidth()
                         .fillMaxHeight(if (v > 0L) frac.coerceAtLeast(0.02f) else 0.01f)
-                        .background(if (v > 0L && v == top) Gold else if (v > 0L) Ember else Color.Transparent, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+                        .background(if (v > 0L && v == top) Sky.Dust else if (v > 0L) Sky.Fire.copy(alpha = 0.65f) else Color.Transparent, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
                 )
             }
         }

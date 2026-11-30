@@ -3,12 +3,10 @@ package com.ashstride.app.ui.health
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,6 +25,9 @@ import androidx.health.connect.client.PermissionController
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.sync.HealthPermissions
 import com.ashstride.app.sync.SyncResult
+import com.ashstride.app.ui.components.SectionTitle
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkyHair
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -51,19 +52,13 @@ fun HealthConnectCard(app: AshstrideApp) {
         PermissionController.createRequestPermissionResultContract(),
     ) { runSync() }
 
-    // Sync once whenever Home opens.
     LaunchedEffect(Unit) { runSync() }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, com.ashstride.app.ui.theme.ChamferShape(16.dp))
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SkyHair()
+        SectionTitle("Health Connect")
         val r = result
-        Text(
+        SkyBody(
             when {
                 busy -> "Syncing..."
                 r == null -> "Checking..."
@@ -79,8 +74,7 @@ fun HealthConnectCard(app: AshstrideApp) {
                 r is SyncResult.Failed -> "Sync failed: ${r.message}"
                 else -> ""
             },
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 4,
         )
         when (r) {
             is SyncResult.NeedsPermission ->
@@ -95,5 +89,6 @@ fun HealthConnectCard(app: AshstrideApp) {
                 }
             else -> OutlinedButton(onClick = { runSync() }, enabled = !busy) { Text("Sync now") }
         }
+        SkyHair()
     }
 }

@@ -43,11 +43,10 @@ import com.ashstride.app.ui.components.flameColors
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.components.tierColor
+import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Ember
 import com.ashstride.app.ui.theme.Gold
-import kotlin.math.cos
-import kotlin.math.sin
-
+import com.ashstride.app.ui.theme.Sky
 /** Full-screen moment: a burst of embers behind a big emblem, a line of text and a Continue button. */
 @Composable
 fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
@@ -69,25 +68,34 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
         onDismissRequest = onDone,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color(0xF2070810)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Sky.Zenith.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val centre = Offset(size.width / 2f, size.height * 0.40f)
-                val reach = size.minDimension * 0.55f
                 val tt = t.value
-                drawCircle(
-                    color = accent.copy(alpha = (1f - tt) * 0.5f),
-                    radius = reach * tt,
-                    center = centre,
-                    style = Stroke(width = 3.dp.toPx()),
-                )
-                for (i in 0 until 28) {
-                    val a = Math.toRadians(i * 360.0 / 28.0 + (i % 2) * 6.0)
-                    val r = size.minDimension * 0.10f + (reach - size.minDimension * 0.10f) * tt * (0.6f + 0.4f * ((i * 7) % 5) / 4f)
-                    drawCircle(
-                        color = accent.copy(alpha = ((1f - tt) * 0.95f).coerceIn(0f, 1f)),
-                        radius = (if (i % 2 == 0) 3.5f else 2f).dp.toPx(),
-                        center = Offset(centre.x + r * cos(a).toFloat(), centre.y + r * sin(a).toFloat()),
+                for (s in 0 until 3) {
+                    val startX = -size.width * 0.15f + size.width * 0.35f * s
+                    val startY = size.height * (0.12f + 0.08f * s)
+                    val endX = startX + size.width * (0.55f + 0.12f * s) * tt
+                    val endY = startY + size.height * 0.38f * tt
+                    val head = Offset(endX, endY)
+                    val tail = Offset(endX - size.width * 0.22f * (1f - tt * 0.3f), endY - size.height * 0.06f)
+                    drawLine(
+                        brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color.Transparent, accent.copy(alpha = 0.15f), accent.copy(alpha = 0.85f)),
+                            start = tail,
+                            end = head,
+                        ),
+                        start = tail,
+                        end = head,
+                        strokeWidth = (2f + s).dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
                     )
+                    drawPath(sparklePath(head.x, head.y, 14.dp.toPx() + 6.dp.toPx() * s, 2.dp.toPx()), Sky.Bright.copy(alpha = 0.9f - 0.2f * s))
+                    for (p in 0 until 6) {
+                        val frac = p / 5f
+                        val px = tail.x + (head.x - tail.x) * frac
+                        val py = tail.y + (head.y - tail.y) * frac
+                        drawCircle(accent.copy(alpha = (1f - frac) * 0.35f * (1f - tt * 0.5f)), 1.8.dp.toPx(), Offset(px, py))
+                    }
                 }
             }
             Column(

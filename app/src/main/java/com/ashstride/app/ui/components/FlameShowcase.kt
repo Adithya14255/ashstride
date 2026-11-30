@@ -218,7 +218,7 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
                     }
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = onOpenTierMap) { Text("Tier map") }
+                        OutlinedButton(onClick = onOpenTierMap) { Text("Flame gallery") }
                         Button(
                             onClick = onDismiss,
                             colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Color(0xFF0A0C13)),

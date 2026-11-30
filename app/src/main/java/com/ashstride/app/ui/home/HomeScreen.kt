@@ -36,8 +36,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +57,8 @@ import com.ashstride.app.ui.components.SINGULARITY_STAGES
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.flameColors
 import com.ashstride.app.ui.components.flameDaysToNextTier
@@ -114,36 +114,42 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             OrbitHero(s.flame, steps, todayGoal, onClick = { showFlame = true })
 
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
+                SkyBody(
                     if (left == 0) "${Fmt.n(steps)} steps today. The fire is fed." else "${Fmt.n(steps)} steps today, ${Fmt.n(left)} to the goal",
-                    color = Sky.Silver,
-                    fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+                SerifNumber(
+                    Fmt.n(shownStreak),
+                    72.sp,
+                    color = androidx.compose.ui.graphics.lerp(Sky.Bright, tint, 0.28f),
+                    modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                SerifNumber(Fmt.n(shownStreak), 76.sp, color = androidx.compose.ui.graphics.lerp(Sky.Bright, tint, 0.28f))
-                TrackedLabel("Days  -  ${flameName(s.flame)}", color = Sky.Dust, size = 12.sp, textAlign = TextAlign.Center)
+                TrackedLabel(
+                    "Days  -  ${flameName(s.flame)}",
+                    color = Sky.Dust,
+                    size = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    maxLines = 2,
+                )
                 val phase = phaseLine(s.flame)
                 if (phase != null) {
-                    Text(phase, color = Sky.Muted, fontSize = 13.5.sp, textAlign = TextAlign.Center)
+                    SkyBody(phase, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    "The fire follows wherever you lead.",
-                    color = Sky.Silver.copy(alpha = 0.8f),
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic,
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center,
-                )
+                SkyLore("The fire follows wherever you lead.", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
             }
 
             if (s.streak.atRisk) {
-                Text(
+                SkyBody(
                     "Keep the fire alive: ${Fmt.n(left)} more steps today keeps your ${Fmt.n(s.streak.total)}-day streak going.",
                     color = Sky.Dust,
-                    fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3,
                 )
             }
 
@@ -210,7 +216,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TrackedLabel("Flame tiers  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(0) }.padding(vertical = 10.dp))
+                TrackedLabel("Flame gallery  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(0) }.padding(vertical = 10.dp))
                 TrackedLabel("Rank map  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(1) }.padding(vertical = 10.dp))
             }
         }
@@ -258,8 +264,8 @@ private fun OpenRow(title: String, body: String, fraction: Float?, onClick: () -
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        TrackedLabel(title, color = Sky.Dust, size = 12.sp)
-        Text(body, color = Sky.Silver, fontSize = 14.sp, lineHeight = 20.sp)
+        TrackedLabel(title, color = Sky.Dust, size = 11.sp, maxLines = 1)
+        SkyBody(body, maxLines = 3)
         if (fraction != null) HairBar(fraction, color = Sky.Fire)
     }
 }

@@ -88,8 +88,10 @@ private fun NavStar(tab: Tab, selected: Boolean, onClick: () -> Unit, modifier: 
         TrackedLabel(
             tab.label,
             color = if (selected) Sky.Fire else Sky.Muted,
-            size = 11.sp,
-            spacing = 1.3.sp,
+            size = 10.sp,
+            spacing = 1.1.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 2.dp),
         )
     }
 }

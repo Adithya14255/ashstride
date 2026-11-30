@@ -179,9 +179,36 @@ Second batch of REDESIGN.md (build order step 2). Rules untouched (`ShrineEngine
 - **To check on device:** the scene for your chapter (The Glass Hills, shards at the sides) with your flame on the altar; sigils sit above it without covering the flame; on a Monday with fresh cards the three sigils tap to the dialog; after Ignite the other two drift away; the trial constellation lights the right number of stars for the card type; Great feats ladders show your reached rungs lit; the trial sky shows 1 star (1 trial won).
 - **Not done yet (REDESIGN.md build order):** 3 Flame gallery, 4 Journey panoramas and waypoint scenes, 5 Profile surround / Badges / Stats / Settings / widget / celebrations (the trial sky also moves onto Profile there).
 
+## Session 12 (0.8.2: Cosmic Lantern batches 3–5 + polish; UNVERIFIED, written without a compiler)
+Completes the redesign plan except fine art tuning on device. Domain rules and DB untouched. If CI is red, paste the first error lines.
+- **Flame gallery** (`ui/tiers/FlameGallery.kt`): Tier map tab 0 is now **Gallery** — every tier heat step, all Singularity colour stages, lit stars + tap for `FlameShowcase`; silhouettes when locked. Rank tab unchanged.
+- **Flame (cosmic lantern):** `CrystalFlame.drawFlame` halo blends tier glow with `Sky.Fire`, faint gold tilt ring from tier III+, night depth in the radial gradient.
+- **Month beasts:** `StarAtlas.drawBeastInk` — miter joints, cool `Sky.Fire` outer stroke, silver inner, vertex glints (planisphere uses the same).
+- **Journey** (`JourneyArt.kt`, `JourneyScreen.kt` rewritten): chapter panoramas (all seven), scrolling road strip, waypoint glyphs, fogged unseen places, lore dialog on tap; header matches the plan.
+- **Profile surround:** trial sky (`TrialSky`), open `SkySection` career + links; gilded card unchanged.
+- **Badges / Stats / Settings:** Badges and Stats drop chamfer boxes for open rows and `SkySection`; Settings unchanged in structure (still panels) but inherits palette via theme.
+- **Singularity strip:** coloured stars in a row (replaces wrapping chips).
+- **Celebrations:** shooting-star starfall instead of radial ember burst.
+- **Widget:** orbit ring uses `Sky.Mid` / `Sky.Fire` / `Sky.Dust`.
+- **Common:** `SkySection`, `SectionTitle` on `Sky.Bright`, `StatRow` on sky colours.
+- **Not done / device tune:** Settings panels still chamfered; Journey waypoint art is schematic (batch 4 depth can grow); constellation path data not redrawn (sharpness is mostly ink styling). Rank tab of tier map still old ladder UI.
+- **To check on device:** Gallery scrolls to Sapphire; beasts look angular on Streak; Journey chapter banner matches Glass Hills; profile trial sky shows 1 star; celebration starfall; widget colours.
+
+## Session 13c (0.8.5: card illustrations + export fonts; UNVERIFIED)
+- **PNG export** uses `CardFonts` (Cormorant + Work Sans) via `ProfileCard.render(context, d)`; export sheet gets star backdrop, dashed gold thread linking card and stats, sparkles between them.
+- **Illustrations:** lantern pilasters flanking the arch; constellation garland under the rank ribbon; tier vignettes on the margins; stat-panel road strip to journey %; banner star wash; chapter line in italic under footer; richer row icons.
+
+## Session 13b (0.8.4: majestic profile card; UNVERIFIED)
+- **Profile card** (`ProfileCard.kt`): double gold rail frame, corner brackets, cosmic arch (zenith gradient, twinkling field, orbit rings, nine light beams, crown above keystone), Cormorant name + flavour on device, cosmic halo behind card, gentle breathe scale, stronger foil. Stat panel banner picks up night-sky tint.
+
+## Session 13 (0.8.3: fonts, text fit, remaining reskin; UNVERIFIED)
+- **Fonts:** bundled Cormorant Garamond + Work Sans variable TTFs in `res/font/`; `DisplaySerif` and `LabelSans` in `Type.kt`; full Material typography remap. `SkyText` uses them with ellipsis and line limits.
+- **Text:** `SerifNumber` auto-shrinks for long counts; `TrackedLabel`/`SkyBody`/`SkyLore` default overflow handling. Home, Streak month header, gallery rows, Singularity strip (horizontal scroll, fixed column width), nav labels, screen headers adjusted.
+- **Finished leftovers:** Settings and Health Connect use open `SkySection` (no chamfer). Rank tab reskinned (star rail, hair bar, no boxes). Profile panels except the card use `SkySection`. Journey: 24 distinct waypoint glyphs. Dead flame ladder removed from tier map.
+- **To check on device:** serif headlines render; "Eternal Singularity" and long shrine lines ellipsize instead of wrapping badly; Singularity colours scroll on one row; Rank tab matches gallery look.
+
 ## Remaining plan
-- **Cosmic Lantern redesign: batch 1 (0.8.0) and batch 2 (0.8.1, star shrine) are written. Next is batch 3 (Flame gallery replacing the Flame tab of the Tier map); read REDESIGN.md for the full plan.**
-- Install 0.8.1 over the previous build (0.7.7 and 0.8.0 were never reported verified either; if 0.8.1 fails to compile, the error may come from any of the three). If CI is red, paste the first error lines into the next session (a compile error is possible: nothing here could be compiled).
+- Install 0.8.3 over the previous build. If CI is red, paste the first error lines.
 - Watch Monday 30 Nov (first Monday week) and report anything odd in the Shrine, honor limit or notification.
 - Then real-world polish from daily use: card layout on your screen, widget size, alert timing, flame colours and proportions.
 

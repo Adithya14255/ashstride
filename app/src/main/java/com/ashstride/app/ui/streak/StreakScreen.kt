@@ -48,6 +48,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Sky
@@ -98,8 +99,11 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 )
                 TrackedLabel(
                     "Menders ${inventory.menders} / ${MenderRules.MAX_MENDERS}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
-                    size = 11.sp,
-                    spacing = 1.6.sp,
+                    size = 10.sp,
+                    spacing = 1.4.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
         }
@@ -117,18 +121,14 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             val beast = Constellations.forMonth(month.monthValue)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Arrow("<", enabled = month.year > firstYear || month.monthValue > 1 && month.year == firstYear) { month = month.minusMonths(1) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     SerifNumber(
-                        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()).format(month).uppercase(),
-                        22.sp,
+                        DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()).format(month).uppercase(),
+                        20.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
                     )
-                    Text(
-                        "${beast.latin}  -  ${beast.name}",
-                        color = Sky.Dust,
-                        fontFamily = FontFamily.Serif,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 16.sp,
-                    )
+                    SkyLore("${beast.latin}  ·  ${beast.name}", color = Sky.Dust, textAlign = TextAlign.Center, maxLines = 2)
                 }
                 Arrow(">", enabled = month.isBefore(YearMonth.from(today))) { month = month.plusMonths(1) }
             }
