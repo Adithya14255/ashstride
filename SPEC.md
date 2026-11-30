@@ -9,7 +9,7 @@ minSdk 29, targetSdk 35. Debug-signed APK built by GitHub Actions. All art (flam
 
 ## 2. Data and architecture
 - **Ledger** (`day_entry`): one row per date: steps, distanceKm, source (IMPORTED | HEALTH_CONNECT), goal that applied that day, mended flag.
-- Seeded once from `assets/seed_steps.json` (505 days, 2025-07-04 to 2026-11-20, 6,406,335 steps, 4,932 km). Seeded rows use goal 10,000.
+- New installs start with an empty ledger until Health Connect sync or a backup/CSV import. The reference history lives only under `app/src/test/resources/seed_steps.json` for unit tests (505 days, 2025-07-04 to 2026-11-20).
 - Streaks, XP, levels, badges are **computed from the ledger + event tables**, never kept as counters, so mends and imports can never leave them inconsistent. Badge evaluation is idempotent.
 - Pure-Kotlin `domain` package (StreakEngine, XpEngine, ChallengeGenerator, BadgeEvaluator) with unit tests. UI never contains rules.
 - Health Connect: read steps + distance via aggregate API (it de-duplicates across sources); manual-entry records are excluded. Sync via WorkManager + change tokens. Needs history permission for data older than 30 days and a permission-rationale screen.

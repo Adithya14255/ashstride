@@ -11,11 +11,11 @@ object TestData {
     fun d(date: String, steps: Int, goal: Int = 10_000, mended: Boolean = false, km: Double = 0.0): LedgerDay =
         LedgerDay(LocalDate.parse(date), steps, km, goal, mended)
 
-    /** Reads the real seed file (505 days). Gradle runs unit tests from the app/ folder. */
+    /** Reads the reference history (505 days) from test resources only — not shipped in the APK. */
     fun seed(): List<LedgerDay> {
         val candidates = listOf(
-            File("src/main/assets/seed_steps.json"),
-            File("app/src/main/assets/seed_steps.json"),
+            File("src/test/resources/seed_steps.json"),
+            File("app/src/test/resources/seed_steps.json"),
         )
         val file = candidates.firstOrNull { it.exists() }
             ?: throw IllegalStateException("seed_steps.json not found from " + File(".").absolutePath)

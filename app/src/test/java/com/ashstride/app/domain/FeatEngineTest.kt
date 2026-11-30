@@ -81,6 +81,24 @@ class FeatEngineTest {
     }
 
     @Test
+    fun ironWeekInSevenStatDays() {
+        val days = (0..6).map { day(it, 20_000, 12.0) }
+        val s = FeatEngine.evaluate(days)
+        assertTrue(s.has("feat_week_steps_140000"))
+        assertFalse(s.has("feat_week_steps_170000"))
+    }
+
+    @Test
+    fun rollingSevenDaysCountsAcrossAWeekCutover() {
+        // Seven consecutive days spanning the bridge stub (Nov 25–Dec 1): stat weeks split the total; rolling 7 does not.
+        val base = LocalDate.of(2026, 11, 25)
+        val days = (0..6).map { LedgerDay(base.plusDays(it.toLong()), 20_000, 12.0, 10_000) }
+        val s = FeatEngine.evaluate(days)
+        assertTrue(s.has("feat_week_steps_140000"))
+        assertEquals(140_000.0, s.bestWeekSteps, 0.0)
+    }
+
+    @Test
     fun theNineDayBridgeWeekIsNotOneFeatWeek() {
         // Sat 21 to Sun 29 Nov 2026 is one 9-day CHALLENGE week. Nine days of 14,000 = 126,000 must not read as a 120k week.
         val days = (0..8).map { day(it, 14_000, 8.0) }

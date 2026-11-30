@@ -7,7 +7,6 @@ import com.ashstride.app.data.db.ChallengeWeek
 import com.ashstride.app.data.db.Inventory
 import com.ashstride.app.data.db.MendLog
 import com.ashstride.app.data.db.XpEvent
-import com.ashstride.app.data.seed.Seeder
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
@@ -196,7 +195,6 @@ class AppModel(private val app: AshstrideApp) {
     }
 
     init {
-        scope.launch(Dispatchers.IO) { Seeder.seedIfEmpty(app, db) }
         scope.launch {
             while (true) {
                 delay(60_000)

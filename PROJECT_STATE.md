@@ -194,6 +194,13 @@ Completes the redesign plan except fine art tuning on device. Domain rules and D
 - **Not done / device tune:** Settings panels still chamfered; Journey waypoint art is schematic (batch 4 depth can grow); constellation path data not redrawn (sharpness is mostly ink styling). Rank tab of tier map still old ladder UI.
 - **To check on device:** Gallery scrolls to Sapphire; beasts look angular on Streak; Journey chapter banner matches Glass Hills; profile trial sky shows 1 star; celebration starfall; widget colours.
 
+## Session 13e (no bundled seed for new installs; UNVERIFIED)
+- Removed `Seeder` and the `AppModel` one-time import. Fresh installs stay empty until Health Connect or backup/CSV. `seed_steps.json` moved to `app/src/test/resources/` for unit tests only (~20 KB out of the APK). Existing phones keep their Room data unchanged.
+
+## Session 13d (CI fixes + week-step feat cutover; UNVERIFIED)
+- **SyncPlannerTest** `modelMatchesTheStepAppOnTwoKnownDays`: fixture buckets now sum the ~4,135 jog steps the model expects (prior partial buckets under-counted vs 1,950-step threshold).
+- **Iron Week / 140k week:** stat weeks split at the Nov bridge and Mon cutover, so seven strong days could fall below 140k per stat bucket while still being 140k in seven calendar days. `FeatEngine` now adds one rolling 7-consecutive-day peak observation when it beats every stat week (`bestRolling7ConsecutiveDays`); the 9-day bridge false-positive guard is unchanged.
+
 ## Session 13c (0.8.5: card illustrations + export fonts; UNVERIFIED)
 - **PNG export** uses `CardFonts` (Cormorant + Work Sans) via `ProfileCard.render(context, d)`; export sheet gets star backdrop, dashed gold thread linking card and stats, sparkles between them.
 - **Illustrations:** lantern pilasters flanking the arch; constellation garland under the rank ribbon; tier vignettes on the margins; stat-panel road strip to journey %; banner star wash; chapter line in italic under footer; richer row icons.

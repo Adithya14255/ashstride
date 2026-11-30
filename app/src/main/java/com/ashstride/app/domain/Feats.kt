@@ -103,12 +103,7 @@ object FeatEngine {
         val sorted = days.sortedBy { it.date }
         val daySteps = sorted.map { it.date to it.steps.toDouble() }
         val dayKm = sorted.map { it.date to it.distanceKm }
-        val weeks = LinkedHashMap<LocalDate, Double>()
-        for (d in sorted) {
-            val ws = ChallengeGenerator.statWeekStartFor(d.date)
-            weeks[ws] = (weeks[ws] ?: 0.0) + d.steps
-        }
-        val weekSteps = weeks.entries.sortedBy { it.key }.map { it.key to it.value }
+        val weekSteps = weekStepObservations(sorted)
 
         val records = ArrayList<FeatRecord>()
         var honor = 0
@@ -122,6 +117,51 @@ object FeatEngine {
             bestDayKm = dayKm.maxOfOrNull { it.second } ?: 0.0,
             bestWeekSteps = weekSteps.maxOfOrNull { it.second } ?: 0.0,
         )
+    }
+
+    /** Totals per record week (Sat–Fri or Mon–Sun), plus a 7-day rolling peak when it exceeds any record week (bridge / cutover). */
+    internal fun weekStepObservations(sorted: List<LedgerDay>): List<Pair<LocalDate, Double>> {
+        val weeks = LinkedHashMap<LocalDate, Double>()
+        for (d in sorted) {
+            val ws = ChallengeGenerator.statWeekStartFor(d.date)
+            weeks[ws] = (weeks[ws] ?: 0.0) + d.steps
+        }
+        val stat = weeks.entries.sortedBy { it.key }.map { it.key to it.value }
+        val roll = bestRolling7ConsecutiveDays(sorted) ?: return stat
+        val statMax = stat.maxOfOrNull { it.second } ?: 0.0
+        if (roll.second <= statMax) return stat
+        return stat + roll
+    }
+
+    /**
+     * The highest step total over 7 consecutive calendar days that each have a ledger row.
+     * The returned date is the last day of that window (when the feat is considered earned).
+     */
+    internal fun bestRolling7ConsecutiveDays(sorted: List<LedgerDay>): Pair<LocalDate, Double>? {
+        if (sorted.size < 7) return null
+        val byDate = sorted.associate { it.date to it.steps.toDouble() }
+        var best = 0.0
+        var bestEnd: LocalDate? = null
+        for (end in sorted.map { it.date }) {
+            val start = end.minusDays(6)
+            var sum = 0.0
+            var d = start
+            var complete = true
+            while (!d.isAfter(end)) {
+                val steps = byDate[d]
+                if (steps == null) {
+                    complete = false
+                    break
+                }
+                sum += steps
+                d = d.plusDays(1)
+            }
+            if (complete && sum > best) {
+                best = sum
+                bestEnd = end
+            }
+        }
+        return bestEnd?.let { it to best }
     }
 
     private fun walk(ladder: FeatLadder, observations: List<Pair<LocalDate, Double>>, out: MutableList<FeatRecord>): Int {
