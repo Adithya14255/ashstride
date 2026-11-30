@@ -75,8 +75,8 @@ class FeatEngineTest {
         val s = FeatEngine.evaluate(days)
         assertTrue(s.has("feat_week_steps_100000"))
         assertFalse(s.has("feat_week_steps_120000"))
-        // The same days split across two weeks do not make a feat.
-        val split = (3..9).map { day(it, 15_000, 8.0) }
+        // Steps split across two stat weeks with a gap: no stat bucket and no full 7-day calendar window reaches 100k.
+        val split = listOf(0, 1, 2, 3, 7, 8, 9, 10).map { day(it, 15_000, 8.0) }
         assertFalse(FeatEngine.evaluate(split).has("feat_week_steps_100000"))
     }
 
