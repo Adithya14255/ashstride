@@ -773,11 +773,12 @@ fun DrawScope.drawStatPanel(
             endY = h,
         ),
     )
-    drawPath(
-        panel,
-        if (suite) Gilt.Line.copy(alpha = 0.45f) else metal(shift, 0f, 0f, w, h),
-        style = Stroke((if (suite) 3.5f else 5f) * u, join = StrokeJoin.Round),
-    )
+    val frameStroke = Stroke((if (suite) 3.5f else 5f) * u, join = StrokeJoin.Round)
+    if (suite) {
+        drawPath(panel, Gilt.Line.copy(alpha = 0.45f), style = frameStroke)
+    } else {
+        drawPath(panel, metal(shift, 0f, 0f, w, h), style = frameStroke)
+    }
     if (!suite) {
         drawPath(chamfer(12f * u, 12f * u, w - 12f * u, h - 12f * u, 26f * u), Gilt.Line.copy(alpha = 0.5f), style = Stroke(1.5f * u))
     }
