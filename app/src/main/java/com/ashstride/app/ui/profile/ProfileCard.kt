@@ -16,15 +16,21 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -330,8 +336,8 @@ private fun DrawScope.cosmicOrbits(cx: Float, cy: Float, rx: Float, ry: Float, u
 
 /** Bundled editorial fonts for card text (screen and export). */
 object CardFonts {
-    fun display(context: Context): Typeface? = ResourcesCompat.getFont(context, R.font.cormorant_garamond)
-    fun label(context: Context): Typeface? = ResourcesCompat.getFont(context, R.font.work_sans)
+    fun display(context: Context): Typeface? = com.ashstride.app.ui.theme.AppFonts.display(context)
+    fun label(context: Context): Typeface? = com.ashstride.app.ui.theme.AppFonts.label(context)
 }
 
 /** Vertical lantern pilaster beside the arch window. */
@@ -465,6 +471,7 @@ fun DrawScope.drawCardFace(
     h: Float,
     displayTf: Typeface? = null,
     labelTf: Typeface? = null,
+    suite: Boolean = false,
 ) {
     val u = w / FACE_W
     val pal = crystalPalette(d.flame)
@@ -474,23 +481,36 @@ fun DrawScope.drawCardFace(
     val tc = lerp(pal.rim, Color.White, 0.2f)
 
     // 1. Frame: regal metal shell, velvet night face, constellation corners.
-    val outer = chamfer(0f, 0f, w, h, 46f * u)
-    drawPath(outer, metal(shift, 0f, 0f, w, h))
-    drawPath(outer, Color.Black.copy(alpha = 0.35f), style = Stroke(3f * u))
-    drawPath(outer, Gilt.GoldBright.copy(alpha = 0.22f + 0.12f * foil), style = Stroke(5f * u))
-    if (d.tier == Tier.IMMORTAL) {
+    val outer = chamfer(0f, 0f, w, h, if (suite) 32f * u else 46f * u)
+    if (suite) {
         drawPath(
             outer,
-            Brush.linearGradient(
-                Gilt.Prism,
-                start = Offset(w * (shift - 0.5f), 0f),
-                end = Offset(w * (shift + 0.5f), h),
-                tileMode = TileMode.Mirror,
+            Brush.verticalGradient(
+                listOf(Sky.Mid.copy(alpha = 0.35f), Gilt.Night.copy(alpha = 0.92f), Sky.Zenith.copy(alpha = 0.88f)),
+                startY = 0f,
+                endY = h,
             ),
-            style = Stroke(10f * u),
         )
+        drawPath(outer, Gilt.Line.copy(alpha = 0.35f), style = Stroke(2.5f * u, join = StrokeJoin.Round))
+    } else {
+        drawPath(outer, metal(shift, 0f, 0f, w, h))
+        drawPath(outer, Color.Black.copy(alpha = 0.35f), style = Stroke(3f * u))
+        drawPath(outer, Gilt.GoldBright.copy(alpha = 0.22f + 0.12f * foil), style = Stroke(5f * u))
+        if (d.tier == Tier.IMMORTAL) {
+            drawPath(
+                outer,
+                Brush.linearGradient(
+                    Gilt.Prism,
+                    start = Offset(w * (shift - 0.5f), 0f),
+                    end = Offset(w * (shift + 0.5f), h),
+                    tileMode = TileMode.Mirror,
+                ),
+                style = Stroke(10f * u),
+            )
+        }
     }
-    val face = chamfer(14f * u, 14f * u, w - 14f * u, h - 14f * u, 36f * u)
+    val inset = if (suite) 8f * u else 14f * u
+    val face = chamfer(inset, inset, w - inset, h - inset, if (suite) 28f * u else 36f * u)
     drawPath(
         face,
         Brush.verticalGradient(
@@ -499,8 +519,10 @@ fun DrawScope.drawCardFace(
             endY = h,
         ),
     )
-    drawPath(chamfer(28f * u, 28f * u, w - 28f * u, h - 28f * u, 28f * u), Gilt.Line.copy(alpha = 0.85f), style = Stroke(2.5f * u))
-    drawPath(chamfer(22f * u, 22f * u, w - 22f * u, h - 22f * u, 30f * u), Sky.DustLine.copy(alpha = 0.25f), style = Stroke(1f * u))
+    if (!suite) {
+        drawPath(chamfer(28f * u, 28f * u, w - 28f * u, h - 28f * u, 28f * u), Gilt.Line.copy(alpha = 0.85f), style = Stroke(2.5f * u))
+        drawPath(chamfer(22f * u, 22f * u, w - 22f * u, h - 22f * u, 30f * u), Sky.DustLine.copy(alpha = 0.25f), style = Stroke(1f * u))
+    }
     cornerBrackets(14f * u, 14f * u, w - 14f * u, h - 14f * u, u)
     constellationGarland(w, u, 198f * u, t)
     tierVignette(d.tier, 72f * u, h * 0.52f, u)
@@ -728,18 +750,37 @@ private fun DrawScope.progressBar(l: Float, r: Float, y: Float, hgt: Float, frac
  * streak, road, steps, trials and XP, the three showcase badges, and a footer line. Drawn into a box of
  * [w] x [h] at the current origin; [h] should be [PANEL_H] / [PANEL_W] x [w].
  */
-fun DrawScope.drawStatPanel(d: CardData, t: Float, w: Float, h: Float, labelTf: Typeface? = null, displayTf: Typeface? = null) {
+fun DrawScope.drawStatPanel(
+    d: CardData,
+    t: Float,
+    w: Float,
+    h: Float,
+    labelTf: Typeface? = null,
+    displayTf: Typeface? = null,
+    suite: Boolean = false,
+) {
     val u = w / PANEL_W
     val pal = crystalPalette(d.flame)
     val shift = 0.5f
     val tau = TAU
 
+    val panel = chamfer(0f, 0f, w, h, 34f * u)
     drawPath(
-        chamfer(0f, 0f, w, h, 34f * u),
-        Brush.verticalGradient(listOf(lerp(Gilt.NightMid, Sky.Mid, 0.12f), Gilt.Night), startY = 0f, endY = h),
+        panel,
+        Brush.verticalGradient(
+            listOf(lerp(Gilt.NightMid, Sky.Mid, if (suite) 0.22f else 0.12f), Gilt.Night.copy(alpha = if (suite) 0.88f else 1f)),
+            startY = 0f,
+            endY = h,
+        ),
     )
-    drawPath(chamfer(0f, 0f, w, h, 34f * u), metal(shift, 0f, 0f, w, h), style = Stroke(5f * u, join = StrokeJoin.Round))
-    drawPath(chamfer(12f * u, 12f * u, w - 12f * u, h - 12f * u, 26f * u), Gilt.Line.copy(alpha = 0.5f), style = Stroke(1.5f * u))
+    drawPath(
+        panel,
+        if (suite) Gilt.Line.copy(alpha = 0.45f) else metal(shift, 0f, 0f, w, h),
+        style = Stroke((if (suite) 3.5f else 5f) * u, join = StrokeJoin.Round),
+    )
+    if (!suite) {
+        drawPath(chamfer(12f * u, 12f * u, w - 12f * u, h - 12f * u, 26f * u), Gilt.Line.copy(alpha = 0.5f), style = Stroke(1.5f * u))
+    }
 
     // Banner.
     val bl = 36f * u
@@ -866,9 +907,57 @@ fun DrawScope.drawStatPanel(d: CardData, t: Float, w: Float, h: Float, labelTf: 
 // Composables and export
 // ---------------------------------------------------------------------------------------------------------
 
+/** Card + stat panel as one blended suite (on screen). */
+@Composable
+fun AshProfileSuite(d: CardData, modifier: Modifier = Modifier) {
+    val inf = rememberInfiniteTransition(label = "suite")
+    val tw by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(11_000, easing = LinearEasing)), label = "tw")
+    Box(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .drawBehind {
+                val r = 26.dp.toPx()
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(
+                            Sky.Mid.copy(alpha = 0.55f),
+                            Gilt.Night.copy(alpha = 0.95f),
+                            Sky.Zenith.copy(alpha = 0.9f),
+                        ),
+                    ),
+                    cornerRadius = CornerRadius(r, r),
+                )
+                for (i in 0 until 48) {
+                    val fx = ((i * 7919) % 1000) / 1000f
+                    val fy = ((i * 104729) % 1000) / 1000f
+                    val twinkle = 0.5f + 0.5f * sin(TAU * (tw + i * 0.07f))
+                    drawCircle(
+                        Sky.Bright.copy(alpha = 0.05f + 0.14f * twinkle),
+                        radius = (0.8f + (i % 3) * 0.4f).dp.toPx(),
+                        center = Offset(fx * size.width, fy * size.height),
+                    )
+                }
+                drawRoundRect(
+                    brush = Brush.radialGradient(
+                        listOf(Sky.Fire.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(size.width * 0.38f, size.height * 0.4f),
+                        radius = size.width * 0.7f,
+                    ),
+                    cornerRadius = CornerRadius(r, r),
+                )
+            },
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            AshCardView(d, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), suite = true)
+            AshStatPanelView(d, Modifier.padding(horizontal = 8.dp, vertical = 4.dp).offset(y = (-12).dp), suite = true)
+        }
+    }
+}
+
 /** The card on screen. A finger resting on it tilts the light; left alone it sways gently on its own. */
 @Composable
-fun AshCardView(d: CardData, modifier: Modifier = Modifier) {
+fun AshCardView(d: CardData, modifier: Modifier = Modifier, suite: Boolean = false) {
     val context = LocalContext.current
     val displayTf = remember { CardFonts.display(context) }
     val labelTf = remember { CardFonts.label(context) }
@@ -930,20 +1019,20 @@ fun AshCardView(d: CardData, modifier: Modifier = Modifier) {
     ) {
         val x = if (touching) tx else tx + idle * 0.45f
         val y = if (touching) ty else ty + idle * 0.2f
-        drawCardFace(d, x, y, t, size.width, size.height, displayTf, labelTf)
+        drawCardFace(d, x, y, t, size.width, size.height, displayTf, labelTf, suite = suite)
     }
 }
 
 /** The stat sheet on screen, under the card. */
 @Composable
-fun AshStatPanelView(d: CardData, modifier: Modifier = Modifier) {
+fun AshStatPanelView(d: CardData, modifier: Modifier = Modifier, suite: Boolean = false) {
     val context = LocalContext.current
     val displayTf = remember { CardFonts.display(context) }
     val labelTf = remember { CardFonts.label(context) }
     val inf = rememberInfiniteTransition(label = "panel")
     val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "pt")
     Canvas(modifier.fillMaxWidth().aspectRatio(PANEL_W / PANEL_H)) {
-        drawStatPanel(d, t, size.width, size.height, labelTf, displayTf)
+        drawStatPanel(d, t, size.width, size.height, labelTf, displayTf, suite = suite)
     }
 }
 
@@ -965,26 +1054,50 @@ object ProfileCard {
         val h = size.height
         val u = w / 2048f
         exportBackdrop(w, h, u)
-        drawPath(chamfer(16f * u, 16f * u, w - 16f * u, h - 16f * u, 40f * u), Gilt.Line.copy(alpha = 0.8f), style = Stroke(3f * u))
-        drawPath(chamfer(30f * u, 30f * u, w - 30f * u, h - 30f * u, 34f * u), Gilt.Line.copy(alpha = 0.4f), style = Stroke(1.5f * u))
-        val link = Path()
-        val cardH = 1036f * u
-        val cardW = cardH / 1.4f
-        val top = (h - cardH) / 2f
-        val cardLeft = 96f * u
-        val cardRight = cardLeft + cardW
-        val panelW = 980f * u
-        val panelH = panelW * PANEL_H / PANEL_W
-        val panelLeft = w - 96f * u - panelW
-        link.moveTo(cardRight - 20f * u, top + cardH * 0.45f)
-        link.cubicTo((cardRight + panelLeft) / 2f, top + cardH * 0.22f, (cardRight + panelLeft) / 2f, top + cardH * 0.68f, panelLeft + 24f * u, top + panelH * 0.48f)
-        drawPath(link, Sky.Fire.copy(alpha = 0.18f), style = Stroke(2f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * u, 10f * u))))
-        for (k in 0 until 3) {
-            val f = (k + 1) / 4f
-            sparkle(cardRight + (panelLeft - cardRight) * f, top + cardH * (0.38f + k * 0.08f), 8f * u, 0.5f, Gilt.GoldBright, 1.5f * u)
+        val plateL = 48f * u
+        val plateT = 32f * u
+        val plateR = w - 48f * u
+        val plateB = h - 32f * u
+        val plate = chamfer(plateL, plateT, plateR, plateB, 52f * u)
+        drawPath(
+            plate,
+            Brush.verticalGradient(
+                listOf(Sky.Mid.copy(alpha = 0.42f), Gilt.Night.copy(alpha = 0.96f), Sky.Zenith.copy(alpha = 0.94f)),
+                startY = plateT,
+                endY = plateB,
+            ),
+        )
+        drawPath(plate, Gilt.Line.copy(alpha = 0.55f), style = Stroke(2.5f * u, join = StrokeJoin.Round))
+        for (i in 0 until 64) {
+            val fx = plateL + (plateR - plateL) * (((i * 7919) % 1000) / 1000f)
+            val fy = plateT + (plateB - plateT) * (((i * 104729) % 1000) / 1000f)
+            drawCircle(Sky.Bright.copy(alpha = 0.04f + 0.12f * ((i % 7) / 7f)), (0.8f + (i % 2)) * u, Offset(fx, fy))
         }
-        translate(cardLeft, top) { drawCardFace(d, cardTiltX, cardTiltY, cardAnimT, cardW, cardH, displayTf, labelTf) }
-        translate(panelLeft, (h - panelH) / 2f) { drawStatPanel(d, panelT, panelW, panelH, labelTf, displayTf) }
+        val bridgeX = plateL + (plateR - plateL) * 0.505f
+        drawRect(
+            Brush.horizontalGradient(
+                listOf(Color.Transparent, Sky.Fire.copy(alpha = 0.14f), Color.Transparent),
+                startX = bridgeX - 90f * u,
+                endX = bridgeX + 90f * u,
+            ),
+            Offset(bridgeX - 90f * u, plateT + 40f * u),
+            Size(180f * u, plateB - plateT - 80f * u),
+        )
+        val innerH = (plateB - plateT) * 0.9f
+        val cardH = innerH
+        val cardW = cardH / 1.4f
+        val panelW = plateR - bridgeX - 56f * u
+        val panelH = panelW * PANEL_H / PANEL_W
+        val cardLeft = plateL + 40f * u
+        val topCard = plateT + (plateB - plateT - cardH) / 2f
+        val panelLeft = bridgeX + 28f * u
+        val topPanel = plateT + (plateB - plateT - panelH) / 2f
+        translate(cardLeft, topCard) {
+            drawCardFace(d, cardTiltX, cardTiltY, cardAnimT, cardW, cardH, displayTf, labelTf, suite = true)
+        }
+        translate(panelLeft, topPanel) {
+            drawStatPanel(d, panelT, panelW, panelH, labelTf, displayTf, suite = true)
+        }
     }
 
     fun render(context: Context, d: CardData): Bitmap {

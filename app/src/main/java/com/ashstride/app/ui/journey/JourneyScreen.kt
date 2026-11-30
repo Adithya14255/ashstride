@@ -33,8 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,12 +75,12 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             Text("Loading the road...", color = Sky.Muted)
         } else {
             JourneyHeader(story, j)
-            Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(168.dp)) {
                 drawChapterPanorama(j.chapter.id, fogged = false)
             }
             Text(
                 j.chapter.intro,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DisplaySerif, fontStyle = FontStyle.Italic),
                 color = Sky.Muted,
             )
             SkyHair()
@@ -96,8 +96,8 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
     if (w != null) {
         AlertDialog(
             onDismissRequest = { lore = null },
-            title = { Text(w.name, fontFamily = FontFamily.Serif) },
-            text = { Text(w.text, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic) },
+            title = { Text(w.name, fontFamily = DisplaySerif) },
+            text = { Text(w.text, fontFamily = DisplaySerif, fontStyle = FontStyle.Italic) },
             confirmButton = { TextButton(onClick = { lore = null }) { Text("Close") } },
         )
     }
@@ -237,7 +237,7 @@ private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Waypo
             if (lit && w.text.isNotEmpty()) {
                 Text(
                     w.text,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = DisplaySerif, fontStyle = FontStyle.Italic),
                     color = Sky.Muted,
                     maxLines = 2,
                 )

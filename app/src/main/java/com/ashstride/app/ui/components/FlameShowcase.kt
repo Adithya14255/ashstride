@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,16 +42,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.theme.Gilt
+import com.ashstride.app.ui.theme.Sky
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -72,7 +71,7 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
     val style = flameStyle(info)
     val total = flameTotalDays(info)
     val tint = pal.glow
-    val dark = Color(0xFF05060A)
+    val dark = Sky.Zenith
 
     val inf = rememberInfiniteTransition(label = "showcase")
     val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "t")
@@ -91,6 +90,7 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
             Mote(x = h1 - 0.5f, cycles = 1 + i % 3, offset = h2, size = 1.4f + (i % 4) * 0.8f, sway = 6f + (i % 5) * 3f)
         }
     }
+    val scroll = rememberScrollState()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
@@ -100,17 +100,15 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
-                val cy = size.height * 0.29f
+                val cy = size.height * 0.22f
                 val reach = hypot(size.width, size.height)
                 val md = size.minDimension
 
-                // Soft glow behind the flame.
                 drawCircle(
                     Brush.radialGradient(listOf(tint.copy(alpha = 0.30f), Color.Transparent), Offset(cx, cy), md * 0.75f),
                     radius = md * 0.75f, center = Offset(cx, cy),
                 )
 
-                // Slow rotating rays.
                 val rot = t * 360f
                 for (i in 0 until 12) {
                     val a0 = Math.toRadians((i * 30f + rot - 5f).toDouble())
@@ -123,7 +121,6 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
                     drawPath(p, Brush.radialGradient(listOf(tint.copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy), reach * 0.55f))
                 }
 
-                // Rings of light spreading outward.
                 for (k in 0 until 3) {
                     val ph = (t * 3f + k / 3f) % 1f
                     drawCircle(
@@ -134,7 +131,6 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
                     )
                 }
 
-                // Embers drifting up the whole screen.
                 for (m in motes) {
                     val p = (t * m.cycles + m.offset) % 1f
                     val x = cx + m.x * size.width + sin(p * TAU * 2f) * m.sway.dp.toPx()
@@ -143,7 +139,6 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
                     drawCircle(lerp(tint, pal.hot, 0.5f).copy(alpha = a * 0.85f), m.size.dp.toPx(), Offset(x, y))
                 }
 
-                // Burst when the flame is tapped.
                 val b = burst.value
                 if (burstCount > 0 && b < 1f) {
                     val fade = 1f - b
@@ -160,72 +155,71 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
                 }
             }
 
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().weight(0.58f), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     FlameView(
                         info,
                         Modifier
-                            .fillMaxHeight(0.88f)
+                            .fillMaxWidth(0.72f)
                             .aspectRatio(0.78f)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { burstCount += 1 },
+                        halo = true,
                     )
                 }
-                Column(
-                    Modifier.fillMaxWidth().weight(0.42f).verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(flameTierLabel(info), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp), color = Gilt.GoldBright)
-                    Text(
-                        flameName(info),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.Serif),
-                        color = tint,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        "${Fmt.n(total)} day streak",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Gilt.Ink,
-                    )
-                    Text(
-                        FLAME_TIER_DESCRIPTIONS[style.tier],
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Gilt.Muted,
-                        textAlign = TextAlign.Center,
-                    )
-                    val toNext = flameDaysToNextTier(info)
-                    if (toNext != null) {
-                        SoftBar(((total - style.tier * 10) / 10f), color = tint)
-                        Text(
-                            "$toNext day(s) to ${FLAME_TIER_NAMES[style.tier + 1]}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Gilt.Muted,
-                        )
-                    } else {
-                        Text("The last tier. The fire only grows from here.", style = MaterialTheme.typography.bodySmall, color = Gilt.Muted)
-                    }
-                    if (style.tier == 9) {
-                        Spacer(Modifier.height(4.dp))
-                        SingularityStrip(total)
-                    }
-                    if (info.hasMendSeam) {
-                        Text(
-                            "The gold thread running through the flame is a Mender stitch: this streak was repaired once.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Gilt.GoldBright,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                Text(flameTierLabel(info), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp), color = Gilt.GoldBright)
+                Text(
+                    flameName(info),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFamily = DisplaySerif),
+                    color = tint,
+                    textAlign = TextAlign.Center,
+                )
+                Text("${Fmt.n(total)} day streak", style = MaterialTheme.typography.titleMedium, color = Gilt.Ink)
+                Text(
+                    FLAME_TIER_DESCRIPTIONS[style.tier],
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Gilt.Muted,
+                    textAlign = TextAlign.Center,
+                )
+                val toNext = flameDaysToNextTier(info)
+                if (toNext != null) {
+                    SoftBar(((total - style.tier * 10) / 10f), color = tint)
+                    Text("$toNext day(s) to ${FLAME_TIER_NAMES[style.tier + 1]}", style = MaterialTheme.typography.bodySmall, color = Gilt.Muted)
+                } else {
+                    Text("The last tier. The fire only grows from here.", style = MaterialTheme.typography.bodySmall, color = Gilt.Muted)
+                }
+                if (style.tier == 9) {
                     Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = onOpenTierMap) { Text("Flame gallery") }
-                        Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Color(0xFF0A0C13)),
-                        ) { Text("Close") }
-                    }
-                    Text("Tap the flame", style = MaterialTheme.typography.labelSmall, color = Gilt.Muted.copy(alpha = 0.7f))
+                    SingularityStrip(total)
                 }
+                if (info.hasMendSeam) {
+                    Text(
+                        "The gold thread running through the flame is a Mender stitch: this streak was repaired once.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Gilt.GoldBright,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = onOpenTierMap) { Text("Flame gallery") }
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Color(0xFF0A0C13)),
+                    ) { Text("Close") }
+                }
+                Text("Tap the flame", style = MaterialTheme.typography.labelSmall, color = Gilt.Muted.copy(alpha = 0.7f))
+                Spacer(Modifier.height(48.dp))
             }
         }
     }

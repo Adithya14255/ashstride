@@ -42,8 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -100,7 +100,7 @@ fun AvatarView(name: String, ring: Color, auraRank: Int, modifier: Modifier = Mo
         Text(
             name.firstOrNull()?.uppercase() ?: "W",
             style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = (sz * 0.42f).sp, lineHeight = (sz * 0.46f).sp,
+                fontFamily = DisplaySerif, fontWeight = FontWeight.Bold, fontSize = (sz * 0.42f).sp, lineHeight = (sz * 0.46f).sp,
             ),
         )
     }
@@ -175,8 +175,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 goal = goal,
                 daysWalked = ledger.size,
             )
-            AshCardView(cardData)
-            AshStatPanelView(cardData)
+            AshProfileSuite(cardData)
             Button(
                 onClick = {
                     scope.launch {

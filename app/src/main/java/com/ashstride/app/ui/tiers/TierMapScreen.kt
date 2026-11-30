@@ -163,7 +163,7 @@ private fun RankMap(level: LevelInfo, modifier: Modifier) {
     val curIndex = nodes.indexOfFirst { n -> level.level >= n.startLevel && (n.endLevel == null || level.level <= n.endLevel) }
     val state = rememberLazyListState()
     LaunchedEffect(Unit) { state.scrollToItem((curIndex - 1).coerceAtLeast(0)) }
-    LazyColumn(state = state, modifier = modifier, contentPadding = PaddingValues(bottom = 16.dp)) {
+    LazyColumn(state = state, modifier = modifier, contentPadding = PaddingValues(bottom = 88.dp)) {
         item {
             TrackedLabel("The road of ranks", color = Sky.Muted, modifier = Modifier.padding(bottom = 12.dp))
         }
@@ -188,7 +188,7 @@ private fun RankRow(n: RankNode, level: LevelInfo, current: Boolean, first: Bool
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.alpha(if (reached) 1f else 0.45f)) { TierEmblem(emblemInfo, emblemSize = 56.dp) }
+            Box(Modifier.alpha(if (reached) 1f else 0.45f)) { TierEmblem(emblemInfo, emblemSize = 62.dp) }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TrackedLabel(

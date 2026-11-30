@@ -194,6 +194,16 @@ Completes the redesign plan except fine art tuning on device. Domain rules and D
 - **Not done / device tune:** Settings panels still chamfered; Journey waypoint art is schematic (batch 4 depth can grow); constellation path data not redrawn (sharpness is mostly ink styling). Rank tab of tier map still old ladder UI.
 - **To check on device:** Gallery scrolls to Sapphire; beasts look angular on Streak; Journey chapter banner matches Glass Hills; profile trial sky shows 1 star; celebration starfall; widget colours.
 
+## Session 14 (0.8.7: deep visual polish; UNVERIFIED)
+- **Star chart:** animal **shadow** fill (no wireframe); bundled fonts on chart labels; year view only draws streaks between lit days; softer grid.
+- **Flame:** night starfield inside every tier, stronger cosmic halos and night-tinted facets; Home hero `halo = true`.
+- **Fonts:** `AppFonts` + replace system `FontFamily.Serif` with bundled **DisplaySerif** on Journey, Shrine, Streak, Profile avatar, badges, showcase, celebrations.
+- **Profile card:** `AshProfileSuite` + **unified export plate** (one chamfered slab, soft bridge, `suite` frames); card/panel softer borders in suite mode.
+- **Journey:** richer panoramas (moon, mist, lightning); softer waypoint thumbs; chapter c4 glass hills glow.
+- **Shrine scenes:** starfield backdrop behind altar art.
+- **Tier maps:** rank emblems slightly larger; gallery/rank list **88dp** bottom scroll padding.
+- **Celebrations / showcase / trial sky:** (from 0.8.6) streaks, scroll, gap fixes carried forward.
+
 ## Session 13e (no bundled seed for new installs; UNVERIFIED)
 - Removed `Seeder` and the `AppModel` one-time import. Fresh installs stay empty until Health Connect or backup/CSV. `seed_steps.json` moved to `app/src/test/resources/` for unit tests only (~20 KB out of the APK). Existing phones keep their Room data unchanged.
 

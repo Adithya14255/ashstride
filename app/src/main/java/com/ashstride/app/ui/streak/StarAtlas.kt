@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -35,6 +36,7 @@ import com.ashstride.app.domain.StarMagnitude
 import com.ashstride.app.domain.StarState
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.Sky
 import java.time.LocalDate
 import java.time.YearMonth
@@ -42,30 +44,52 @@ import java.util.Locale
 
 private fun chartPos(p: SkyPoint, left: Float, top: Float, w: Float, h: Float) = Offset(left + p.x * w, top + p.y * h)
 
-/** Angular constellation ink: cool outer stroke, bright inner, joints at every vertex. */
-private fun DrawScope.drawBeastInk(path: Path, points: List<SkyPoint>, left: Float, top: Float, w: Float, h: Float, finished: Boolean) {
+/** Filled animal shadow — stars sit on the outline, not a wireframe figure. */
+private fun DrawScope.drawBeastSilhouette(
+    path: Path,
+    points: List<SkyPoint>,
+    left: Float,
+    top: Float,
+    w: Float,
+    h: Float,
+    reached: Boolean,
+) {
+    if (points.size < 3) return
     path.reset()
+    var cx = 0f
+    var cy = 0f
     points.forEachIndexed { i, p ->
         val o = chartPos(p, left, top, w, h)
+        cx += o.x
+        cy += o.y
         if (i == 0) path.moveTo(o.x, o.y) else path.lineTo(o.x, o.y)
     }
-    val strokeW = 1.1.dp.toPx()
-    val outerA = if (finished) 0.42f else 0.16f
-    val innerA = if (finished) 0.38f else 0.10f
+    path.close()
+    cx /= points.size
+    cy /= points.size
+    val shadowA = if (reached) 0.72f else 0.38f
     drawPath(
         path,
-        Sky.Fire.copy(alpha = outerA * 0.7f),
-        style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter, miter = 6.dp.toPx()),
+        Brush.radialGradient(
+            listOf(
+                Sky.Mid.copy(alpha = shadowA * 0.35f),
+                Sky.Zenith.copy(alpha = shadowA),
+                Color.Black.copy(alpha = if (reached) 0.55f else 0.82f),
+            ),
+            center = Offset(cx, cy),
+            radius = maxOf(w, h) * 0.42f,
+        ),
     )
     drawPath(
         path,
-        Sky.Silver.copy(alpha = innerA),
-        style = Stroke(strokeW, cap = StrokeCap.Butt, join = StrokeJoin.Miter, miter = 4.dp.toPx()),
+        Brush.linearGradient(
+            listOf(Sky.Dust.copy(alpha = 0.08f), Color.Transparent, Sky.Fire.copy(alpha = 0.06f)),
+            start = Offset(cx - w * 0.2f, cy - h * 0.2f),
+            end = Offset(cx + w * 0.25f, cy + h * 0.3f),
+        ),
+        blendMode = androidx.compose.ui.graphics.BlendMode.Screen,
     )
-    for (p in points) {
-        val o = chartPos(p, left, top, w, h)
-        drawCircle(Sky.Bright.copy(alpha = if (finished) 0.55f else 0.25f), 1.6.dp.toPx(), o)
-    }
+    drawPath(path, Sky.Muted.copy(alpha = if (reached) 0.22f else 0.12f), style = Stroke(1.dp.toPx()))
 }
 
 /** Stars a tap can open: days that exist in the ledger (the same rule as the old calendar). */
@@ -90,6 +114,7 @@ fun BeastChart(
     val brightest = remember(stars) { StarChart.brightest(stars) }
     val finished = StarChart.isFinished(month, today)
     val beast = Constellations.forMonth(month.monthValue)
+    val context = LocalContext.current
     val reduce = rememberReduceMotion()
     val transition = rememberInfiniteTransition(label = "chartPulse")
     val pulseState = transition.animateFloat(
@@ -98,18 +123,18 @@ fun BeastChart(
         animationSpec = infiniteRepeatable(tween(1700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "pulse",
     )
-    val letter = remember {
+    val letter = remember(context) {
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Dust.toArgb()
-            typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+            typeface = AppFonts.displayItalic(context) ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
         }
     }
-    val digits = remember {
+    val digits = remember(context) {
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Muted.toArgb()
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = AppFonts.label(context) ?: Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
     }
 
@@ -144,8 +169,8 @@ fun BeastChart(
         for (i in 1..3) {
             val gx = pad + w * i / 4f
             val gy = pad + h * i / 4f
-            drawLine(Sky.Muted.copy(alpha = 0.12f), Offset(gx, pad), Offset(gx, pad + h), strokeWidth = 1.dp.toPx(), pathEffect = dash)
-            drawLine(Sky.Muted.copy(alpha = 0.12f), Offset(pad, gy), Offset(pad + w, gy), strokeWidth = 1.dp.toPx(), pathEffect = dash)
+            drawLine(Sky.Muted.copy(alpha = 0.07f), Offset(gx, pad), Offset(gx, pad + h), strokeWidth = 1.dp.toPx(), pathEffect = dash)
+            drawLine(Sky.Muted.copy(alpha = 0.07f), Offset(pad, gy), Offset(pad + w, gy), strokeWidth = 1.dp.toPx(), pathEffect = dash)
         }
         val ecliptic = Path().apply {
             moveTo(pad, pad + h * 0.80f)
@@ -160,7 +185,7 @@ fun BeastChart(
         }
 
         val ink = Path()
-        drawBeastInk(ink, beast.path, pad, pad, w, h, finished)
+        drawBeastSilhouette(ink, beast.path, pad, pad, w, h, reached = finished || stars.any { it.lit })
 
         // Lines joining consecutive lit days; a mend makes the thread gold.
         for (l in links) {
@@ -244,27 +269,28 @@ fun Planisphere(
     onMonth: (YearMonth) -> Unit,
 ) {
     val months = remember(year, byDate, today) { (1..12).map { StarChart.stars(YearMonth.of(year, it), byDate, today) } }
-    val yearPaint = remember {
+    val context = LocalContext.current
+    val yearPaint = remember(context) {
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Bright.toArgb()
             textAlign = android.graphics.Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+            typeface = AppFonts.display(context) ?: Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
     }
-    val small = remember {
+    val small = remember(context) {
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Muted.toArgb()
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = AppFonts.label(context) ?: Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
     }
-    val centre = remember {
+    val centre = remember(context) {
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Muted.toArgb()
             textAlign = android.graphics.Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = AppFonts.label(context) ?: Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
     }
 
@@ -309,13 +335,17 @@ fun Planisphere(
             val finished = StarChart.isFinished(YearMonth.of(year, m), today)
 
             val ink = Path()
-            if (reached) drawBeastInk(ink, beast.path, left, top, box, box, finished)
+            if (reached) {
+                val litAny = stars.any { it.lit }
+                drawBeastSilhouette(ink, beast.path, left, top, box, box, reached = finished || litAny)
+            }
 
             if (reached) {
                 for (l in StarChart.links(stars)) {
+                    if (!stars[l.from].lit && !stars[l.to].lit) continue
                     val a = chartPos(stars[l.from].point, left, top, box, box)
                     val b = chartPos(stars[l.to].point, left, top, box, box)
-                    drawLine(if (l.gold) Sky.Dust.copy(alpha = 0.9f) else Sky.Fire.copy(alpha = 0.5f), a, b, strokeWidth = 0.9.dp.toPx())
+                    drawLine(if (l.gold) Sky.Dust.copy(alpha = 0.85f) else Sky.Fire.copy(alpha = 0.45f), a, b, strokeWidth = 0.8.dp.toPx())
                 }
                 for (s in stars) {
                     val q = chartPos(s.point, left, top, box, box)

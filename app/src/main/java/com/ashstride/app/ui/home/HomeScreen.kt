@@ -378,7 +378,7 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         OrbitRings(fraction, front = false, modifier = Modifier.fillMaxSize())
-        FlameView(info, Modifier.width(170.dp).height(222.dp))
+        FlameView(info, Modifier.width(170.dp).height(222.dp), halo = true)
         OrbitRings(fraction, front = true, modifier = Modifier.fillMaxSize())
     }
 }

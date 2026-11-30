@@ -39,7 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +125,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                         else -> scene.arrive
                     },
                     color = Sky.Silver,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = DisplaySerif,
                     fontStyle = FontStyle.Italic,
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
@@ -209,13 +209,14 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SkyHeading("Your trial sky")
                 TrialSky(wins.size)
                 Text(
                     if (wins.isEmpty()) "No trial won yet. The first one lights the first star." else "${wins.size} trial(s) won: one star for each.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Sky.Muted,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }

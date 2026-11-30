@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -225,7 +225,7 @@ private fun Arrow(glyph: String, enabled: Boolean, onClick: () -> Unit) {
         glyph,
         color = if (enabled) Sky.Dust else Sky.Muted.copy(alpha = 0.3f),
         fontSize = 24.sp,
-        fontFamily = FontFamily.Serif,
+        fontFamily = DisplaySerif,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .size(48.dp)

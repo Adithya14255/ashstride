@@ -113,7 +113,7 @@ fun FlameGallery(s: ProgressSnapshot, modifier: Modifier = Modifier) {
     LaunchedEffect(currentIx) { state.scrollToItem((currentIx - 2).coerceAtLeast(0)) }
     var showcase by remember { mutableStateOf<FlameInfo?>(null) }
 
-    LazyColumn(state = state, modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+    LazyColumn(state = state, modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
         item {
             TrackedLabel(
                 "Every colour the fire has learned",

@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -68,14 +69,15 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
         onDismissRequest = onDone,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Sky.Zenith.copy(alpha = 0.94f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Sky.Zenith.copy(alpha = 0.96f)), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val tt = t.value
+                val skyCeil = size.height * 0.42f
                 for (s in 0 until 3) {
-                    val startX = -size.width * 0.15f + size.width * 0.35f * s
-                    val startY = size.height * (0.12f + 0.08f * s)
-                    val endX = startX + size.width * (0.55f + 0.12f * s) * tt
-                    val endY = startY + size.height * 0.38f * tt
+                    val startX = size.width * (0.08f + 0.28f * s)
+                    val startY = size.height * (0.04f + 0.06f * s)
+                    val endX = startX + size.width * (0.38f + 0.08f * s) * tt
+                    val endY = startY + skyCeil * 0.55f * tt
                     val head = Offset(endX, endY)
                     val tail = Offset(endX - size.width * 0.22f * (1f - tt * 0.3f), endY - size.height * 0.06f)
                     drawLine(
@@ -102,7 +104,9 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .padding(32.dp)
+                    .padding(horizontal = 28.dp, vertical = 40.dp)
+                    .background(Sky.Mid.copy(alpha = 0.72f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 24.dp, vertical = 28.dp)
                     .graphicsLayer { scaleX = pop; scaleY = pop; alpha = appear },
             ) {
                 when (c) {
@@ -209,7 +213,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
 private fun Title(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif),
+        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DisplaySerif),
         textAlign = TextAlign.Center,
     )
 }
@@ -218,8 +222,8 @@ private fun Title(text: String) {
 private fun Sub(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleMedium.copy(fontFamily = DisplaySerif),
+        color = Sky.Muted,
         textAlign = TextAlign.Center,
     )
 }

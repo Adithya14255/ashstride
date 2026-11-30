@@ -152,17 +152,23 @@ internal fun TrialMarkStar(mark: TrialMark, tint: Color, modifier: Modifier = Mo
 @Composable
 fun TrialSky(wins: Int, modifier: Modifier = Modifier) {
     val count = wins.coerceIn(0, 200)
-    Canvas(modifier.fillMaxWidth().height(110.dp)) {
+    val h = (52 + minOf(count, 6) * 10).coerceIn(52, 86)
+    Canvas(modifier.fillMaxWidth().height(h.dp)) {
         val d = 1.dp.toPx()
         val pts = ShrineSky.skyPoints(count)
         for (i in pts.indices) {
-            val p = Offset(pts[i].first * size.width, pts[i].second * size.height)
+            val p = Offset(pts[i].first * size.width, pts[i].second * size.height * 0.72f + size.height * 0.12f)
             val outer = (3f + (i % 3)) * d
             drawGlint(p, outer, if (i % 4 == 0) Sky.Dust else Sky.Fire, alpha = 0.75f + 0.25f * ((i % 2).toFloat()))
         }
         if (count == 0) {
             for (i in 0 until 5) {
-                drawCircle(Sky.Muted.copy(alpha = 0.3f), 2f * d, Offset(size.width * (0.15f + 0.17f * i), size.height * (0.35f + 0.25f * (i % 2))), style = Stroke(width = 1f * d))
+                drawCircle(
+                    Sky.Muted.copy(alpha = 0.3f),
+                    2f * d,
+                    Offset(size.width * (0.15f + 0.17f * i), size.height * 0.48f),
+                    style = Stroke(width = 1f * d),
+                )
             }
         }
     }

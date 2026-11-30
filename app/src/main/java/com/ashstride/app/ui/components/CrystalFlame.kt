@@ -452,13 +452,39 @@ internal fun DrawScope.drawFlame(
     val sway2 = (sway - 0.5f) * 2f
     val dance2 = (dance - 0.5f) * 2f
 
-    val glowK = when (tier) { 0 -> 0f; 1 -> 0.45f; 2 -> 0.8f; else -> 1f }
+    val glowK = when (tier) { 0 -> 0.35f; 1 -> 0.55f; 2 -> 0.85f; else -> 1f }
     val heartK = when (tier) { 0 -> 0f; 1 -> 0.4f; 2 -> 0.75f; 3 -> 1f; 8, 9 -> 0.55f; else -> 0.85f }
-    val shimmer = when (tier) { 0 -> 0.03f; 8, 9 -> 0.18f; else -> 0.12f }
+    val shimmer = when (tier) { 0 -> 0.05f; 8, 9 -> 0.22f; else -> 0.14f }
     val centre = Offset(cx, cy)
 
+    // 0. Night field inside the crystal — Cosmic Lantern base under every tier.
+    val silField = FlameShapes.silhouette(ox, oy, fw, fh)
+    clipPath(silField) {
+        for (i in 0 until 28) {
+            val fx = ((i * 4001 + tier * 17) % 1000) / 1000f
+            val fy = ((i * 2003 + tier * 31) % 1000) / 1000f
+            val sx = ox + fx * fw
+            val sy = oy + fy * fh
+            val tw = max(0f, sin(TAU * (rise + i * 0.09f)))
+            drawCircle(
+                lerp(Sky.Bright, Sky.Fire, (i % 5) * 0.12f).copy(alpha = 0.06f + 0.22f * tw),
+                radius = lw * (0.8f + (i % 3) * 0.4f),
+                center = Offset(sx, sy),
+            )
+        }
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Sky.Mid.copy(alpha = 0.55f), Sky.Zenith.copy(alpha = 0.92f), Color.Transparent),
+                center = centre,
+                radius = fh * 0.95f,
+            ),
+            radius = fh * 0.95f,
+            center = centre,
+        )
+    }
+
     // 1. Halo — cosmic lantern: blend tier glow with night-sky fire.
-    val cosmic = androidx.compose.ui.graphics.lerp(pal.glow, Sky.Fire, 0.22f)
+    val cosmic = androidx.compose.ui.graphics.lerp(pal.glow, Sky.Fire, 0.38f)
     if (halo && glowK > 0f) {
         val r = fh * (if (tier >= 8) 0.95f else 0.80f)
         drawCircle(
@@ -529,7 +555,9 @@ internal fun DrawScope.drawFlame(
                 FlameShapes.facet(facetPath, s, f, ox, oy, fw, fh)
                 val wave = sin(TAU * (rise * 2f + f * 0.31f + si * 0.17f))
                 val shade = (s.light[f] + shimmer * wave).coerceIn(0f, 1f)
-                drawPath(facetPath, lerp(pal.deep, pal.light, shade))
+                val nightDeep = androidx.compose.ui.graphics.lerp(pal.deep, Sky.Zenith, 0.18f)
+                val nightLight = androidx.compose.ui.graphics.lerp(pal.light, Sky.Mid, 0.12f)
+                drawPath(facetPath, lerp(nightDeep, nightLight, shade))
                 if (tier >= 8) {
                     val hue = iri[(si + f) % 3]
                     val a = 0.10f + 0.08f * sin(TAU * (rise + si * 0.13f + f * 0.07f))
