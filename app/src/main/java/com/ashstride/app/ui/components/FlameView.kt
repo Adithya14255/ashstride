@@ -72,17 +72,18 @@ private fun hsv(h: Float, s: Float, v: Float): Color =
 private fun cp(deep: Long, base: Long, light: Long, hot: Long, glow: Long, rim: Long, trim: Long = 0xFFE6B84A) =
     CrystalPalette(Color(deep), Color(base), Color(light), Color(hot), Color(glow), Color(rim), Color(trim))
 
+// deep (tips and shadow), base (body), light (lower body), hot (core), glow (aura), rim (edge light).
 private val PALETTES: List<CrystalPalette> = listOf(
-    cp(0xFF26272B, 0xFF55565B, 0xFF8A8B90, 0xFFC9CACF, 0xFF8C8C92, 0xFFA3A4A9),
-    cp(0xFF241210, 0xFF7A3A2A, 0xFFB8573A, 0xFFFF7A3C, 0xFFE2572B, 0xFFD27A5A),
-    cp(0xFF7A2E08, 0xFFE8741A, 0xFFFFA43D, 0xFFFFE08A, 0xFFFF8A1F, 0xFFFFB066),
-    cp(0xFFB5651A, 0xFFFFB02E, 0xFFFFD866, 0xFFFFF6D0, 0xFFFFC23D, 0xFFFFE9A3),
-    cp(0xFF0A2A66, 0xFF2C7BE0, 0xFF5FB4FF, 0xFFDDF3FF, 0xFF3DA5FF, 0xFF9BD8FF),
-    cp(0xFF0C4A1F, 0xFF2DBE4E, 0xFF72F07A, 0xFFE4FFD6, 0xFF49E36A, 0xFFA6FF9E),
-    cp(0xFF2B0D52, 0xFF7B3FE0, 0xFFA878FF, 0xFFEBDDFF, 0xFF8E5BFF, 0xFFC4A3FF),
-    cp(0xFF4A0E06, 0xFFD43A12, 0xFFFF7A2E, 0xFFFFD27A, 0xFFFF5A1F, 0xFFFF9A5C),
-    cp(0xFF8A7A5A, 0xFFE9E1CC, 0xFFFFFAEA, 0xFFFFFFFF, 0xFFFFE6A0, 0xFFFFE9B0),
-    cp(0xFF9A8A6C, 0xFFF3EBD8, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD98A, 0xFFFFF0C0),
+    cp(0xFF3A2C24, 0xFF7A5A48, 0xFFB07A58, 0xFFFFB878, 0xFFA8643E, 0xFFC89A7C),
+    cp(0xFF6A1404, 0xFFD23A0C, 0xFFF4742A, 0xFFFFC883, 0xFFFF5A1F, 0xFFFF9A5C),
+    cp(0xFF8A2A02, 0xFFF26A10, 0xFFFFA238, 0xFFFFE6A6, 0xFFFF7A1A, 0xFFFFB866),
+    cp(0xFFC2560C, 0xFFFFA92A, 0xFFFFDC72, 0xFFFFFFFF, 0xFFFFC24A, 0xFFFFF0B8),
+    cp(0xFF0A2E9A, 0xFF2E6CFF, 0xFF74B4FF, 0xFFEAF6FF, 0xFF3D8BFF, 0xFFAED8FF),
+    cp(0xFF0A5A2A, 0xFF24C45C, 0xFF84F27E, 0xFFF2FFDC, 0xFF3DE36A, 0xFFB8FFA6),
+    cp(0xFF1C0740, 0xFF5E24CC, 0xFFA676FF, 0xFFF2E6FF, 0xFF8A4DFF, 0xFFD0B0FF),
+    cp(0xFF6E0804, 0xFFE4280C, 0xFFFF6E1E, 0xFFFFD670, 0xFFFF3A12, 0xFFFFA060),
+    cp(0xFFB09460, 0xFFF4E6BE, 0xFFFFFBEA, 0xFFFFFFFF, 0xFFFFE3A0, 0xFFFFF4D2),
+    cp(0xFFB4883A, 0xFFFFE2A0, 0xFFFFF6DC, 0xFFFFFFFF, 0xFFFFD27A, 0xFFFFF2C6),
 )
 
 fun crystalPalette(info: FlameInfo): CrystalPalette {
@@ -91,12 +92,12 @@ fun crystalPalette(info: FlameInfo): CrystalPalette {
         val h = info.hueShiftDegrees.toFloat()
         // One clear colour per 20-day stage (see FlameEngine.singularityStageIndex), so the colour tells the stage.
         return CrystalPalette(
-            deep = hsv(h, 0.62f, 0.55f),
-            base = hsv(h, 0.46f, 1f),
-            light = hsv(h, 0.22f, 1f),
-            hot = Color.White,
-            glow = hsv(h, 0.72f, 1f),
-            rim = hsv(h, 0.38f, 1f),
+            deep = hsv(h, 0.88f, 0.50f),
+            base = hsv(h, 0.78f, 0.98f),
+            light = hsv(h, 0.45f, 1f),
+            hot = hsv(h, 0.08f, 1f),
+            glow = hsv(h, 0.80f, 1f),
+            rim = hsv(h, 0.32f, 1f),
             trim = Color(0xFFE6B84A),
         )
     }
@@ -115,9 +116,8 @@ fun flameName(info: FlameInfo): String = FLAME_TIER_NAMES[flameStyle(info).tier]
 fun flameTierLabel(info: FlameInfo): String = "TIER " + ROMAN[flameStyle(info).tier]
 
 /**
- * The streak flame, drawn entirely in code from five crystal shards. Ten tiers (see [FLAME_TIER_NAMES]); each
- * has its own colour and its own ornaments, and every one of them breathes: shards drift and tilt out of step,
- * facets shimmer, a glint sweeps across, embers rise.
+ * The streak flame, drawn as living fire. Ten tiers (see [FLAME_TIER_NAMES]); each has its own colour and its own way of
+ * burning, and every one of them moves: tongues lick upward, the core pulses, embers rise.
  */
 @Composable
 fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true) {
@@ -160,14 +160,14 @@ fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = tr
 
 /** One short line per tier, in the order of [FLAME_TIER_NAMES]. Colour-neutral on purpose, the flame itself shows the colour. */
 val FLAME_TIER_DESCRIPTIONS: List<String> = listOf(
-    "A faint spark under the ash. Small, but it has not gone out.",
-    "The first real heat: the crystal begins to glow from within.",
-    "Open flame at last, with tongues that move on their own.",
-    "So hot it has lost its colour. The core burns almost white.",
-    "Heat turned steady and cold. A disciplined, quiet burn.",
-    "Wild and restless, spreading wherever it is fed.",
-    "A dark heart wrapped in light. It burns without fear.",
-    "Fire with teeth and wings. It no longer asks permission.",
+    "A faint spark smouldering in the ash. Small, but it has not gone out.",
+    "The first real heat: a young flame takes hold of the coals.",
+    "Open fire at last, with tongues that move on their own.",
+    "So hot it has lost its colour. The heart burns almost white.",
+    "Heat turned steady and blue. A disciplined, quiet burn.",
+    "Wild and restless, throwing tongues wherever it is fed.",
+    "A dark heart wrapped in violet light. It burns without fear.",
+    "Fire with wings. It no longer asks permission.",
     "A flame that belongs to the sky, with a halo that follows it.",
     "The fire at the end of the road. From day 100 it gains orbit rings, and from day 200 it shifts to a new colour every 20 days.",
 )

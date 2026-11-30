@@ -62,5 +62,4 @@ dependencies {
 
     testImplementation(libs.junit)
     // The JVM has no org.json (Android supplies it on a device); the domain codecs and story parser use it.
-    testImplementation("org.json:json:20231013")
-}
+    testImplementation("org.json:json:20231013")}

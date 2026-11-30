@@ -93,22 +93,23 @@ fun Modifier.giltBorder(shape: Shape, width: Dp = 1.5.dp, alpha: Float = 0.85f):
  */
 object Sky {
     /** Top, middle and bottom of the page gradient. */
-    val Zenith = Color(0xFF04050B)
-    val Mid = Color(0xFF0A0D1F)
-    val Horizon = Color(0xFF0E1230)
+    val Zenith = Ui.BgBottom
+    val Mid = Ui.BgMid
+    val Horizon = Ui.BgTop
 
-    /** Stardust gold: accents and the few gold words. */
-    val Dust = Color(0xFFD8B867)
-    val DustLine = Color(0xFF8A7338)
+    /** Gold for honours and the few gold words. */
+    val Dust = Ui.Gold
+    /** Neutral hairline. */
+    val DustLine = Color(0xFF3A4060)
     val DustDeep = Color(0xFF6B5A2E)
 
-    /** Celestial silver-white: body text and emphasis. */
-    val Silver = Color(0xFFD9D9D9)
-    val Bright = Color(0xFFF1F4FF)
+    /** Body text and emphasis. */
+    val Silver = Color(0xFFDCDFE8)
+    val Bright = Ui.Text
 
-    /** Muted lettering for labels. */
-    val Muted = Color(0xFF9AA3BD)
+    /** Labels and secondary lettering. */
+    val Muted = Ui.Text2
 
-    /** Cosmic Fire: progress, orbit rings, the active star. */
-    val Fire = Color(0xFFB3C8FF)
+    /** Ember: progress, rings, the active tab. */
+    val Fire = Ui.Ember
 }

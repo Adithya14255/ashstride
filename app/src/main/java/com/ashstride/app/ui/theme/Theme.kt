@@ -1,6 +1,6 @@
 package com.ashstride.app.ui.theme
 
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -9,32 +9,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val AshColors = darkColorScheme(
-    primary = Gold,
-    onPrimary = Ash,
-    secondary = Gold,
-    tertiary = Sky.Fire,
-    onSecondary = AshDeep,
-    background = Ash,
-    onBackground = Parchment,
-    surface = AshRaised,
-    onSurface = Parchment,
-    surfaceVariant = AshHigh,
-    onSurfaceVariant = Smoke,
-    outline = Cinder,
-    outlineVariant = Cinder,
-    // Dialogs and menus use the surfaceContainer roles; without these they fall back to a purple-grey default.
-    surfaceContainerLowest = AshDeep,
-    surfaceContainerLow = Ash,
-    surfaceContainer = AshRaised,
-    surfaceContainerHigh = AshHigh,
-    surfaceContainerHighest = Color(0xFF262D52),
+    primary = Ui.Ember,
+    onPrimary = Color(0xFF1A0E04),
+    primaryContainer = Color(0xFF3A2312),
+    onPrimaryContainer = Ui.EmberHot,
+    secondary = Ui.Gold,
+    onSecondary = Color(0xFF1A1405),
+    tertiary = Ui.Star,
+    onTertiary = Color(0xFF0A1030),
+    background = Ui.BgMid,
+    onBackground = Ui.Text,
+    surface = Ui.Card,
+    onSurface = Ui.Text,
+    surfaceVariant = Ui.CardHi,
+    onSurfaceVariant = Ui.Text2,
+    outline = Color(0xFF3A4060),
+    outlineVariant = Color(0xFF262B45),
+    error = Ui.Bad,
+    surfaceContainerLowest = Ui.BgBottom,
+    surfaceContainerLow = Ui.CardLo,
+    surfaceContainer = Ui.Card,
+    surfaceContainerHigh = Color(0xFF161A30),
+    surfaceContainerHighest = Ui.CardHi,
 )
 
-/**
- * Dialogs take the extraLarge shape, so they get the same cut corners as the panels. Material's Shapes only accepts
- * corner-based shapes, hence CutCornerShape here instead of [ChamferShape]. Buttons keep Material's pill shape.
- */
-private val AshShapes = Shapes(extraLarge = CutCornerShape(18.dp))
+private val AshShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
 
 @Composable
 fun AshstrideTheme(content: @Composable () -> Unit) {

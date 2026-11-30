@@ -9,7 +9,7 @@ import com.ashstride.app.notify.ReminderScheduler
 import com.ashstride.app.sync.SyncScheduler
 import com.ashstride.app.ui.AppModel
 
-class AshstrideApp : Application() {
+open class AshstrideApp : Application() {
     val db: AshDatabase by lazy {
         Room.databaseBuilder(this, AshDatabase::class.java, "ashstride.db")
             .addMigrations(AshDatabase.MIGRATION_1_2)
