@@ -55,6 +55,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.SubScreen
 import com.ashstride.app.ui.components.BadgeArt
 import com.ashstride.app.ui.components.FlameShapes
+import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SkySection
 import com.ashstride.app.ui.shrine.TrialSky
 import com.ashstride.app.ui.components.Pill

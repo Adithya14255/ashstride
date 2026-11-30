@@ -50,7 +50,15 @@ fun DrawScope.drawChapterPanorama(chapterId: String, fogged: Boolean) {
     drawNightSky(a)
     when (chapterId) {
         "c1" -> {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF1E1A18), Color(0xFF2A2420)), topLeft = Offset(0f, size.height * 0.55f), size = Size(size.width, size.height * 0.45f)))
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF1E1A18), Color(0xFF2A2420)),
+                    startY = size.height * 0.55f,
+                    endY = size.height,
+                ),
+                topLeft = Offset(0f, size.height * 0.55f),
+                size = Size(size.width, size.height * 0.45f),
+            )
             ridgeLine(size.height * 0.52f, Color(0xFF3A3430), floatArrayOf(0f, 0.08f, 0.22f, 0.12f, 0.45f, 0.18f, 0.68f, 0.10f, 1f, 0.14f), a)
             for (i in 0..8) {
                 val x = size.width * (0.08f + i * 0.1f)
@@ -81,7 +89,15 @@ fun DrawScope.drawChapterPanorama(chapterId: String, fogged: Boolean) {
             drawPath(spark, Sky.Bright.copy(alpha = 0.35f * a), style = Stroke(1.5.dp.toPx()))
         }
         "c5" -> {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF0A1628), Color(0xFF06101C)), topLeft = Offset(0f, size.height * 0.58f), size = Size(size.width, size.height * 0.42f)))
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0A1628), Color(0xFF06101C)),
+                    startY = size.height * 0.58f,
+                    endY = size.height,
+                ),
+                topLeft = Offset(0f, size.height * 0.58f),
+                size = Size(size.width, size.height * 0.42f),
+            )
             ridgeLine(size.height * 0.42f, Color(0xFF2A3A52), floatArrayOf(0f, 0.14f, 0.4f, 0.22f, 0.7f, 0.10f, 1f, 0.18f), a)
             for (i in 0..4) {
                 val x = size.width * (0.15f + i * 0.18f)
