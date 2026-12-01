@@ -28,7 +28,7 @@ import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.toLedger
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.drawFlame
+import com.ashstride.app.ui.components.drawStar
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.theme.Sky
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +73,8 @@ class AshWidgetProvider : AppWidgetProvider() {
             val row = ledger.firstOrNull { it.date == today }
             val steps = row?.steps ?: 0
             val goal = row?.goal ?: SyncPrefs(app).goal()
-            val bmp = renderArt(steps, goal, snap.flame)
+            val pick = com.ashstride.app.data.UiPrefs(app).indicator()
+            val bmp = renderArt(steps, goal, com.ashstride.app.domain.FlameEngine.withChoice(snap.flame, pick))
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -109,7 +110,7 @@ class AshWidgetProvider : AppWidgetProvider() {
                     )
                 }
                 inset(78f) {
-                    drawFlame(flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false)
+                    drawStar(flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false)
                 }
             }
             return image.asAndroidBitmap()

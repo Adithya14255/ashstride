@@ -90,7 +90,7 @@ object NotificationEngine {
     /** A test notification from Settings. Returns false when notifications are blocked. */
     fun sendTest(context: Context): Boolean {
         ensureChannels(context)
-        return post(context, CH_MILESTONE, ID_MILESTONE, "Ashstride", "Alerts are working. The fire is fed.")
+        return post(context, CH_MILESTONE, ID_MILESTONE, "Ashstride", "Alerts are working. Your star burns bright.")
     }
 
     suspend fun run(app: AshstrideApp) {
@@ -133,7 +133,7 @@ object NotificationEngine {
         if (NotificationRules.shouldAlertAtRisk(s, minute, steps, goal, snap.streak.total, prefs.sentRiskDate(), today)) {
             val left = (goal - steps).coerceAtLeast(0)
             val text = "${Fmt.n(left)} more steps keeps your ${Fmt.n(snap.streak.total)}-day streak alive."
-            if (post(app, CH_RISK, ID_RISK, "Your flame needs feeding", text)) prefs.setSentRiskDate(today.toString())
+            if (post(app, CH_RISK, ID_RISK, "Your star needs feeding", text)) prefs.setSentRiskDate(today.toString())
         }
 
         // The shrine opens on Monday, the first day of the week.

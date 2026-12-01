@@ -113,6 +113,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
     val scope = rememberCoroutineScope()
     val goal by model.goal.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
+    val chosenFlame by model.flame.collectAsStateWithLifecycle()
     val career by model.career.collectAsStateWithLifecycle()
     val journey by model.journey.collectAsStateWithLifecycle()
     val name by model.profileName.collectAsStateWithLifecycle()
@@ -156,8 +157,8 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 xpInto = s.level.xpIntoLevel,
                 xpFor = s.level.xpForLevel,
                 totalXp = s.level.totalXp,
-                flame = s.flame,
-                flameName = flameName(s.flame),
+                flame = chosenFlame ?: s.flame,
+                flameName = flameName(chosenFlame ?: s.flame),
                 streakTotal = s.streak.total,
                 streakPure = s.streak.pure,
                 streakBest = s.streak.bestTotal,
@@ -272,7 +273,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             }
 
             SkySection(null) {
-                ProfileLink("Flame gallery & rank map  >", "Every colour the fire has reached, and every rank.") { onOpen(SubScreen.TIERS) }
+                ProfileLink("Star gallery & rank map  >", "Every star you have lit, the black hole forms, and every rank. Choose which star you wear.") { onOpen(SubScreen.TIERS) }
                 ProfileLink("Badges  >", "${badges.size} earned.") { onOpen(SubScreen.BADGES) }
                 ProfileLink("Stats  >", "Averages, months, records.") { onOpen(SubScreen.STATS) }
                 ProfileLink("Settings  >", "Goal, alerts, backup, sync guide.") { onOpen(SubScreen.SETTINGS) }

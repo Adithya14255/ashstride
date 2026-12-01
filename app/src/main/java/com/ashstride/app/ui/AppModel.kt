@@ -16,6 +16,8 @@ import com.ashstride.app.domain.ChallengeCodec
 import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeTier
 import com.ashstride.app.domain.FeatEngine
+import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.FeatSummary
 import com.ashstride.app.domain.HonorRules
 import com.ashstride.app.domain.JourneyEngine
@@ -92,6 +94,16 @@ class AppModel(private val app: AshstrideApp) {
         combine(ledger, _today, db.xpDao().observeTotal()) { l, t, x ->
             if (l.isEmpty()) null else Progress.compute(l, t, x)
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The star the player picked as their indicator, or -1 for "always the newest unlocked". */
+    val indicator: StateFlow<Int> = uiPrefs.indicatorFlow.stateIn(scope, SharingStarted.Eagerly, UiPrefs.AUTO_STAR)
+
+    /** The streak star as the player wants to see it: their chosen star if it is unlocked, else the newest one. */
+    val flame: StateFlow<FlameInfo?> =
+        combine(snapshot, indicator) { s, pick -> s?.let { FlameEngine.withChoice(it.flame, pick) } }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun setIndicator(star: Int) = uiPrefs.setIndicator(star)
 
     val stats: StateFlow<StatsSummary?> =
         combine(ledger, _today) { l, t -> if (l.isEmpty()) null else StatsEngine.summarize(l, t) }
@@ -436,7 +448,9 @@ class AppModel(private val app: AshstrideApp) {
             uiPrefs.setSeenLevel(level)
         }
 
-        val stage = s.flame.stage
+        // "Stage" here is the newest star unlocked (0..15). Older installs stored streak/5, which is never below it, so the
+        // first run after the star cycle arrives only lowers the mark, silently.
+        val stage = s.flame.star
         val seenStage = seen.stage
         if (seenStage == null) {
             uiPrefs.setSeenStage(stage)

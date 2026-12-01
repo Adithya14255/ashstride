@@ -1,86 +1,98 @@
 package com.ashstride.app.domain
 
-enum class FlameLook {
-    ASH_GREY, RED, DEEP_ORANGE, ORANGE, AMBER, GOLD, YELLOW, WHITE_HOT,
-    PALE_BLUE, ELECTRIC_BLUE, CYAN, TEAL, EMERALD, LIME, VIOLET, PURPLE,
-    MAGENTA, ROSE, CRIMSON_GOLD, GOLDEN_WHITE,
-    SOLAR, PRISMATIC,
-}
-
+/**
+ * The streak star. (Code names still say "flame" from the first design; the player sees a star cycle.)
+ *
+ * [star] is what is drawn: 0..8 are tiers 1 to 9 of stellar evolution (Protostar to Pulsar), 9..15 are the seven forms of the
+ * tenth tier, the Black Hole cycle. [total] is the streak in days.
+ */
 data class FlameInfo(
-    /** Total streak / 5. A new look every stage. */
+    /** Total streak / 5. Drives the daily streak bonus. */
     val stage: Int,
-    val look: FlameLook,
     /** 0..4: days since the stage began. */
     val dayInStage: Int,
     /** 0.0..1.0 slight daily growth inside a stage, so something changes every day. */
     val growth: Float,
-    /** Extra rings/layers on the Solar flame: +1 every 5 days past 100. */
-    val solarLayers: Int,
-    /** Colour rotation for the prismatic cycle (200+), 0 otherwise. */
-    val hueShiftDegrees: Int,
-    /** A run containing a mend shows a thin gold-thread seam. */
+    /** A run containing a mend shows a thin gold-thread ring round the star. */
     val hasMendSeam: Boolean,
+    val total: Int,
+    /** Index of the star being shown, 0..[FlameEngine.STAR_COUNT] - 1. */
+    val star: Int,
 )
 
 object FlameEngine {
     const val DAYS_PER_STAGE = 5
-    const val SOLAR_FROM = 100
-    const val PRISMATIC_FROM = 200
 
-    /** From day 200 the Singularity changes colour every [PRISM_STEP_DAYS] days, [PRISM_STEP_HUE] degrees round the wheel. */
-    const val PRISM_STEP_DAYS = 20
-    const val PRISM_STEP_HUE = 60
-    const val PRISM_COLOURS = 360 / PRISM_STEP_HUE
+    /** Nine stars, one every ten days, then the black hole cycle from day 90. */
+    const val TIER_DAYS = 10
+    const val TIER_COUNT = 10
+    const val BLACK_HOLE_TIER = 9
+    const val FIRST_FORM = 9
+    const val FORM_COUNT = 7
+    const val STAR_COUNT = FIRST_FORM + FORM_COUNT
 
-    /**
-     * Which colour stage of the last tier a streak is on, as an index into the eight stages: 0 = Golden White (days 90 to 99),
-     * 1 = Solar (100 to 199), then the six prismatic colours from day 200, repeating every 120 days. -1 below day 90.
-     */
-    fun singularityStageIndex(total: Int): Int = when {
-        total < 90 -> -1
-        total < SOLAR_FROM -> 0
-        total < PRISMATIC_FROM -> 1
-        else -> 2 + ((total - PRISMATIC_FROM) / PRISM_STEP_DAYS) % PRISM_COLOURS
-    }
-
-    /** Days until the colour changes again, or null below day 90. */
-    fun singularityDaysToNext(total: Int): Int? = when {
-        total < 90 -> null
-        total < SOLAR_FROM -> SOLAR_FROM - total
-        total < PRISMATIC_FROM -> PRISMATIC_FROM - total
-        else -> PRISM_STEP_DAYS - (total - PRISMATIC_FROM) % PRISM_STEP_DAYS
-    }
-
-    private val bands: List<FlameLook> = listOf(
-        FlameLook.ASH_GREY, FlameLook.RED, FlameLook.DEEP_ORANGE, FlameLook.ORANGE,
-        FlameLook.AMBER, FlameLook.GOLD, FlameLook.YELLOW, FlameLook.WHITE_HOT,
-        FlameLook.PALE_BLUE, FlameLook.ELECTRIC_BLUE, FlameLook.CYAN, FlameLook.TEAL,
-        FlameLook.EMERALD, FlameLook.LIME, FlameLook.VIOLET, FlameLook.PURPLE,
-        FlameLook.MAGENTA, FlameLook.ROSE, FlameLook.CRIMSON_GOLD, FlameLook.GOLDEN_WHITE,
-    )
+    /** Streak day on which each black hole form unlocks: Collapse, Singularity, Accretion Disk, Quasar Jet, Supermassive, Hawking Decay, Micro / Reset. */
+    val FORM_UNLOCK_DAYS: List<Int> = listOf(90, 100, 130, 170, 220, 280, 365)
 
     fun stageFor(totalStreak: Int): Int = (if (totalStreak < 0) 0 else totalStreak) / DAYS_PER_STAGE
 
-    fun info(totalStreak: Int, runHasMend: Boolean): FlameInfo {
-        val total = if (totalStreak < 0) 0 else totalStreak
-        val stage = total / DAYS_PER_STAGE
-        val dayInStage = total % DAYS_PER_STAGE
-        val look = when {
-            total >= PRISMATIC_FROM -> FlameLook.PRISMATIC
-            total >= SOLAR_FROM -> FlameLook.SOLAR
-            else -> bands[stage]
+    /** The tier (0..9) a streak is in. */
+    fun tierFor(total: Int): Int = (maxOf(0, total) / TIER_DAYS).coerceAtMost(BLACK_HOLE_TIER)
+
+    /** The streak day a star unlocks on. */
+    fun starUnlockDay(star: Int): Int =
+        if (star < FIRST_FORM) star * TIER_DAYS else FORM_UNLOCK_DAYS[star - FIRST_FORM]
+
+    fun isUnlocked(star: Int, total: Int): Boolean = star in 0 until STAR_COUNT && total >= starUnlockDay(star)
+
+    /** The newest star a streak has reached. */
+    fun autoStar(total: Int): Int {
+        var best = 0
+        for (s in 0 until STAR_COUNT) if (total >= starUnlockDay(s)) best = s
+        return best
+    }
+
+    /** Every star a streak has unlocked, oldest first. */
+    fun unlockedStars(total: Int): List<Int> = (0 until STAR_COUNT).filter { total >= starUnlockDay(it) }
+
+    /** How many of the seven black hole forms a streak has unlocked. */
+    fun formsUnlocked(total: Int): Int = FORM_UNLOCK_DAYS.count { total >= it }
+
+    /** The next star to unlock and the days to go, or null once every star is unlocked. */
+    fun nextUnlock(total: Int): Pair<Int, Int>? {
+        for (s in 0 until STAR_COUNT) {
+            val day = starUnlockDay(s)
+            if (day > total) return s to (day - maxOf(0, total))
         }
-        val layers = if (total >= SOLAR_FROM) (total - SOLAR_FROM) / DAYS_PER_STAGE else 0
-        val hue = if (total >= PRISMATIC_FROM) (((total - PRISMATIC_FROM) / PRISM_STEP_DAYS) * PRISM_STEP_HUE) % 360 else 0
+        return null
+    }
+
+    /** How grown a star looks, 0..1: across its own span while it is the newest star, full once a newer one has unlocked. */
+    fun heatFor(total: Int, star: Int): Float {
+        if (star != autoStar(total)) return 1f
+        val from = starUnlockDay(star)
+        val to = if (star + 1 < STAR_COUNT) starUnlockDay(star + 1) else return 1f
+        return ((total - from).toFloat() / (to - from).toFloat()).coerceIn(0f, 1f)
+    }
+
+    /**
+     * [choice] is the star the player picked as their indicator, or -1 for "always the newest". A pick that is not
+     * unlocked (yet, or any more after a broken streak) falls back to the newest star.
+     */
+    fun info(totalStreak: Int, runHasMend: Boolean, choice: Int = -1): FlameInfo {
+        val total = if (totalStreak < 0) 0 else totalStreak
+        val dayInStage = total % DAYS_PER_STAGE
         return FlameInfo(
-            stage = stage,
-            look = look,
+            stage = total / DAYS_PER_STAGE,
             dayInStage = dayInStage,
             growth = dayInStage / (DAYS_PER_STAGE - 1).toFloat(),
-            solarLayers = layers,
-            hueShiftDegrees = hue,
             hasMendSeam = runHasMend,
+            total = total,
+            star = if (choice >= 0 && isUnlocked(choice, total)) choice else autoStar(total),
         )
     }
+
+    /** The same streak shown with the player's chosen star. */
+    fun withChoice(info: FlameInfo, choice: Int): FlameInfo =
+        info.copy(star = if (choice >= 0 && isUnlocked(choice, info.total)) choice else autoStar(info.total))
 }

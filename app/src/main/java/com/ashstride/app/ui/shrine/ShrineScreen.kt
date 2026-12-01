@@ -79,6 +79,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     val inventory by model.inventory.collectAsStateWithLifecycle()
     val journey by model.journey.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
+    val chosenFlame by model.flame.collectAsStateWithLifecycle()
     val goal by model.goal.collectAsStateWithLifecycle()
     val wins by model.wins.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -113,7 +114,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 index = sceneIndex,
                 mood = mood,
                 sh = sh,
-                flame = snap?.flame,
+                flame = chosenFlame,
                 onSigil = { c -> if (sh.canPick) confirm = c },
                 onFlame = { showFlame = true },
             )
@@ -226,7 +227,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     val flameNow = snap
     if (showFlame && flameNow != null) {
         FlameShowcase(
-            info = flameNow.flame,
+            info = chosenFlame ?: flameNow.flame,
             onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
             onDismiss = { showFlame = false },
         )
@@ -298,7 +299,7 @@ private fun ShrineStage(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = StageHeight * (1f - SceneGeo.ALTAR_TOP))
-                    .size(width = 64.dp, height = 84.dp)
+                    .size(80.dp)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onFlame() },
             )
         }

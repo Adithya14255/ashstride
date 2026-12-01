@@ -117,9 +117,9 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
                         Sub("Level ${Fmt.n(c.level.level)}  |  ${c.level.rankTitle}")
                     }
                     is Celebration.FlameStage -> {
-                        FlameView(c.info, Modifier.size(width = 160.dp, height = 200.dp))
+                        FlameView(c.info, Modifier.size(220.dp))
                         Spacer(Modifier.height(12.dp))
-                        Title("Your flame has changed")
+                        Title(if (c.info.star >= com.ashstride.app.domain.FlameEngine.FIRST_FORM) "A new form of the black hole" else "A new star has lit")
                         Sub("${flameName(c.info)}  |  ${Fmt.n(c.streak)} day streak")
                     }
                     is Celebration.WaypointReached -> {

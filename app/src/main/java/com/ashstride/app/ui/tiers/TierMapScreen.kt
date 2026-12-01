@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.LevelCurve
 import com.ashstride.app.domain.LevelInfo
@@ -58,6 +60,7 @@ fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: 
     val snap by app.model.snapshot.collectAsStateWithLifecycle()
     val goal by app.model.goal.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -66,7 +69,7 @@ fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: 
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        BackHeader("Tier map", goal, onGoalClick, onBack)
+        BackHeader("Stars & ranks", goal, onGoalClick, onBack)
         Row(
             Modifier
                 .fillMaxWidth()
@@ -75,14 +78,15 @@ fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: 
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            SegButton("Gallery", tab == 0, Modifier.weight(1f)) { tab = 0 }
+            SegButton("Stars", tab == 0, Modifier.weight(1f)) { tab = 0 }
             SegButton("Rank", tab == 1, Modifier.weight(1f)) { tab = 1 }
         }
         val s = snap
         if (s == null) {
             Text("Loading...", color = Sky.Muted)
         } else if (tab == 0) {
-            FlameGallery(s, Modifier.weight(1f))
+            val chosen by app.model.indicator.collectAsStateWithLifecycle()
+            FlameGallery(s, chosen, { star -> scope.launch { app.model.setIndicator(star) } }, Modifier.weight(1f))
         } else {
             RankMap(s.level, Modifier.weight(1f))
         }

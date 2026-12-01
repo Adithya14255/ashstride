@@ -35,7 +35,7 @@ class PermissionRationaleActivity : ComponentActivity() {
                     Spacer(Modifier.height(16.dp))
                     Text(
                         "Ashstride reads your daily step count and walking distance from Health Connect so every step " +
-                            "feeds your flame, streak and challenges.",
+                            "feeds your star, streak and challenges.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Spacer(Modifier.height(12.dp))

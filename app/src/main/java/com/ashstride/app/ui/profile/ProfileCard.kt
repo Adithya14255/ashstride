@@ -77,7 +77,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.FlameShapes
 import com.ashstride.app.ui.components.CrystalPalette
 import com.ashstride.app.ui.components.crystalPalette
-import com.ashstride.app.ui.components.drawFlame
+import com.ashstride.app.ui.components.drawStar
 import com.ashstride.app.ui.components.flameTierLabel
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.theme.Gilt
@@ -133,9 +133,9 @@ private fun flavor(t: Tier): String = when (t) {
     Tier.PATHFINDER -> "The trail remembers those who keep walking."
     Tier.RANGER -> "Wind, rain, weather: all of it is just distance."
     Tier.TRAILBLAZER -> "Where you walked, others will follow."
-    Tier.VANGUARD -> "The fire does not ask if you are ready."
+    Tier.VANGUARD -> "The stars do not ask if you are ready."
     Tier.WARDEN -> "Keeper of the long watch and the longer road."
-    Tier.PARAGON -> "The fire follows wherever you lead."
+    Tier.PARAGON -> "The sky follows wherever you lead."
     Tier.IMMORTAL -> "Even the ashes walk beside you now."
 }
 
@@ -618,7 +618,7 @@ fun DrawScope.drawCardFace(
         val flameBoxW = wr - wl - 40f * u
         val flameBoxH = wb - wt - 64f * u
         inset(wl + 20f * u, wt + 70f * u, size.width - (wl + 20f * u) - flameBoxW, size.height - (wt + 70f * u) - flameBoxH) {
-            drawFlame(d.flame, sw, dn, fl, (t * 3f) % 1f, t, true)
+            drawStar(d.flame, sw, dn, fl, (t * 3f) % 1f, t, true)
         }
         // Soft prismatic foil, stronger with rank.
         drawRect(
@@ -656,7 +656,7 @@ fun DrawScope.drawCardFace(
     diamond(wr, wt + arc, 12f * u, gem, u)
     sparkle(w / 2f, wt + 4f * u, 18f * u, 0.7f, Gilt.GoldBright, 1.8f * u)
 
-    // 5. Flame plate: its name and the streak, hung over the foot of the window.
+    // 5. Star plate: its name and the streak, hung over the foot of the window.
     val pl = 150f * u
     val pr = w - 150f * u
     val pt = 1112f * u
