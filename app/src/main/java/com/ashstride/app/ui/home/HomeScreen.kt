@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,14 +49,17 @@ import com.ashstride.app.domain.StarState
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.Tab
+import com.ashstride.app.ui.components.AshCard
 import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.HairBar
+import com.ashstride.app.ui.components.ListRow
 import com.ashstride.app.ui.components.ScreenHeader
+import com.ashstride.app.ui.components.SectionLabel
+import com.ashstride.app.ui.components.StatTile
+import com.ashstride.app.ui.components.TileDivider
 import com.ashstride.app.ui.components.SerifNumber
-import com.ashstride.app.ui.components.SkyHair
 import com.ashstride.app.ui.components.SkyBody
-import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.flameColors
 import com.ashstride.app.ui.components.flameDaysToNextStar
@@ -64,6 +68,7 @@ import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.health.HealthConnectCard
 import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.theme.Ui
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.PI
@@ -94,128 +99,138 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .padding(horizontal = Ui.ScreenPad, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(Ui.Gap),
     ) {
         ScreenHeader("Astride", goal, onGoalClick)
 
         val s = snap
         if (s == null) {
-            Text("Loading your history...", color = Sky.Muted)
+            Text("Loading your history...", color = Ui.Text3)
         } else {
             val shownStreak by animateIntAsState(s.streak.total, tween(900), label = "streak")
             val fl = chosenFlame ?: s.flame
             val tint = flameColors(fl).mid
             val left = (todayGoal - steps).coerceAtLeast(0)
 
-            // The flame inside the orbit ring of today's steps.
+            // The star inside the orbit ring of today's steps.
             OrbitHero(fl, steps, todayGoal, onClick = { showFlame = true })
 
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // One card: the streak, the star it has lit, and what is next.
+            AshCard(accent = tint, spacing = 6.dp) {
+                SerifNumber(
+                    Fmt.n(shownStreak),
+                    64.sp,
+                    color = androidx.compose.ui.graphics.lerp(Ui.Text, tint, 0.28f),
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+                TrackedLabel(
+                    "Day streak  -  ${flameName(fl)}",
+                    color = Ui.Text2,
+                    size = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 2,
+                )
+                val phase = phaseLine(fl)
+                if (phase != null) {
+                    SkyBody(phase, color = Ui.Text3, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
+                }
+                Spacer(Modifier.height(4.dp))
                 SkyBody(
                     if (left == 0) "${Fmt.n(steps)} steps today. Your star burns bright." else "${Fmt.n(steps)} steps today, ${Fmt.n(left)} to the goal",
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                 )
-                SerifNumber(
-                    Fmt.n(shownStreak),
-                    72.sp,
-                    color = androidx.compose.ui.graphics.lerp(Sky.Bright, tint, 0.28f),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-                TrackedLabel(
-                    "Days  -  ${flameName(fl)}",
-                    color = Sky.Dust,
-                    size = 11.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    maxLines = 2,
-                )
-                val phase = phaseLine(fl)
-                if (phase != null) {
-                    SkyBody(phase, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
+                if (s.streak.atRisk) {
+                    SkyBody(
+                        "Keep your star alive: ${Fmt.n(left)} more steps today keeps your ${Fmt.n(s.streak.total)}-day streak going.",
+                        color = Ui.Ember,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3,
+                    )
                 }
-                Spacer(Modifier.height(4.dp))
-                SkyLore("Every star was a spark once.", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
             }
 
-            if (s.streak.atRisk) {
-                SkyBody(
-                    "Keep your star alive: ${Fmt.n(left)} more steps today keeps your ${Fmt.n(s.streak.total)}-day streak going.",
-                    color = Sky.Dust,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 3,
-                )
+            // Three figures in one card.
+            AshCard {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    StatTile(Fmt.n(s.streak.pure), "Pure", Modifier.weight(1f))
+                    TileDivider()
+                    StatTile(Fmt.n(s.streak.bestTotal), "Best", Modifier.weight(1f).padding(start = 16.dp))
+                    TileDivider()
+                    StatTile(journey?.let { Fmt.n(Math.round(it.km)) } ?: "-", "Road km", Modifier.weight(1f).padding(start = 16.dp))
+                }
             }
 
-            SkyHair()
-
-            // Three open stats, no cards.
-            Row(Modifier.fillMaxWidth()) {
-                OpenStat("Pure", Fmt.n(s.streak.pure), Modifier.weight(1f))
-                OpenStat("Best", Fmt.n(s.streak.bestTotal), Modifier.weight(1f))
-                OpenStat("Road km", journey?.let { Fmt.n(Math.round(it.km)) } ?: "-", Modifier.weight(1f))
-            }
-
-            // The week as seven small stars.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (i in 6 downTo 0) {
-                    val d = today.minusDays(i.toLong())
-                    val state = StarChart.stateOf(byDate[d], d, today)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        TrackedLabel(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), size = 11.sp, spacing = 1.sp)
-                        WeekStar(state, d == today)
+            // The week as seven dots in one card.
+            AshCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    for (i in 6 downTo 0) {
+                        val d = today.minusDays(i.toLong())
+                        val state = StarChart.stateOf(byDate[d], d, today)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TrackedLabel(d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), size = 11.sp, spacing = 1.sp, maxLines = 1)
+                            WeekDot(state, d == today)
+                        }
                     }
                 }
             }
 
-            SkyHair()
-
-            // Level as one thin line.
+            // Level.
             val lv = s.level
-            Column(Modifier.fillMaxWidth().clickable { onNavigate(Tab.PROFILE) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            AshCard(onClick = { onNavigate(Tab.PROFILE) }, spacing = 10.dp) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TrackedLabel("${lv.rankTitle} - Lv ${lv.level}", color = Sky.Dust, size = 12.sp, spacing = 1.8.sp)
-                    Text("${Fmt.n(lv.xpIntoLevel)} / ${Fmt.n(lv.xpForLevel)} EXP", color = Sky.Silver, fontSize = 13.sp)
+                    Text("${lv.rankTitle}  -  Lv ${lv.level}", style = MaterialTheme.typography.titleSmall, color = Ui.Text)
+                    Text("${Fmt.n(lv.xpIntoLevel)} / ${Fmt.n(lv.xpForLevel)} EXP", style = MaterialTheme.typography.bodySmall, color = Ui.Text2)
                 }
-                HairBar(lv.fractionIntoLevel, color = Sky.Fire)
+                HairBar(lv.fractionIntoLevel, color = Ui.Ember)
             }
 
-            // Shrine and road, as quiet open rows.
+            Spacer(Modifier.height(Ui.SectionGap - Ui.Gap))
+
+            // The Shrine and the Road.
             val sh = shrine
             if (sh != null) {
                 val p = sh.picked
                 val prog = sh.progress
-                when {
-                    sh.status == WeekStatus.OPEN ->
-                        OpenRow("The Shrine", "Three sealed cards wait. Choose one trial for this week.", null) { onNavigate(Tab.SHRINE) }
-                    p != null && prog != null ->
-                        OpenRow(
-                            "The Shrine",
-                            ChallengeText.title(p) + "  |  " + ChallengeText.tierName(p.tier) + "\n" +
-                                if (sh.status == WeekStatus.WON) "Complete" else ChallengeText.progress(p, prog) + "  |  ${sh.daysLeft} day(s) left",
-                            prog.fraction.toFloat(),
-                        ) { onNavigate(Tab.SHRINE) }
-                    else -> OpenRow("The Shrine", "The shrine is quiet.", null) { onNavigate(Tab.SHRINE) }
+                AshCard(spacing = 8.dp) {
+                    SectionLabel("The Shrine")
+                    when {
+                        sh.status == WeekStatus.OPEN ->
+                            ListRow("Three sealed cards wait", subtitle = "Choose one trial for this week.", onClick = { onNavigate(Tab.SHRINE) })
+                        p != null && prog != null -> {
+                            ListRow(
+                                ChallengeText.title(p) + "  |  " + ChallengeText.tierName(p.tier),
+                                subtitle = if (sh.status == WeekStatus.WON) "Complete" else ChallengeText.progress(p, prog) + "  |  ${sh.daysLeft} day(s) left",
+                                onClick = { onNavigate(Tab.SHRINE) },
+                            )
+                            HairBar(prog.fraction.toFloat(), color = Ui.Ember)
+                        }
+                        else -> ListRow("The shrine is quiet", onClick = { onNavigate(Tab.SHRINE) })
+                    }
                 }
             }
             val j = journey
             if (j != null) {
                 val next = j.next
-                OpenRow(
-                    "The Road",
-                    (if (next == null) "You have arrived." else "${Fmt.n(Math.round(j.kmToNext))} km to ${next.name}") +
-                        "\n${j.chapter.title}  |  ${Fmt.n(Math.round(j.km))} of ${Fmt.n(Math.round(j.routeKm))} km",
-                    j.legFraction,
-                ) { onNavigate(Tab.JOURNEY) }
+                AshCard(spacing = 8.dp) {
+                    SectionLabel("The Road")
+                    ListRow(
+                        if (next == null) "You have arrived." else "${Fmt.n(Math.round(j.kmToNext))} km to ${next.name}",
+                        subtitle = "${j.chapter.title}  |  ${Fmt.n(Math.round(j.km))} of ${Fmt.n(Math.round(j.routeKm))} km",
+                        onClick = { onNavigate(Tab.JOURNEY) },
+                    )
+                    HairBar(j.legFraction, color = Ui.Ember)
+                }
             }
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TrackedLabel("Star gallery  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(0) }.padding(vertical = 10.dp))
-                TrackedLabel("Rank map  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(1) }.padding(vertical = 10.dp))
+            AshCard(spacing = 0.dp) {
+                ListRow("Star gallery", subtitle = "Every star and black hole, and which one you wear", onClick = { onOpenTierMap(0) })
+                ListRow("Rank map", subtitle = "Ranks and levels", onClick = { onOpenTierMap(1) })
             }
         }
 
@@ -233,51 +248,25 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
     }
 }
 
-/** "3 days to Brown Dwarf" while a star is coming, nothing once all sixteen are lit. */
+/** "3 days to Brown Dwarf" while a star is coming, nothing once all fourteen are lit. */
 private fun phaseLine(info: FlameInfo): String? {
     val toNext = flameDaysToNextStar(info) ?: return null
     val next = flameNextStarName(info) ?: return null
     return "${if (toNext == 1) "1 day" else "$toNext days"} to $next"
 }
 
+/** One day of the week strip: a filled ember dot (met), a gold one (mended), a hollow ring (missed or still open) or a speck (not yet). Today is ringed in ember. */
 @Composable
-private fun OpenStat(label: String, value: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SerifNumber(value, 32.sp)
-        TrackedLabel(label, size = 11.sp, spacing = 2.sp)
-    }
-}
-
-@Composable
-private fun OpenRow(title: String, body: String, fraction: Float?, onClick: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        TrackedLabel(title, color = Sky.Dust, size = 11.sp, maxLines = 1)
-        SkyBody(body, maxLines = 3)
-        if (fraction != null) HairBar(fraction, color = Sky.Fire)
-    }
-}
-
-/** One day of the week strip: a lit star, a gold star, an empty ring, or today's ring. */
-@Composable
-private fun WeekStar(state: StarState, isToday: Boolean) {
+private fun WeekDot(state: StarState, isToday: Boolean) {
     Canvas(Modifier.size(28.dp)) {
         val c = center
         when (state) {
-            StarState.MET -> {
-                drawCircle(Sky.Fire.copy(alpha = 0.3f), 11.dp.toPx(), c)
-                drawPath(sparklePath(c.x, c.y, 9.dp.toPx(), 2.8.dp.toPx()), Sky.Bright)
-            }
-            StarState.MENDED -> {
-                drawCircle(Sky.Dust.copy(alpha = 0.3f), 10.dp.toPx(), c)
-                drawPath(sparklePath(c.x, c.y, 8.dp.toPx(), 2.6.dp.toPx()), Sky.Dust)
-            }
-            StarState.MISSED, StarState.PENDING -> drawCircle(Sky.Muted.copy(alpha = 0.7f), 4.dp.toPx(), c, style = Stroke(1.dp.toPx()))
-            StarState.FUTURE, StarState.NO_DATA -> drawCircle(Sky.Muted.copy(alpha = 0.3f), 1.5.dp.toPx(), c)
+            StarState.MET -> drawCircle(Ui.Ember.copy(alpha = 0.85f), 8.dp.toPx(), c)
+            StarState.MENDED -> drawCircle(Ui.Gold, 8.dp.toPx(), c)
+            StarState.MISSED, StarState.PENDING -> drawCircle(Ui.Text3, 7.dp.toPx(), c, style = Stroke(1.4.dp.toPx()))
+            StarState.FUTURE, StarState.NO_DATA -> drawCircle(Ui.Text3.copy(alpha = 0.45f), 2.dp.toPx(), c)
         }
-        if (isToday) drawCircle(Sky.Bright, 12.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
+        if (isToday) drawCircle(Ui.Ember, 12.dp.toPx(), c, style = Stroke(1.6.dp.toPx()))
     }
 }
 

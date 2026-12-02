@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.theme.Ui
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -51,13 +52,13 @@ private class Speck(val x: Float, val y: Float, val radiusDp: Float, val alpha: 
 
 private val SPECKS: List<Speck> = run {
     val rnd = java.util.Random(11L)
-    List(64) {
-        Speck(rnd.nextFloat(), rnd.nextFloat(), 0.5f + rnd.nextFloat() * 0.9f, 0.18f + rnd.nextFloat() * 0.40f, rnd.nextFloat())
+    List(40) {
+        Speck(rnd.nextFloat(), rnd.nextFloat(), 0.5f + rnd.nextFloat() * 0.8f, 0.10f + rnd.nextFloat() * 0.25f, rnd.nextFloat())
     }
 }
 
 /**
- * The page behind every screen: a midnight gradient with a faint starfield that twinkles very slowly. With animations
+ * The page behind every screen: a midnight gradient with a faint, sparse starfield (about 40 stars, never brighter than 35%) that twinkles very slowly. With animations
  * switched off in the system the stars stay still.
  */
 @Composable
@@ -71,7 +72,7 @@ fun StarfieldBackground(modifier: Modifier = Modifier) {
         label = "twinkleClock",
     )
     Canvas(modifier) {
-        drawRect(Brush.verticalGradient(listOf(Sky.Zenith, Sky.Mid, Sky.Horizon)))
+        drawRect(Brush.verticalGradient(listOf(Ui.BgTop, Ui.BgMid, Ui.BgBottom)))
         val t = if (reduce) 0f else clock.value
         for (s in SPECKS) {
             val wave = 0.7f + 0.3f * sin(2.0 * PI * (t + s.phase)).toFloat()
