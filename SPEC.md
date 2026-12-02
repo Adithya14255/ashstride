@@ -1,4 +1,4 @@
-# Ashstride - product spec (v1.0, locked)
+# Astride - product spec (v1.1; formerly Ashstride)
 
 Android step-tracking game for one person (OnePlus 12, OxygenOS). Offline, no account, no ads, no cloud.
 A traveler walks out of the ashes toward a far destination; every step feeds the fire.
@@ -33,7 +33,7 @@ XP and rewards scale by goal / 10,000, clamped 0.5x to 2x. Weekly challenge targ
 - Two counters: **Pure** (natural days only) and **Total** (including mends). A day counts if steps >= that day's goal, or it is mended.
 - The streak is shown as a **star** that evolves with the streak (the old flame was replaced in 0.9.0). Sixteen stars, drawn in code (`StarArt.kt`): nine tiers of stellar life, then tier 10, the **black hole cycle**, in seven forms.
 - Tiers, one every 10 days of Total streak: 1 Protostar (day 0), 2 Brown Dwarf (10), 3 Red Dwarf (20), 4 Yellow Dwarf (30), 5 Blue Giant (40), 6 Red Supergiant (50), 7 Supernova (60), 8 White Dwarf (70), 9 Pulsar / Neutron Star (80), 10 Black Hole (90).
-- Black hole forms, unlocked by longer streaks: Collapse (90), Singularity (100), Accretion Disk (130), Quasar Jet (170), Supermassive (220), Hawking Decay (280), Micro / Reset (365). `FlameEngine.FORM_UNLOCK_DAYS` is the single source for these days.
+- Black hole forms, unlocked by longer streaks (0.9.1: redrawn after Kurzgesagt's black hole size comparison, smallest to largest): Collapse (90), V723 Mon (100), M33 X-7 (130), Sagittarius A* (170), M87* (220), OJ 287 (280), TON 618 (365). `FlameEngine.FORM_UNLOCK_DAYS` is the single source for these days. Each hole is a dark lit-rimmed body inside a big tilted disk in colour bands, with the far side of the disk bent over it; the smaller holes of the comparison sit in the lower left corner.
 - **Indicator:** every star you have unlocked stays yours. In Profile > Stars & ranks you pick which one represents you (Home, Shrine altar, profile card and export, widget, celebrations of the showcase). Default is "always the newest". A pick that is no longer unlocked (broken streak) falls back to the newest. Stored in `UiPrefs` (`indicator_star`, -1 = newest).
 - The newest star grows a little every day across its own span; older stars show fully grown. Within a tier the 5-day `stage` (Total / 5) still drives the daily streak bonus.
 - A celebration plays when a new star (or black hole form) unlocks. Stored mark = newest star index, 0..15.
@@ -68,7 +68,7 @@ Profile (on-device only): name, generated avatar, earned titles, equipped emblem
 At-risk alert, shrine-open (Saturday), milestone alerts, quiet hours. Home-screen widget (steps, goal ring, star). CSV/JSON export and import, local backup. OxygenOS battery-optimization guide for reliable background sync.
 
 ## 11. Decisions log
-10k default goal, selectable | one challenge per week | mend floor 25% of goal | write-back off by default | unlimited mend look-back | name Ashstride | a new star every 10 days, black hole from day 90 | pure pays more than mended | no real-world comparison or percentile ranking | story framing with weekend shrine.
+10k default goal, selectable | one challenge per week | mend floor 25% of goal | write-back off by default | unlimited mend look-back | name Astride (renamed from Ashstride in 0.9.1; applicationId stays com.ashstride.app so data survives) | a new star every 10 days, black hole from day 90 | pure pays more than mended | no real-world comparison or percentile ranking | story framing with weekend shrine.
 
 ## 12. Build plan
 1 skeleton + seed + CI (done) | 2 rules engine + tests (done) | 3 Health Connect (done) |

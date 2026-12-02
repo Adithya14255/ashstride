@@ -71,7 +71,7 @@ private fun tryStart(context: Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (e: Exception) {
-        toast(context, "This phone does not offer that screen. Open Settings > Apps > Ashstride by hand.")
+        toast(context, "This phone does not offer that screen. Open Settings > Apps > Astride by hand.")
     }
 }
 
@@ -147,7 +147,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
 
         SkySection("Alerts") {
             if (!notifOk) {
-                SkyBody("Notifications are off for Ashstride, so no alert can appear.")
+                SkyBody("Notifications are off for Astride, so no alert can appear.")
                 Button(onClick = {
                     if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else tryStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -176,7 +176,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
         }
 
         SkySection("Home-screen widget") {
-            SkyBody("Press and hold an empty spot on the home screen, choose Widgets, then Ashstride. It shows today's steps, the goal ring and your flame, and refreshes with every sync.")
+            SkyBody("Press and hold an empty spot on the home screen, choose Widgets, then Astride. It shows today's steps, the goal ring and your flame, and refreshes with every sync.")
         }
 
         SkySection("Backup and export") {
@@ -201,12 +201,12 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(if (unrestricted) "Unrestricted" else "Battery limits apply", if (unrestricted) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            SkyBody("OxygenOS stops background apps aggressively. If your steps only appear when you open Ashstride, or alerts arrive late, work through these (wording differs a little between OxygenOS versions):", maxLines = 6)
+            SkyBody("OxygenOS stops background apps aggressively. If your steps only appear when you open Astride, or alerts arrive late, work through these (wording differs a little between OxygenOS versions):", maxLines = 6)
             val steps = listOf(
                 "Tap Open app info below, then Battery usage, and choose Allow background activity (Unrestricted).",
                 "In the same app info page, turn on Auto-launch if you see it.",
-                "Open the recent-apps screen and lock Ashstride (pull its card down, or tap the lock icon) so clearing recents does not kill it.",
-                "In Health Connect, open App permissions, then Ashstride, and allow Access data in the background.",
+                "Open the recent-apps screen and lock Astride (pull its card down, or tap the lock icon) so clearing recents does not kill it.",
+                "In Health Connect, open App permissions, then Astride, and allow Access data in the background.",
             )
             for ((i, s) in steps.withIndex()) {
                 SkyBody("${i + 1}.  $s", maxLines = 4)
@@ -253,7 +253,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             SkyBody("Write-back of imported history is off and stays off: writing old steps back would be counted twice by other apps.", maxLines = 3)
         }
 
-        SkyBody("Ashstride $version  |  no account, no ads, no cloud", color = Sky.Muted)
+        SkyBody("Astride $version  |  no account, no ads, no cloud", color = Sky.Muted)
         Spacer(Modifier.height(8.dp))
     }
 

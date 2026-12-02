@@ -181,7 +181,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 onClick = {
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { ProfileCard.save(context, cardData) }
-                        Toast.makeText(context, if (ok) "Saved to Pictures/Ashstride" else "Could not save the card", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, if (ok) "Saved to Pictures/Astride" else "Could not save the card", Toast.LENGTH_SHORT).show()
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),

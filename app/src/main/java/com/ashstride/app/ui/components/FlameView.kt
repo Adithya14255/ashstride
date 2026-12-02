@@ -54,9 +54,9 @@ val FLAME_TIER_NAMES: List<String> = listOf(
     "Red Supergiant", "Supernova", "White Dwarf", "Pulsar", "Black Hole",
 )
 
-/** The seven forms of the black hole, in the order they unlock. */
+/** The seven forms of the black hole, in the order they unlock: the collapse, then six real black holes from smallest to largest, as in Kurzgesagt's size comparison. */
 val BLACK_HOLE_FORMS: List<String> = listOf(
-    "Collapse", "Singularity", "Accretion Disk", "Quasar Jet", "Supermassive", "Hawking Decay", "Micro / Reset",
+    "Collapse", "V723 Mon", "M33 X-7", "Sagittarius A*", "M87*", "OJ 287", "TON 618",
 )
 
 /** All sixteen stars by index: nine tiers, then the seven black hole forms. */
@@ -68,7 +68,7 @@ private fun cp(deep: Long, base: Long, light: Long, hot: Long, glow: Long, rim: 
 // deep (shadow), base (body), light (lit side), hot (heart), glow (halo), rim (edge light).
 private val PALETTES: List<CrystalPalette> = listOf(
     cp(0xFF3A2218, 0xFF9A5A32, 0xFFE0A060, 0xFFFFE2B0, 0xFFE08A48, 0xFFF0C08A), // Protostar
-    cp(0xFF2E1612, 0xFF8A3E34, 0xFFC26A52, 0xFFE8A080, 0xFFB4503E, 0xFFD88A70), // Brown Dwarf
+    cp(0xFF2A1020, 0xFF8E3A4A, 0xFFC8705A, 0xFFF0B090, 0xFFB04A50, 0xFFE09A80), // Brown Dwarf
     cp(0xFF5A0A06, 0xFFE0381C, 0xFFFF6A3C, 0xFFFFC09A, 0xFFFF4A24, 0xFFFF8A68), // Red Dwarf
     cp(0xFFB05A0C, 0xFFFFB724, 0xFFFFE066, 0xFFFFFAD0, 0xFFFFC83A, 0xFFFFEA9A), // Yellow Dwarf
     cp(0xFF0A2A8A, 0xFF2A7CFF, 0xFF7CC4FF, 0xFFEAF8FF, 0xFF3A9CFF, 0xFFB4E0FF), // Blue Giant
@@ -77,12 +77,12 @@ private val PALETTES: List<CrystalPalette> = listOf(
     cp(0xFF6A7AA0, 0xFFDCE8FF, 0xFFF4F8FF, 0xFFFFFFFF, 0xFFB8D0FF, 0xFFFFFFFF), // White Dwarf
     cp(0xFF0A3A8A, 0xFF3A9CFF, 0xFF9AE0FF, 0xFFFFFFFF, 0xFF48C0FF, 0xFFCBF0FF), // Pulsar
     cp(0xFF6A3A0A, 0xFFFFB02E, 0xFFFFD87A, 0xFFFFFFFF, 0xFFFFA020, 0xFFFFE0A0), // Collapse
-    cp(0xFF05030C, 0xFF1A1030, 0xFF6A4AC0, 0xFFFFFFFF, 0xFF7A5AE0, 0xFFC8B4FF), // Singularity
-    cp(0xFF3A1004, 0xFFFF7A1C, 0xFFFFB84A, 0xFFFFF0C0, 0xFFFF8A2A, 0xFFFFC880), // Accretion Disk
-    cp(0xFF0A1A5A, 0xFF4A8CFF, 0xFFB0D8FF, 0xFFFFFFFF, 0xFF5AA8FF, 0xFFD8EEFF), // Quasar Jet
-    cp(0xFF1A0A3A, 0xFF6A3AC0, 0xFFB48CFF, 0xFFFFE8FF, 0xFF8A5AFF, 0xFFD8C0FF), // Supermassive
-    cp(0xFF1A1426, 0xFF6A5A82, 0xFFA89ABF, 0xFFFFE0F0, 0xFF9A7ABF, 0xFFD0C0E0), // Hawking Decay
-    cp(0xFF6A5420, 0xFFFFD66A, 0xFFFFF0B0, 0xFFFFFFFF, 0xFFFFD27A, 0xFFFFF4D0), // Micro / Reset
+    cp(0xFF2A0F3A, 0xFFF0793C, 0xFFFFC27A, 0xFFFFF2D6, 0xFFFF9A5A, 0xFFFFD0A8), // V723 Mon
+    cp(0xFF3A0F10, 0xFFF2602C, 0xFFFFB060, 0xFFFFEBC8, 0xFFFF6A3A, 0xFFFFA880), // M33 X-7
+    cp(0xFF4A1A06, 0xFFFF9A28, 0xFFFFD060, 0xFFFFF4D0, 0xFFFFB040, 0xFFFFD890), // Sagittarius A*
+    cp(0xFF14235A, 0xFF4A86E8, 0xFF8EC4FF, 0xFFFFFFFF, 0xFF7AB8FF, 0xFFCDE6FF), // M87*
+    cp(0xFF2A1260, 0xFF7A5CE8, 0xFFB49CFF, 0xFFF4ECFF, 0xFFA58CFF, 0xFFD8C8FF), // OJ 287
+    cp(0xFF0A2A6A, 0xFF22A8F0, 0xFF7AE8FF, 0xFFFFFFFF, 0xFF4ADCFF, 0xFFBFF4FF), // TON 618
 )
 
 fun starPalette(star: Int): CrystalPalette = PALETTES[star.coerceIn(0, PALETTES.size - 1)]
@@ -158,12 +158,12 @@ val STAR_DESCRIPTIONS: List<String> = listOf(
     "What the fire leaves behind: a small, white-hot ember the size of a world, cooling for ever.",
     "A spinning neutron star sweeping the dark with twin beams of light, keeping time like a lighthouse.",
     "The star falls in on itself. Nothing can hold the weight, and the collapse has begun.",
-    "All of it, crushed into a point. Light bends round it, and a thin ring marks where it was.",
-    "Matter spirals in and glows white-hot before it vanishes. The brightest thing in the dark is the edge of a hole.",
-    "The hole feeds so hard that it throws two beams of light across the universe.",
-    "A hole millions of suns wide, ringed with its own violet light. Whole galaxies turn round it.",
-    "Even a black hole gives light back, one particle at a time, as it slowly fades.",
-    "At the end, a point of light is left, and it is the seed of the next star. The cycle begins again.",
+    "About as wide as a city, and it still holds a giant star in orbit. The smallest black hole you will meet here.",
+    "It eats a blue giant, bit by bit. The stolen gas spirals in and heats until it shines.",
+    "Four million suns at the heart of our galaxy. Calm for a monster, with stars whipping round it.",
+    "The first black hole ever photographed. Billions of suns, and a jet of light thrown across space.",
+    "A giant so big that another black hole, forty times Sagittarius A*, circles it. Three solar systems fit inside.",
+    "The king. Sixty-six billion suns, eating whole galaxies of gas, shining brighter than a hundred trillion stars.",
 )
 
 /** Streak days the star is showing. */

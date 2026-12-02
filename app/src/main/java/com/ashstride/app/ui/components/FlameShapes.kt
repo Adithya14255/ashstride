@@ -3,7 +3,7 @@ package com.ashstride.app.ui.components
 import androidx.compose.ui.graphics.Path
 
 /**
- * The Ashstride mark: a four-point star with concave sides. Unit coordinates, square ([ASPECT] is 1). Used for every small
+ * The Astride mark: a four-point star with concave sides. Unit coordinates, square ([ASPECT] is 1). Used for every small
  * icon: navigation, goal pill, badges, avatar, journey marker, card ornaments.
  */
 object FlameShapes {

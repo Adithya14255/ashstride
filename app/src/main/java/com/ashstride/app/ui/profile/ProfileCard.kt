@@ -899,7 +899,7 @@ fun DrawScope.drawStatPanel(
         val sx = 80f * u + i * (w - 160f * u) / 4f
         sparkle(sx, h - 58f * u, 6f * u, 0.35f + 0.2f * i, Sky.Bright, u)
     }
-    val foot = "ASHSTRIDE  •  " + flavor(d.tier).uppercase().trimEnd('.')
+    val foot = "ASTRIDE  •  " + flavor(d.tier).uppercase().trimEnd('.')
     txt(foot, w / 2f, h - 34f * u, 22f * u, Gilt.Muted, serif = false, align = Paint.Align.CENTER, maxW = 900f * u, spacing = 0.12f, labelTf = labelTf)
     txt(d.chapter, w / 2f, h - 62f * u, 20f * u, Sky.Muted.copy(alpha = 0.85f), italic = true, align = Paint.Align.CENTER, maxW = 600f * u, displayTf = displayTf)
 }
@@ -1037,7 +1037,7 @@ fun AshStatPanelView(d: CardData, modifier: Modifier = Modifier, suite: Boolean 
     }
 }
 
-/** Saves card and stat sheet side by side as one PNG in Pictures/Ashstride. Nothing leaves the device unless you share it. */
+/** Saves card and stat sheet side by side as one PNG in Pictures/Astride. Nothing leaves the device unless you share it. */
 object ProfileCard {
     private const val PX_W = 2048
     private const val PX_H = 1152
@@ -1118,7 +1118,7 @@ object ProfileCard {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, "ashstride_card_" + System.currentTimeMillis() + ".png")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Ashstride")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Astride")
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)

@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.ui.theme.AshstrideTheme
 
-/** Shown by Health Connect when it asks how Ashstride uses your data. */
+/** Shown by Health Connect when it asks how Astride uses your data. */
 class PermissionRationaleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,10 +31,10 @@ class PermissionRationaleActivity : ComponentActivity() {
                         .safeDrawingPadding()
                         .padding(24.dp),
                 ) {
-                    Text("How Ashstride uses your data", style = MaterialTheme.typography.titleLarge)
+                    Text("How Astride uses your data", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "Ashstride reads your daily step count and walking distance from Health Connect so every step " +
+                        "Astride reads your daily step count and walking distance from Health Connect so every step " +
                             "feeds your star, streak and challenges.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
@@ -48,7 +48,7 @@ class PermissionRationaleActivity : ComponentActivity() {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "Everything stays on this phone. There is no account, no cloud and no sharing. Manually entered " +
-                            "steps are ignored. Ashstride never writes to Health Connect. You can revoke access any time " +
+                            "steps are ignored. Astride never writes to Health Connect. You can revoke access any time " +
                             "in Health Connect settings.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

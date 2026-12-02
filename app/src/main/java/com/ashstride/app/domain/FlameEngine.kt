@@ -31,7 +31,7 @@ object FlameEngine {
     const val FORM_COUNT = 7
     const val STAR_COUNT = FIRST_FORM + FORM_COUNT
 
-    /** Streak day on which each black hole form unlocks: Collapse, Singularity, Accretion Disk, Quasar Jet, Supermassive, Hawking Decay, Micro / Reset. */
+    /** Streak day on which each black hole form unlocks: Collapse, V723 Mon, M33 X-7, Sagittarius A*, M87*, OJ 287, TON 618 (smallest to largest, after Kurzgesagt's size comparison). */
     val FORM_UNLOCK_DAYS: List<Int> = listOf(90, 100, 130, 170, 220, 280, 365)
 
     fun stageFor(totalStreak: Int): Int = (if (totalStreak < 0) 0 else totalStreak) / DAYS_PER_STAGE

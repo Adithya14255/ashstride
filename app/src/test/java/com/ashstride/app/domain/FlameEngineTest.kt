@@ -43,7 +43,7 @@ class FlameEngineTest {
         assertEquals(6, FlameEngine.formsUnlocked(280))
         assertEquals(7, FlameEngine.formsUnlocked(365))
         assertEquals(15, FlameEngine.autoStar(365))
-        assertEquals(12, FlameEngine.autoStar(199)) // Quasar Jet, forms 1-4 unlocked
+        assertEquals(12, FlameEngine.autoStar(199)) // forms 1-4 unlocked (Collapse, V723 Mon, M33 X-7, Sagittarius A*)
     }
 
     @Test
@@ -60,8 +60,8 @@ class FlameEngineTest {
     @Test
     fun choiceMustBeUnlockedOtherwiseTheNewestStarShows() {
         assertEquals(2, FlameEngine.info(118, false, choice = 2).star) // an old star is fine
-        assertEquals(10, FlameEngine.info(118, false).star)            // auto: Singularity
-        assertEquals(10, FlameEngine.info(118, false, choice = 14).star) // Hawking Decay is still locked
+        assertEquals(10, FlameEngine.info(118, false).star)            // auto: V723 Mon
+        assertEquals(10, FlameEngine.info(118, false, choice = 14).star) // OJ 287 is still locked
         assertEquals(10, FlameEngine.info(118, false, choice = -1).star)
         assertEquals(9, FlameEngine.info(118, false, choice = 9).star)
         val live = FlameEngine.info(118, true)
@@ -86,7 +86,7 @@ class FlameEngineTest {
         assertEquals(0f, FlameEngine.heatFor(10, 1), 0.0001f)
         assertEquals(0.5f, FlameEngine.heatFor(15, 1), 0.0001f)
         assertEquals(1f, FlameEngine.heatFor(30, 1), 0.0001f)
-        assertEquals(0.5f, FlameEngine.heatFor(115, 10), 0.0001f) // Singularity spans days 100 to 129
+        assertEquals(0.5f, FlameEngine.heatFor(115, 10), 0.0001f) // V723 Mon spans days 100 to 129
         assertEquals(1f, FlameEngine.heatFor(400, 15), 0.0001f)
     }
 

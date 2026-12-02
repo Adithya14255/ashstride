@@ -66,7 +66,7 @@ fun HealthConnectCard(app: AshstrideApp) {
                     val t = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.atEpochMs))
                     "Synced at $t. Checked ${r.daysChecked} day(s), updated ${r.daysWritten}."
                 }
-                r is SyncResult.NeedsPermission -> "Allow Ashstride to read steps and distance so new days count."
+                r is SyncResult.NeedsPermission -> "Allow Astride to read steps and distance so new days count."
                 r is SyncResult.Unavailable ->
                     if (r.updateRequired) "Health Connect needs an update before it can be used."
                     else "Health Connect is not available on this device."

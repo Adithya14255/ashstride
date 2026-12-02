@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,8 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
                         if (reached) drawCircle(pal.glow.copy(alpha = 0.35f), r * 1.9f, c)
                         drawCircle(if (reached) pal.base else pal.deep, r, c)
                         drawCircle(pal.rim.copy(alpha = if (reached) 0.9f else 0.4f), r, c, style = Stroke(1.2.dp.toPx()))
+                        // A slim disk across it, like the black holes drawn in the star art.
+                        drawOval(pal.light.copy(alpha = if (reached) 0.9f else 0.35f), Offset(c.x - r * 1.9f, c.y - r * 0.38f), Size(r * 3.8f, r * 0.76f), style = Stroke(1.6.dp.toPx()))
                         if (here) drawCircle(Ui.Text, r + 4.dp.toPx(), c, style = Stroke(1.2.dp.toPx()))
                     }
                     Text(
@@ -78,7 +81,7 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
         }
         val next = FlameEngine.nextUnlock(total)
         val note = buildString {
-            if (unlocked == 0) append("The black hole begins on day 90.")
+            if (unlocked == 0) append("The black hole cycle begins on day 90.")
             else append("$unlocked of 7 forms unlocked.")
             if (next != null && next.first >= FlameEngine.FIRST_FORM) append(" Next: ${STAR_NAMES[next.first]} in ${next.second} day(s).")
             if (onPick != null && unlocked > 0) append(" Tap a lit form to wear it.")

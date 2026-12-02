@@ -97,7 +97,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        ScreenHeader("Ashstride", goal, onGoalClick)
+        ScreenHeader("Astride", goal, onGoalClick)
 
         val s = snap
         if (s == null) {

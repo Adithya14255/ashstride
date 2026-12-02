@@ -90,7 +90,7 @@ object NotificationEngine {
     /** A test notification from Settings. Returns false when notifications are blocked. */
     fun sendTest(context: Context): Boolean {
         ensureChannels(context)
-        return post(context, CH_MILESTONE, ID_MILESTONE, "Ashstride", "Alerts are working. Your star burns bright.")
+        return post(context, CH_MILESTONE, ID_MILESTONE, "Astride", "Alerts are working. Your star burns bright.")
     }
 
     suspend fun run(app: AshstrideApp) {

@@ -200,7 +200,7 @@ class XpLevelTest {
     fun snapshotMatchesTheIndividualEngines() {
         val snap = Progress.compute(TestData.seed(), TODAY)
         assertEquals(118, snap.streak.total)
-        assertEquals(10, snap.flame.star) // day 118: black hole form 2, Singularity
+        assertEquals(10, snap.flame.star) // day 118: black hole form 2, V723 Mon
         assertEquals(LocalDate.parse("2026-01-24"), snap.badges.first { it.badgeId == "streak_100" }.date)
     }
 }
