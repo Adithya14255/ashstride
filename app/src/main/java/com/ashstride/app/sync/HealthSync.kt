@@ -18,6 +18,7 @@ import com.ashstride.app.data.db.AshDatabase
 import com.ashstride.app.data.db.StepBucket
 import com.ashstride.app.domain.ChallengeGenerator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -44,7 +45,13 @@ private const val SOURCE_LOOKBACK_DAYS = 14L
 class HealthSync(private val context: Context, private val db: AshDatabase) {
     private val prefs = SyncPrefs(context)
 
-    suspend fun sync(background: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Only one sync runs at a time (app, 15-minute job and 30-minute job may all ask). */
+    suspend fun sync(background: Boolean = false): SyncResult =
+        syncLock.withLock { syncInner(background) }
+
+    private suspend fun syncInner(background: Boolean): SyncResult = withContext(Dispatchers.IO) {
         try {
             val status = HealthConnectClient.getSdkStatus(context)
             if (status != HealthConnectClient.SDK_AVAILABLE) {

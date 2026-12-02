@@ -57,12 +57,12 @@ private class K(
 )
 
 /**
- * Radius of each star as a fraction of [K.u]. Indices 0..9 are the stars and the collapse; 10..15 are the black holes of the
- * size comparison (V723 Mon, M33 X-7, Sagittarius A*, M87*, OJ 287, TON 618): their radius is the hole, the disk reaches far beyond.
+ * Radius of each star as a fraction of [K.u]. Indices 0..9 are the stars and the collapse; 10..13 are the black holes (V723 Mon,
+ * Sagittarius A*, M87*, TON 618): their radius is the hole, the disk reaches far beyond.
  */
 private val RADII = floatArrayOf(
     0.74f, 0.58f, 0.50f, 0.52f, 0.52f, 0.80f, 0.30f, 0.22f,
-    0.24f, 0.46f, 0.18f, 0.21f, 0.24f, 0.27f, 0.29f, 0.30f,
+    0.24f, 0.46f, 0.20f, 0.25f, 0.28f, 0.31f,
 )
 
 private val VOID = Color(0xFF010104)
@@ -173,30 +173,6 @@ private fun DrawScope.spot(k: K, lon: Float, lat: Float, size: Float, color: Col
     scale(max(vis, 0.25f), 1f, p) { glow(p, size * k.r, color, a * min(1f, vis * 2f)) }
 }
 
-/** A prominence: a smooth loop of gas standing on the edge, [size] across, pointing [angle] degrees. Draw before the ball. */
-private fun DrawScope.loop(k: K, angle: Float, size: Float, color: Color, a: Float) {
-    val c = k.c
-    val x0 = sqrt(max(0f, k.r * k.r - size * size))
-    val tl = Offset(c.x + x0 - size, c.y - size)
-    val sz = Size(size * 2f, size * 2f)
-    rotate(angle, c) {
-        drawArc(color.copy(alpha = a * 0.30f), -90f, 180f, false, tl, sz, style = Stroke(k.lw * 6f, cap = StrokeCap.Round))
-        drawArc(color.copy(alpha = a), -90f, 180f, false, tl, sz, style = Stroke(k.lw * 1.8f, cap = StrokeCap.Round))
-    }
-}
-
-private fun DrawScope.planet(p: Offset, rad: Float) {
-    drawCircle(
-        Brush.radialGradient(
-            listOf(Color(0xFF9AD8FF), Color(0xFF3A86D8), Color(0xFF16346E)),
-            center = Offset(p.x - rad * 0.3f, p.y - rad * 0.3f),
-            radius = rad * 1.5f,
-        ),
-        radius = rad,
-        center = p,
-    )
-}
-
 // ---- The nine stars -----------------------------------------------------------------------------------------------
 
 private fun DrawScope.protostar(k: K) {
@@ -263,9 +239,7 @@ private fun DrawScope.redDwarf(k: K) {
     val c = k.c
     val pal = k.pal
     val r = k.r
-    glow(c, r * 1.9f, pal.glow, 0.32f + 0.07f * k.flicker)
-    loop(k, -48f + 14f * k.sway, r * (0.34f + 0.08f * k.dance), pal.hot, 0.80f)
-    loop(k, 146f - 10f * k.sway, r * 0.26f, pal.glow, 0.70f)
+    halo(c, r * 0.96f, r * 1.9f, pal.glow, 0.40f + 0.08f * k.flicker)
     sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
         spot(k, 0.00f, 0.30f, 0.34f, pal.deep, 0.50f)
@@ -275,38 +249,22 @@ private fun DrawScope.redDwarf(k: K) {
         spot(k, 0.55f, 0.05f, 0.34f, pal.hot, 0.28f)
     }
     limb(c, r, 0.40f)
-    drawCircle(pal.rim.copy(alpha = 0.45f), r, c, style = Stroke(k.lw))
 }
 
 private fun DrawScope.yellowDwarf(k: K) {
     val c = k.c
     val pal = k.pal
     val r = k.r
-    glow(c, r * 1.9f, pal.glow, 0.34f + 0.06f * k.flicker)
-    glow(c, r * 1.35f, pal.light, 0.32f)
-    loop(k, -38f + 12f * k.sway, r * (0.40f + 0.06f * k.dance), pal.hot, 0.85f)
-    loop(k, 120f - 8f * k.sway, r * 0.30f, pal.light, 0.75f)
-    loop(k, 200f + 6f * k.sway, r * 0.22f, pal.light, 0.65f)
-    // A world on its orbit.
-    val tilt = -20f
-    val orx = r * 1.78f
-    val ory = r * 0.52f
-    rotate(tilt, c) {
-        drawOval(pal.rim.copy(alpha = 0.20f), Offset(c.x - orx, c.y - ory), Size(orx * 2f, ory * 2f), style = Stroke(k.lw * 0.9f))
-    }
-    val th = TAU * k.spin * 2f
-    val pp = ellipsePoint(c, orx, ory, tilt, th)
-    val behind = sin(th) <= 0f
-    if (behind) planet(pp, r * 0.10f)
+    halo(c, r * 0.96f, r * 1.9f, pal.glow, 0.42f + 0.07f * k.flicker)
+    halo(c, r * 0.96f, r * 1.35f, pal.light, 0.34f)
     sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
-        spot(k, 0.10f, 0.25f, 0.20f, pal.deep, 0.30f)
-        spot(k, 0.55f, -0.30f, 0.16f, pal.deep, 0.28f)
+        spot(k, 0.10f, 0.25f, 0.20f, pal.deep, 0.28f)
+        spot(k, 0.55f, -0.30f, 0.16f, pal.deep, 0.26f)
         spot(k, 0.30f, 0.50f, 0.30f, Color.White, 0.22f)
         spot(k, 0.80f, -0.10f, 0.34f, Color.White, 0.18f)
     }
     limb(c, r, 0.30f)
-    if (!behind) planet(pp, r * 0.10f)
 }
 
 private fun DrawScope.blueGiant(k: K) {
@@ -471,60 +429,22 @@ private fun DrawScope.collapse(k: K) {
 }
 
 /**
- * One black hole of the size comparison, drawn in the flat, glowing style of the Kurzgesagt video: a big tilted disk in
- * bands of colour (inner band hottest), the dark body lit round its edge, and the far side of the disk bent over the top
- * and under the bottom of the hole.
+ * One black hole, drawn in the flat, glowing style of the Kurzgesagt size comparison video: a big tilted disk whose colours
+ * blend smoothly from the hot inner edge out to a dim rim, a dark body lit round its edge, and the far side of the disk bent
+ * over the top and under the bottom of the hole. [ry] is how open the disk looks (small is edge-on).
  */
-private class Hole(val rOut: Float, val bands: List<Color>, val lens: Color, val ry: Float)
+private class Hole(val rOut: Float, val bands: List<Color>, val lens: Color, val ry: Float, val tilt: Float)
 
 private val HOLES: List<Hole> = listOf(
-    // 0 V723 Mon: tiny, warm white to purple
-    Hole(3.4f, listOf(Color(0xFFFFF2D6), Color(0xFFFFC27A), Color(0xFFF0793C), Color(0xFFB8407A), Color(0xFF6A2A8A)), Color(0xFFFF9A5A), 0.24f),
-    // 1 M33 X-7: orange, red outside
-    Hole(3.4f, listOf(Color(0xFFFFEBC8), Color(0xFFFFB060), Color(0xFFF2602C), Color(0xFFC02A24), Color(0xFF6A1A30)), Color(0xFFFF6A3A), 0.26f),
-    // 2 Sagittarius A*: the orange ring
-    Hole(3.4f, listOf(Color(0xFFFFF4D0), Color(0xFFFFD060), Color(0xFFFF9A28), Color(0xFFE0601C), Color(0xFF8A2A18)), Color(0xFFFFB040), 0.22f),
-    // 3 M87*: white to sky blue
-    Hole(3.3f, listOf(Color(0xFFFFFFFF), Color(0xFFDCEBFF), Color(0xFF8EC4FF), Color(0xFF4A86E8), Color(0xFF2A3C9A)), Color(0xFF7AB8FF), 0.25f),
-    // 4 OJ 287: white to violet
-    Hole(3.2f, listOf(Color(0xFFFFFFFF), Color(0xFFE6DCFF), Color(0xFFB49CFF), Color(0xFF7A5CE8), Color(0xFF3E2A9A)), Color(0xFFA58CFF), 0.25f),
-    // 5 TON 618: white, cyan, blue, violet
-    Hole(2.95f, listOf(Color(0xFFFFFFFF), Color(0xFFC8F6FF), Color(0xFF5AE0FF), Color(0xFF22A8F0), Color(0xFF2A5ADC), Color(0xFF5A3AC0)), Color(0xFF4ADCFF), 0.27f),
+    // 0 V723 Mon: small, edge-on, warm white fading to purple
+    Hole(3.4f, listOf(Color(0xFFFFF4DC), Color(0xFFFFC57A), Color(0xFFF58A44), Color(0xFFC4457C), Color(0xFF6A2A8A)), Color(0xFFFF9A5A), 0.20f, -8f),
+    // 1 Sagittarius A*: wide open amber ring
+    Hole(3.3f, listOf(Color(0xFFFFF6D6), Color(0xFFFFD264), Color(0xFFFF9A28), Color(0xFFE0601C), Color(0xFF8A2A18)), Color(0xFFFFB040), 0.36f, -14f),
+    // 2 M87*: white to sky blue, with its jet
+    Hole(3.2f, listOf(Color(0xFFFFFFFF), Color(0xFFDCEBFF), Color(0xFF8EC4FF), Color(0xFF4A86E8), Color(0xFF2A3C9A)), Color(0xFF7AB8FF), 0.28f, -10f),
+    // 3 TON 618: the biggest, white to cyan to violet
+    Hole(3.0f, listOf(Color(0xFFFFFFFF), Color(0xFFC8F6FF), Color(0xFF5AE0FF), Color(0xFF22A8F0), Color(0xFF2A5ADC), Color(0xFF5A3AC0)), Color(0xFF4ADCFF), 0.24f, -9f),
 )
-
-private const val HOLE_TILT = -10f
-
-private fun DrawScope.diskBands(c: Offset, h: Hole, rIn: Float, rOut: Float, lw: Float, spin: Float, detail: Boolean) {
-    val n = h.bands.size
-    val ratio = rOut / rIn
-    for (i in 0 until n) {
-        val e0 = rIn * ratio.pow(i / n.toFloat())
-        val e1 = rIn * ratio.pow((i + 1) / n.toFloat())
-        val e1g = e1 - (e1 - e0) * 0.12f
-        val col = h.bands[i]
-        // The side turning towards us is a little brighter.
-        band(
-            c, e0, e1g, h.ry,
-            Brush.horizontalGradient(
-                0f to lerp(col, Color.Black, 0.30f),
-                0.5f to col,
-                1f to lerp(col, Color.White, 0.30f),
-                startX = c.x - e1,
-                endX = c.x + e1,
-            ),
-        )
-        if (detail && i > 0 && i < n - 1) {
-            // Bright streaks flowing round the band.
-            val m = (e0 + e1g) / 2f
-            drawOval(
-                Color.White.copy(alpha = 0.40f),
-                Offset(c.x - m, c.y - m * h.ry),
-                Size(m * 2f, m * 2f * h.ry),
-                style = Stroke(lw, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(lw * 8f, lw * 28f), -spin * lw * 36f * (2 + i % 2))),
-            )
-        }
-    }
-}
 
 /** The dark body, lit round its edge, with the far side of the disk bent over the top and under the bottom. */
 private fun DrawScope.lens(c: Offset, r: Float, h: Hole, lw: Float) {
@@ -542,165 +462,68 @@ private fun DrawScope.lens(c: Offset, r: Float, h: Hole, lw: Float) {
     drawCircle(hot.copy(alpha = 0.35f), r * 0.82f, c, style = Stroke(lw))
 }
 
-/** [ds] shrinks just the disk (used for the little comparison holes). [detail] adds the flowing streaks. */
-private fun DrawScope.blackHole(c: Offset, r: Float, h: Hole, lw: Float, spin: Float, detail: Boolean, ds: Float = 1f) {
-    val rIn = r * 1.14f
-    val rOut = r * h.rOut * ds
+/** One half of the disk: a single smooth colour blend, squashed to an ellipse and tilted. [front] is the near half. */
+private fun DrawScope.diskHalf(c: Offset, h: Hole, brush: Brush, rOut: Float, front: Boolean) {
     val ext = rOut * 1.3f
-    glow(c, r * 2.0f, h.lens, if (detail) 0.30f else 0.22f)
-    scale(1f, 0.5f, c) { glow(c, rOut * 1.05f, h.bands[2], 0.18f) }
-    // The far half of the disk, behind the hole.
-    rotate(HOLE_TILT, c) {
-        clipRect(c.x - ext, c.y - ext, c.x + ext, c.y) { diskBands(c, h, rIn, rOut, lw, spin, detail) }
+    rotate(h.tilt, c) {
+        if (front) {
+            clipRect(c.x - ext, c.y, c.x + ext, c.y + ext) { scale(1f, h.ry, c) { drawCircle(brush, rOut, c) } }
+        } else {
+            clipRect(c.x - ext, c.y - ext, c.x + ext, c.y) { scale(1f, h.ry, c) { drawCircle(brush, rOut, c) } }
+        }
     }
+}
+
+private fun DrawScope.blackHole(c: Offset, r: Float, h: Hole, lw: Float, flicker: Float) {
+    val rIn = r * 1.10f
+    val rOut = r * h.rOut
+    val fIn = rIn / rOut
+    val n = h.bands.size
+    val stops = ArrayList<Pair<Float, Color>>()
+    stops.add(0f to Color.Transparent)
+    stops.add((fIn - 0.01f) to Color.Transparent)
+    for (i in 0 until n) stops.add((fIn + (0.90f - fIn) * i / (n - 1).toFloat()) to h.bands[i])
+    stops.add(1f to h.bands[n - 1].copy(alpha = 0f))
+    val brush = Brush.radialGradient(*stops.toTypedArray(), center = c, radius = rOut)
+
+    glow(c, r * 2.2f, h.lens, 0.30f + 0.04f * flicker)
+    scale(1f, 0.5f, c) { glow(c, rOut * 1.05f, h.bands[2], 0.16f) }
+    diskHalf(c, h, brush, rOut, false)
     lens(c, r, h, lw)
-    // The near half, in front of it.
-    rotate(HOLE_TILT, c) {
-        clipRect(c.x - ext, c.y, c.x + ext, c.y + ext) { diskBands(c, h, rIn, rOut, lw, spin, detail) }
-    }
+    diskHalf(c, h, brush, rOut, true)
 }
 
-private fun DrawScope.miniHole(p: Offset, rad: Float, ring: Color, lw: Float) {
-    glow(p, rad * 3.2f, ring, 0.45f)
-    drawCircle(VOID, rad, p)
-    drawCircle(ring.copy(alpha = 0.95f), rad * 1.1f, p, style = Stroke(lw * 1.4f))
-}
-
-private fun quad(a: Offset, b: Offset, d: Offset, t: Float): Offset {
-    val s = 1f - t
-    return Offset(s * s * a.x + 2f * s * t * b.x + t * t * d.x, s * s * a.y + 2f * s * t * b.y + t * t * d.y)
-}
-
-/** The smaller holes of the comparison, lined up small in the lower left corner, as in the video. */
-private fun DrawScope.ghosts(k: K, form: Int) {
-    val n = min(3, form)
-    for (j in 1..n) {
-        val gr = k.r * 0.5f.pow(j)
-        val dx = if (j == 1) -0.20f else if (j == 2) -0.76f else -0.86f
-        val dy = if (j == 1) 0.72f else if (j == 2) 0.70f else 0.86f
-        blackHole(Offset(k.c.x + dx * k.u, k.c.y + dy * k.u), gr, HOLES[form - j], k.lw, k.spin, false, 0.7f)
-    }
-}
-
-/** [form] 0..5: V723 Mon, M33 X-7, Sagittarius A*, M87*, OJ 287, TON 618. */
+/** [form] 0..3: V723 Mon, Sagittarius A*, M87*, TON 618. Each is alone: no companions, no other holes. */
 private fun DrawScope.holeForm(k: K, form: Int) {
     val c = k.c
     val r = k.r
     val u = k.u
     val h = HOLES[form]
     val lw = k.lw
+
+    // M87* is known for its jet. It shoots straight out of the disk's poles: perpendicular to the disk, so it leans with it.
+    if (form == 2) {
+        val hotLens = lerp(h.lens, Color.White, 0.5f)
+        val up = h.tilt - 90f
+        val down = h.tilt + 90f
+        cone(c, up, r * 0.4f, u * 0.97f, r * 0.16f, r * 0.42f, hotLens, 0.50f)
+        cone(c, up, r * 0.4f, u * 0.97f, r * 0.05f, r * 0.12f, Color.White, 0.70f)
+        cone(c, down, r * 0.4f, u * 0.62f, r * 0.14f, r * 0.30f, h.lens, 0.26f)
+    }
+
+    blackHole(c, r, h, lw, k.flicker)
+
+    // A bright knot of gas swinging round the disk, fading as it turns away.
     val th = TAU * k.spin * 3f
-    val sTh = sin(th)
-
-    // Behind the hole.
-    when (form) {
-        0 -> {
-            // The red giant it bullies: huge next to the hole.
-            val gp = Offset(c.x - u * 0.66f, c.y - u * 0.62f)
-            glow(gp, u * 0.42f, Color(0xFFFF6A3A), 0.25f)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Color(0xFFFFB07A), Color(0xFFE0501C), Color(0xFF7A1A0C)),
-                    center = Offset(gp.x - u * 0.05f, gp.y - u * 0.05f),
-                    radius = u * 0.30f,
-                ),
-                radius = u * 0.22f,
-                center = gp,
-            )
-        }
-        1 -> {
-            // A blue giant being eaten, a stream of gas pouring onto the disk.
-            val gp = Offset(c.x - u * 0.70f, c.y - u * 0.56f)
-            val target = ellipsePoint(c, r * h.rOut * 0.66f, r * h.rOut * 0.66f * h.ry, HOLE_TILT, PI.toFloat())
-            val mid = Offset(c.x - u * 0.80f, c.y - u * 0.02f)
-            glow(gp, u * 0.40f, Color(0xFF5AA8FF), 0.30f)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Color(0xFFEAF8FF), Color(0xFF4A9CFF), Color(0xFF123A9A)),
-                    center = Offset(gp.x - u * 0.04f, gp.y - u * 0.04f),
-                    radius = u * 0.24f,
-                ),
-                radius = u * 0.16f,
-                center = gp,
-            )
-            val stream = Path()
-            stream.moveTo(gp.x, gp.y)
-            stream.quadraticBezierTo(mid.x, mid.y, target.x, target.y)
-            drawPath(stream, Brush.linearGradient(listOf(Color(0xFF7AB8FF).copy(alpha = 0.40f), Color(0xFFFF8A4A).copy(alpha = 0.45f)), start = gp, end = target), style = Stroke(r * 0.22f, cap = StrokeCap.Round))
-            for (i in 0 until 14) {
-                val p = (k.rise + i / 14f) % 1f
-                val q = quad(gp, mid, target, p)
-                drawCircle(lerp(Color(0xFFBFE0FF), Color(0xFFFFB070), p).copy(alpha = 0.95f), lw * (2.2f - p), q)
-            }
-        }
-        3 -> {
-            // The jet M87 is known for, and a fainter one the other way.
-            val hotLens = lerp(h.lens, Color.White, 0.5f)
-            cone(c, -64f, r * 0.4f, u * 0.97f, r * 0.16f, r * 0.42f, hotLens, 0.50f)
-            cone(c, -64f, r * 0.4f, u * 0.97f, r * 0.05f, r * 0.12f, Color.White, 0.70f)
-            cone(c, 116f, r * 0.4f, u * 0.62f, r * 0.14f, r * 0.30f, h.lens, 0.26f)
-            val rad = (-64f * PI / 180.0).toFloat()
-            for (i in 0 until 3) {
-                val p = (k.rise + i / 3f) % 1f
-                val d = r * 0.5f + p * (u * 0.9f - r * 0.5f)
-                drawCircle(Color.White.copy(alpha = (1f - p) * 0.9f), lw * (2.4f - p * 1.4f), Offset(c.x + cos(rad) * d, c.y + sin(rad) * d))
-            }
-        }
-        4 -> {
-            // Its companion: another black hole, forty times Sagittarius A*, on a long orbit.
-            val orx = u * 0.86f
-            val ory = u * 0.46f
-            rotate(24f, c) {
-                drawOval(
-                    h.lens.copy(alpha = 0.18f),
-                    Offset(c.x - orx, c.y - ory),
-                    Size(orx * 2f, ory * 2f),
-                    style = Stroke(lw, pathEffect = PathEffect.dashPathEffect(floatArrayOf(lw * 4f, lw * 5f), 0f)),
-                )
-            }
-            val pp = ellipsePoint(c, orx, ory, 24f, TAU * k.spin * 2f)
-            if (sin(TAU * k.spin * 2f) <= 0f) miniHole(pp, r * 0.26f, Color(0xFFFFB060), lw)
-        }
-        5 -> {
-            // Faint outer rings of the biggest disk.
-            rotate(HOLE_TILT, c) {
-                for (i in 0 until 2) {
-                    val rx = r * (3.12f + 0.14f * i)
-                    drawOval(Color(0xFF7A5AE0).copy(alpha = 0.34f - 0.12f * i), Offset(c.x - rx, c.y - rx * h.ry), Size(rx * 2f, rx * 2f * h.ry), style = Stroke(lw))
-                }
-            }
-        }
-        else -> {}
+    val s = sin(th)
+    if (s > 0.05f) {
+        val rm = r * 1.6f
+        glow(ellipsePoint(c, rm, rm * h.ry, h.tilt, th), r * 0.45f, Color.White, 0.85f * min(1f, s * 3f))
     }
-
-    blackHole(c, r, h, lw, k.spin, true)
-
-    // In front of the hole.
-    if (sTh > 0.05f) {
-        val rm = r * 1.55f
-        glow(ellipsePoint(c, rm, rm * h.ry, HOLE_TILT, th), r * 0.45f, Color.White, 0.85f * min(1f, sTh * 3f))
-    }
-    when (form) {
-        2 -> {
-            // Stars whipping round it.
-            for (i in 0 until 3) {
-                val t = TAU * (k.spin * (2 + i) + i / 3f)
-                val rx = r * (2.2f + 0.45f * i)
-                val p = ellipsePoint(c, rx, rx * 0.42f, HOLE_TILT + 20f * i, t)
-                if (sin(t) > 0f) sparkle4(p.x, p.y, lw * 3.4f, 0.9f, Color(0xFFFFF0C0), lw * 0.9f)
-            }
-        }
-        4 -> {
-            val t = TAU * k.spin * 2f
-            if (sin(t) > 0f) miniHole(ellipsePoint(c, u * 0.86f, u * 0.46f, 24f, t), r * 0.26f, Color(0xFFFFB060), lw)
-        }
-        else -> {}
-    }
-    ghosts(k, form)
 }
 
 /**
- * Draws the star [info] describes into the whole drawing area, centred. Sixteen stars (see [com.ashstride.app.domain.FlameEngine]);
+ * Draws the star [info] describes into the whole drawing area, centred. Fourteen stars (see [com.ashstride.app.domain.FlameEngine]);
  * [halo] adds the wide glow behind them for the big views and leaves it out for small icons. [sway], [dance] and [flicker]
  * swing 0..1 and back, [rise] and [spin] run 0..1 and restart.
  */
@@ -738,7 +561,7 @@ internal fun DrawScope.drawStar(
         7 -> whiteDwarf(k)
         8 -> pulsar(k)
         9 -> collapse(k)
-        else -> holeForm(k, (st.star - 10).coerceIn(0, 5))
+        else -> holeForm(k, (st.star - 10).coerceIn(0, 3))
     }
 
     // A mended streak: a thin gold thread orbiting the star.

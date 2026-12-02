@@ -59,7 +59,7 @@ private class Mote(val x: Float, val cycles: Int, val offset: Float, val size: F
 /**
  * Full-screen showcase of one star: a slow drift of dust, rings of light spreading from it, and a burst when it is tapped.
  * Tinted by the star's own palette. [onUse] (gallery only) wears the star as your indicator; [inUse] says whether it
- * already is. On the last tier the seven black hole forms are listed under the star.
+ * already is. On the last tier the five black hole forms are listed under the star.
  */
 @Composable
 fun FlameShowcase(

@@ -37,13 +37,13 @@ class FlameEngineTest {
         assertEquals(1, FlameEngine.formsUnlocked(90))
         assertEquals(2, FlameEngine.formsUnlocked(100))
         assertEquals(2, FlameEngine.formsUnlocked(129))
-        assertEquals(3, FlameEngine.formsUnlocked(130))
-        assertEquals(4, FlameEngine.formsUnlocked(170))
-        assertEquals(5, FlameEngine.formsUnlocked(220))
-        assertEquals(6, FlameEngine.formsUnlocked(280))
-        assertEquals(7, FlameEngine.formsUnlocked(365))
-        assertEquals(15, FlameEngine.autoStar(365))
-        assertEquals(12, FlameEngine.autoStar(199)) // forms 1-4 unlocked (Collapse, V723 Mon, M33 X-7, Sagittarius A*)
+        assertEquals(2, FlameEngine.formsUnlocked(169))
+        assertEquals(3, FlameEngine.formsUnlocked(170))
+        assertEquals(3, FlameEngine.formsUnlocked(249))
+        assertEquals(4, FlameEngine.formsUnlocked(250))
+        assertEquals(5, FlameEngine.formsUnlocked(365))
+        assertEquals(13, FlameEngine.autoStar(365))
+        assertEquals(11, FlameEngine.autoStar(199)) // forms 1-3 unlocked (Collapse, V723 Mon, Sagittarius A*)
     }
 
     @Test
@@ -54,30 +54,30 @@ class FlameEngineTest {
         assertEquals(0, FlameEngine.starUnlockDay(0))
         assertEquals(80, FlameEngine.starUnlockDay(8))
         assertEquals(90, FlameEngine.starUnlockDay(9))
-        assertEquals(365, FlameEngine.starUnlockDay(15))
+        assertEquals(365, FlameEngine.starUnlockDay(13))
     }
 
     @Test
     fun choiceMustBeUnlockedOtherwiseTheNewestStarShows() {
         assertEquals(2, FlameEngine.info(118, false, choice = 2).star) // an old star is fine
         assertEquals(10, FlameEngine.info(118, false).star)            // auto: V723 Mon
-        assertEquals(10, FlameEngine.info(118, false, choice = 14).star) // OJ 287 is still locked
+        assertEquals(10, FlameEngine.info(118, false, choice = 12).star) // M87* is still locked
         assertEquals(10, FlameEngine.info(118, false, choice = -1).star)
         assertEquals(9, FlameEngine.info(118, false, choice = 9).star)
         val live = FlameEngine.info(118, true)
         assertEquals(1, FlameEngine.withChoice(live, 1).star)
         assertTrue(FlameEngine.withChoice(live, 1).hasMendSeam)
-        assertEquals(10, FlameEngine.withChoice(live, 15).star)
+        assertEquals(10, FlameEngine.withChoice(live, 13).star)
     }
 
     @Test
     fun unlockedStarsAndTheNextOne() {
         assertEquals(listOf(0, 1, 2), FlameEngine.unlockedStars(25))
-        assertEquals(12, FlameEngine.unlockedStars(130).size) // nine stars plus three black hole forms
+        assertEquals(11, FlameEngine.unlockedStars(130).size) // nine stars plus two black hole forms
         assertEquals(1 to 4, FlameEngine.nextUnlock(6))
         assertEquals(9 to 1, FlameEngine.nextUnlock(89))
         assertEquals(10 to 10, FlameEngine.nextUnlock(90))
-        assertEquals(15 to 1, FlameEngine.nextUnlock(364))
+        assertEquals(13 to 1, FlameEngine.nextUnlock(364))
         assertNull(FlameEngine.nextUnlock(365))
     }
 
@@ -86,8 +86,8 @@ class FlameEngineTest {
         assertEquals(0f, FlameEngine.heatFor(10, 1), 0.0001f)
         assertEquals(0.5f, FlameEngine.heatFor(15, 1), 0.0001f)
         assertEquals(1f, FlameEngine.heatFor(30, 1), 0.0001f)
-        assertEquals(0.5f, FlameEngine.heatFor(115, 10), 0.0001f) // V723 Mon spans days 100 to 129
-        assertEquals(1f, FlameEngine.heatFor(400, 15), 0.0001f)
+        assertEquals(0.5f, FlameEngine.heatFor(135, 10), 0.0001f) // V723 Mon spans days 100 to 169
+        assertEquals(1f, FlameEngine.heatFor(400, 13), 0.0001f)
     }
 
     @Test

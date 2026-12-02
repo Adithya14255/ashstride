@@ -3,7 +3,7 @@ package com.ashstride.app.domain
 /**
  * The streak star. (Code names still say "flame" from the first design; the player sees a star cycle.)
  *
- * [star] is what is drawn: 0..8 are tiers 1 to 9 of stellar evolution (Protostar to Pulsar), 9..15 are the seven forms of the
+ * [star] is what is drawn: 0..8 are tiers 1 to 9 of stellar evolution (Protostar to Pulsar), 9..13 are the five forms of the
  * tenth tier, the Black Hole cycle. [total] is the streak in days.
  */
 data class FlameInfo(
@@ -28,11 +28,11 @@ object FlameEngine {
     const val TIER_COUNT = 10
     const val BLACK_HOLE_TIER = 9
     const val FIRST_FORM = 9
-    const val FORM_COUNT = 7
+    const val FORM_COUNT = 5
     const val STAR_COUNT = FIRST_FORM + FORM_COUNT
 
-    /** Streak day on which each black hole form unlocks: Collapse, V723 Mon, M33 X-7, Sagittarius A*, M87*, OJ 287, TON 618 (smallest to largest, after Kurzgesagt's size comparison). */
-    val FORM_UNLOCK_DAYS: List<Int> = listOf(90, 100, 130, 170, 220, 280, 365)
+    /** Streak day on which each black hole form unlocks: Collapse, V723 Mon, Sagittarius A*, M87*, TON 618 (smallest to largest, after Kurzgesagt's size comparison). */
+    val FORM_UNLOCK_DAYS: List<Int> = listOf(90, 100, 170, 250, 365)
 
     fun stageFor(totalStreak: Int): Int = (if (totalStreak < 0) 0 else totalStreak) / DAYS_PER_STAGE
 
@@ -55,7 +55,7 @@ object FlameEngine {
     /** Every star a streak has unlocked, oldest first. */
     fun unlockedStars(total: Int): List<Int> = (0 until STAR_COUNT).filter { total >= starUnlockDay(it) }
 
-    /** How many of the seven black hole forms a streak has unlocked. */
+    /** How many of the five black hole forms a streak has unlocked. */
     fun formsUnlocked(total: Int): Int = FORM_UNLOCK_DAYS.count { total >= it }
 
     /** The next star to unlock and the days to go, or null once every star is unlocked. */

@@ -2,6 +2,7 @@ package com.ashstride.app.ui
 
 import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.widget.AshWidgetProvider
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.db.ChallengeWeek
 import com.ashstride.app.data.db.Inventory
@@ -51,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -206,11 +208,42 @@ class AppModel(private val app: AshstrideApp) {
         _celebrations.value = _celebrations.value.drop(1)
     }
 
+    /** True while the app is on screen; set by MainActivity. */
+    @Volatile var inForeground = false
+
+    private var lastSyncAt = 0L
+
+    /** Reads new steps from Health Connect now, at most every 20 seconds. */
+    fun syncNow() {
+        val now = System.currentTimeMillis()
+        if (now - lastSyncAt < 20_000) return
+        lastSyncAt = now
+        scope.launch {
+            try {
+                app.healthSync.sync()
+            } catch (e: Exception) {
+                // The next tick tries again.
+            }
+        }
+    }
+
     init {
         scope.launch {
             while (true) {
                 delay(60_000)
                 refreshToday()
+                if (inForeground) syncNow()
+            }
+        }
+        // The home-screen widget follows the data: redraw it a moment after any change to the ledger or the date.
+        scope.launch {
+            combine(ledger, _today) { l, t -> l to t }.collectLatest {
+                delay(1_500)
+                try {
+                    AshWidgetProvider.refresh(app)
+                } catch (e: Exception) {
+                    // Decoration; the 15-minute job redraws it anyway.
+                }
             }
         }
         // Settle finished weeks and open this week's cards whenever the ledger, the step buckets or the date change.
@@ -448,7 +481,7 @@ class AppModel(private val app: AshstrideApp) {
             uiPrefs.setSeenLevel(level)
         }
 
-        // "Stage" here is the newest star unlocked (0..15). Older installs stored streak/5, which is never below it, so the
+        // "Stage" here is the newest star unlocked (0..13). Older installs stored streak/5, which is never below it, so the
         // first run after the star cycle arrives only lowers the mark, silently.
         val stage = s.flame.star
         val seenStage = seen.stage

@@ -27,7 +27,7 @@ import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.ui.theme.Ui
 
 /**
- * The seven forms of the black hole, in the order they unlock: a chip each with its unlock day. The ones you have reached
+ * The five forms of the black hole, in the order they unlock: a chip each with its unlock day. The ones you have reached
  * are lit and can be tapped to pick one as your indicator ([onPick] is null when picking is not offered here); the form
  * on show is ringed.
  */
@@ -82,7 +82,7 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
         val next = FlameEngine.nextUnlock(total)
         val note = buildString {
             if (unlocked == 0) append("The black hole cycle begins on day 90.")
-            else append("$unlocked of 7 forms unlocked.")
+            else append("$unlocked of 5 forms unlocked.")
             if (next != null && next.first >= FlameEngine.FIRST_FORM) append(" Next: ${STAR_NAMES[next.first]} in ${next.second} day(s).")
             if (onPick != null && unlocked > 0) append(" Tap a lit form to wear it.")
         }

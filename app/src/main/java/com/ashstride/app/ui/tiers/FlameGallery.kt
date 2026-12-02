@@ -77,7 +77,7 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean): List<FlameGalleryEntry> {
 }
 
 /**
- * Every star of the cycle: the nine of stellar life and the seven forms of the black hole. Unlocked ones can be opened
+ * Every star of the cycle: the nine of stellar life and the five forms of the black hole. Unlocked ones can be opened
  * and worn as your indicator ([chosen] is the star picked, or -1 for the newest).
  */
 @Composable
@@ -113,7 +113,7 @@ fun FlameGallery(s: ProgressSnapshot, chosen: Int, onPick: (Int) -> Unit, modifi
                     color = starPalette(wearing).glow,
                 )
                 Text(
-                    "Every ten days a new star lights, up to the black hole on day 90, which has seven forms of its own. " +
+                    "Every ten days a new star lights, up to the black hole on day 90, which has five forms of its own. " +
                         "Tap any unlocked star to wear it as your indicator.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Ui.Text2,

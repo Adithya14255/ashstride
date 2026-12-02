@@ -21,6 +21,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as AshstrideApp).model.refreshToday()
+        val model = (application as AshstrideApp).model
+        model.inForeground = true
+        model.refreshToday()
+        model.syncNow()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        (application as AshstrideApp).model.inForeground = false
     }
 }
