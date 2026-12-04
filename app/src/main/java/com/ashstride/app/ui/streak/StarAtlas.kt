@@ -16,6 +16,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -26,7 +29,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.R
 import com.ashstride.app.domain.Constellations
 import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.SkyPoint
@@ -41,100 +48,41 @@ import com.ashstride.app.ui.theme.Sky
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private fun chartPos(p: SkyPoint, left: Float, top: Float, w: Float, h: Float) = Offset(left + p.x * w, top + p.y * h)
 
-/** Cheap deterministic noise in 0..1 for the stardust, so the animal looks the same every frame. */
-private fun dust(n: Int): Float {
-    var x = n * 374761393 + 668265263
-    x = (x xor (x ushr 13)) * 1274126177
-    x = x xor (x ushr 16)
-    return (x and 0xFFFF) / 65535f
+/** The picture of a month's beast: a faint glowing drawing of the animal, white on transparent, filling the unit square. */
+private fun beastDrawable(key: String): Int = when (key) {
+    "wolf" -> R.drawable.beast_wolf
+    "whale" -> R.drawable.beast_whale
+    "ram" -> R.drawable.beast_ram
+    "bull" -> R.drawable.beast_bull
+    "lion" -> R.drawable.beast_lion
+    "swan" -> R.drawable.beast_swan
+    "scorpion" -> R.drawable.beast_scorpion
+    "pegasus" -> R.drawable.beast_pegasus
+    "eagle" -> R.drawable.beast_eagle
+    "bear" -> R.drawable.beast_bear
+    "hound" -> R.drawable.beast_hound
+    else -> R.drawable.beast_dragon
 }
 
 /**
- * The animal as a faded illusion made of stardust: no outline and no filled shape, just a thin mist of fine specks gathered
- * inside where the beast stands, thicker towards its middle, with a few very soft clouds of light behind them. The lit
- * stars of the month sit on top of it.
+ * The animal as a faded drawing made of starlight, in the box of the chart. Its own baked-in stars are dim on purpose:
+ * the bright stars are the days you lit. Months not yet reached are fainter still.
  */
-private fun DrawScope.drawBeastSilhouette(
-    path: Path,
-    points: List<SkyPoint>,
-    left: Float,
-    top: Float,
-    w: Float,
-    h: Float,
-    reached: Boolean,
-) {
-    if (points.size < 3) return
-    val pts = points.map { chartPos(it, left, top, w, h) }
-    var minX = Float.MAX_VALUE
-    var minY = Float.MAX_VALUE
-    var maxX = -Float.MAX_VALUE
-    var maxY = -Float.MAX_VALUE
-    var cx = 0f
-    var cy = 0f
-    for (o in pts) {
-        minX = minOf(minX, o.x); maxX = maxOf(maxX, o.x)
-        minY = minOf(minY, o.y); maxY = maxOf(maxY, o.y)
-        cx += o.x
-        cy += o.y
-    }
-    cx /= pts.size
-    cy /= pts.size
-    val seed = (pts[0].x * 31f + pts[0].y * 17f).toInt() + pts.size * 101
-    val reach = maxOf(maxX - minX, maxY - minY) * 0.5f
-    if (reach <= 0f) return
-    val strong = if (reached) 1f else 0.5f
-
-    fun inside(x: Float, y: Float): Boolean {
-        var c = false
-        var j = pts.size - 1
-        for (i in pts.indices) {
-            val a = pts[i]
-            val b = pts[j]
-            if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c
-            j = i
-        }
-        return c
-    }
-
-    // A few very soft clouds of light inside the shape.
-    var clouds = 0
-    var tries = 0
-    while (clouds < 12 && tries < 120) {
-        val x = minX + dust(seed + tries * 3) * (maxX - minX)
-        val y = minY + dust(seed + tries * 3 + 1) * (maxY - minY)
-        tries++
-        if (!inside(x, y)) continue
-        clouds++
-        drawCircle(
-            Brush.radialGradient(
-                listOf((if (clouds % 2 == 0) Sky.Dust else Sky.Bright).copy(alpha = 0.07f * strong), Color.Transparent),
-                center = Offset(x, y),
-                radius = reach * 0.22f,
-            ),
-            radius = reach * 0.22f,
-            center = Offset(x, y),
-        )
-    }
-
-    // The stardust itself.
-    val attempts = ((w * h) / (9.dp.toPx() * 9.dp.toPx())).toInt().coerceIn(140, 1500)
-    for (i in 0 until attempts) {
-        val x = minX + dust(seed + 1000 + i * 4) * (maxX - minX)
-        val y = minY + dust(seed + 1001 + i * 4) * (maxY - minY)
-        if (!inside(x, y)) continue
-        val d = kotlin.math.hypot(x - cx, y - cy) / reach
-        if (dust(seed + 1002 + i * 4) < d * 0.55f) continue
-        val k = dust(seed + 1003 + i * 4)
-        val col = if (i % 3 == 0) Sky.Dust else if (i % 3 == 1) Sky.Bright else Sky.Muted
-        drawCircle(
-            col.copy(alpha = (0.10f + 0.34f * k) * strong * (1f - 0.5f * d.coerceAtMost(1f))),
-            (0.35f + 0.8f * k).dp.toPx(),
-            Offset(x, y),
-        )
-    }
+private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean) {
+    drawImage(
+        art,
+        srcOffset = IntOffset.Zero,
+        srcSize = IntSize(art.width, art.height),
+        dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
+        dstSize = IntSize(w.roundToInt(), h.roundToInt()),
+        alpha = if (reached) 0.92f else 0.45f,
+        colorFilter = ColorFilter.tint(Color(0xFFDDE7FF)),
+        filterQuality = FilterQuality.High,
+    )
 }
 
 /** Stars a tap can open: days that exist in the ledger (the same rule as the old calendar). */
@@ -159,6 +107,7 @@ fun BeastChart(
     val brightest = remember(stars) { StarChart.brightest(stars) }
     val finished = StarChart.isFinished(month, today)
     val beast = Constellations.forMonth(month.monthValue)
+    val art = ImageBitmap.imageResource(beastDrawable(beast.key))
     val context = LocalContext.current
     val reduce = rememberReduceMotion()
     val transition = rememberInfiniteTransition(label = "chartPulse")
@@ -229,8 +178,7 @@ fun BeastChart(
             drawLine(Sky.Muted.copy(alpha = 0.4f), Offset(pad - 12.dp.toPx(), pad + h * t), Offset(pad - 12.dp.toPx() + len, pad + h * t), strokeWidth = 1.dp.toPx())
         }
 
-        val ink = Path()
-        drawBeastSilhouette(ink, beast.path, pad, pad, w, h, reached = finished || stars.any { it.lit })
+        drawBeastArt(art, pad, pad, w, h, reached = finished || stars.any { it.lit })
 
         // Lines joining consecutive lit days; a mend makes the thread gold.
         for (l in links) {
@@ -314,6 +262,7 @@ fun Planisphere(
     onMonth: (YearMonth) -> Unit,
 ) {
     val months = remember(year, byDate, today) { (1..12).map { StarChart.stars(YearMonth.of(year, it), byDate, today) } }
+    val arts = (1..12).map { ImageBitmap.imageResource(beastDrawable(Constellations.forMonth(it).key)) }
     val context = LocalContext.current
     val yearPaint = remember(context) {
         android.graphics.Paint().apply {
@@ -379,10 +328,9 @@ fun Planisphere(
             val reached = !YearMonth.of(year, m).atDay(1).isAfter(today)
             val finished = StarChart.isFinished(YearMonth.of(year, m), today)
 
-            val ink = Path()
             if (reached) {
                 val litAny = stars.any { it.lit }
-                drawBeastSilhouette(ink, beast.path, left, top, box, box, reached = finished || litAny)
+                drawBeastArt(arts[m - 1], left, top, box, box, reached = finished || litAny)
             }
 
             if (reached) {
