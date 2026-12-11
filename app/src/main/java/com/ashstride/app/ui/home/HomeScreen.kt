@@ -352,7 +352,7 @@ private fun orbitPath(cx: Float, cy: Float, rx: Float, ry: Float, tilt: Float, f
 }
 
 @Composable
-private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: Boolean, modifier: Modifier, phase: Float) {
+private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: Boolean, modifier: Modifier) {
     Canvas(modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -363,35 +363,41 @@ private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: B
 
         // A second faint ring tilted the other way. The mend ring is drawn with the star.
         drawPath(orbitPath(cx, cy, rx * 0.8f, rx * 0.42f, 0.42f, 0f, 1f, front), Accent.deep.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
-        // Today's steps. Every full goal starts a new lap with a new colour and one more effect.
+        // Today's steps. Past the goal a small star keeps going, spiralling gently inwards.
         drawPath(orbitPath(cx, cy, rx, ry, tilt, 0f, 1f, front), Sky.Fire.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
         if (fraction > 0f) {
-            val laps = listOf(Sky.Fire, Color(0xFFFFD36B), Color(0xFFFF7FCB), Color(0xFF8CE8FF))
-            val n = (ceil(fraction).toInt() - 1).coerceAtLeast(0)
-            val part = fraction - n
-            val color = laps[minOf(n, 3)]
-            val wide = 1f + 0.35f * minOf(n, 3)
-            fun ring(to: Float, col: Color) {
-                val arc = orbitPath(cx, cy, rx, ry, tilt, 0f, to, front)
-                drawPath(arc, col.copy(alpha = 0.28f), style = Stroke(7.dp.toPx() * wide, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawPath(arc, col, style = Stroke(2.2.dp.toPx() * wide, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val arc = orbitPath(cx, cy, rx, ry, tilt, 0f, minOf(fraction, 1f), front)
+            drawPath(arc, Sky.Fire.copy(alpha = 0.26f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(arc, Sky.Fire, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            fun at(g: Float): Offset {
+                val sc = if (g <= 1f) 1f else 1f - 0.05f * (g - 1f)
+                return orbitPoint(cx, cy, rx * sc, ry * sc, tilt, HALF_TURN + FULL_TURN * (g % 1f).let { if (it == 0f && g > 0f) 1f else it })
             }
-            fun spark(at: Float, size: Float, col: Color) {
-                val a = HALF_TURN + FULL_TURN * at
-                if ((sin(a) > 0f) != front) return
-                val o = orbitPoint(cx, cy, rx, ry, tilt, a)
-                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.8f), Color.Transparent), center = o, radius = size * 1.7f), radius = size * 1.7f, center = o)
-                drawPath(sparklePath(o.x, o.y, size, size * 0.28f), col)
+            fun star(g: Float, size: Float, a: Float, col: Color) {
+                val e = HALF_TURN + FULL_TURN * g
+                if ((sin(e) > 0f) != front) return
+                val o = at(g)
+                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.9f * a), Color.Transparent), center = o, radius = size * 1.6f), radius = size * 1.6f, center = o)
+                drawPath(sparklePath(o.x, o.y, size, size * 0.3f), col.copy(alpha = a))
             }
-            if (n > 0) ring(1f, laps[minOf(n - 1, 3)])
-            ring(part, color)
-            // x2: a comet tail. x3: stardust all round. x4 and up: racing rainbow comets.
-            if (n >= 1) for (i in 1..9) spark((part - i * 0.022f + 1f) % 1f, (7f - i * 0.6f).dp.toPx(), color)
-            if (n >= 2) for (i in 0 until 12) spark((i / 12f + phase) % 1f, (3f + 3f * ((i % 3) / 2f)).dp.toPx(), Color.White)
-            if (n >= 3) for (c in 0 until 3) for (i in 0..6) {
-                spark((c / 3f + phase * 3f - i * 0.02f + 1f) % 1f, (8f - i).dp.toPx(), laps[(c + i / 2 + 1) % 4])
+            if (fraction > 1f) {
+                val trail = Path()
+                var pen = false
+                val steps = ceil((fraction - 1f) * ORBIT_STEPS).toInt().coerceAtLeast(2)
+                for (i in 0..steps) {
+                    val g = 1f + (fraction - 1f) * i / steps
+                    val e = HALF_TURN + FULL_TURN * g
+                    if ((sin(e) > 0f) == front) {
+                        val o = at(g)
+                        if (!pen) { trail.moveTo(o.x, o.y); pen = true } else trail.lineTo(o.x, o.y)
+                    } else pen = false
+                }
+                drawPath(trail, Sky.Fire.copy(alpha = 0.6f), style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                star(fraction - 0.05f, 3.dp.toPx(), 0.7f, Sky.Fire)
+                star(fraction, 6.dp.toPx(), 1f, Accent.hot)
+            } else {
+                star(fraction, 11.dp.toPx(), 1f, Accent.hot)
             }
-            spark(part, 11.dp.toPx() * wide, if (n == 0) Accent.hot else color)
         }
     }
 }
@@ -399,7 +405,6 @@ private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: B
 @Composable
 private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Unit) {
     val target = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 10f)
-    val phase by rememberInfiniteTransition(label = "laps").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "phase")
     val fraction by animateFloatAsState(target, tween(1100, easing = FastOutSlowInEasing), label = "orbit")
     Box(
         Modifier
@@ -409,12 +414,9 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         val openness = diskOpenness(flameStyle(info).star)
-        OrbitRings(fraction, openness, info.hasMendSeam, front = false, modifier = Modifier.fillMaxSize(), phase = phase)
+        OrbitRings(fraction, openness, info.hasMendSeam, front = false, modifier = Modifier.fillMaxSize())
         FlameView(info, Modifier.size(224.dp), halo = true)
-        OrbitRings(fraction, openness, info.hasMendSeam, front = true, modifier = Modifier.fillMaxSize(), phase = phase)
-        if (goal > 0 && steps > goal) {
-            Text("LAP ${(steps - 1) / goal + 1}", color = Color(0xFFFFD36B), modifier = Modifier.align(Alignment.BottomCenter))
-        }
+        OrbitRings(fraction, openness, info.hasMendSeam, front = true, modifier = Modifier.fillMaxSize())
     }
 }
 

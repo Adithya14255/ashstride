@@ -418,3 +418,4 @@ What is left is tuning from real use (see below), not new layouts: tell the assi
 - Forms rebuilt: V723 lensed arcs, Sgr A* fire ring, M87* disk, TON 618 spiral; no jets. Palettes match the art; showcase text follows the shown star.
 - Owner likes the V723 Mon art. Reworked Sgr A* (flame filaments), M87* (longer tails, streaked disk), TON 618 (braided spiral).
 - M87* redrawn after the reference, Sgr A* smooth flows, TON 618 more effects. Home steps ring now laps past the goal (x2 tail, x3 stardust, x4+ comets). Not built.
+- v4: laps are a subtle inward spiral with a small following star; TON 618 violet-white only; M87* disk horizontal (rotate 90+DISK_TILT_DEG).

@@ -456,7 +456,7 @@ private val HOLES: List<Hole> = listOf(
     Hole(Color(0xFFF0FFFF), Color(0xFF7FE0D8), Color(0xFF1E5C78)), // V723 Mon: quiet ice
     Hole(Color(0xFFFFF4DC), Color(0xFFFFA84A), Color(0xFF9A2E18)), // Sgr A*: embers
     Hole(Color(0xFFFFFFFF), Color(0xFF7AB8FF), Color(0xFF2A3C9A)), // M87*: blue
-    Hole(Color(0xFFFFF6FA), Color(0xFFE9B8D8), Color(0xFF6B4A8E)), // TON 618: pearl
+    Hole(Color(0xFFF6EEFF), Color(0xFFB98CFF), Color(0xFF4F25A0)), // TON 618: violet
 )
 
 /** How open the Home steps ring looks. */
@@ -465,7 +465,9 @@ internal fun diskOpenness(star: Int): Float = DEFAULT_OPENNESS
 private fun sw(w: Float): Float = if (w < 0.45f) 0.45f else w
 
 /** M87*, after the owner's reference: an upright ribbon just off centre, the left half of the halo sweeping up into it. */
-private fun DrawScope.blackHole(k: K, h: Hole) {
+private fun DrawScope.blackHole(k: K, h: Hole) = rotate(90f + DISK_TILT_DEG, k.c) { upright(k, h) }
+
+private fun DrawScope.upright(k: K, h: Hole) {
     val c = k.c
     val r = k.r
     fun x(v: Float) = c.x + v * r
@@ -545,61 +547,43 @@ private fun DrawScope.fireHole(k: K, h: Hole) {
     drawCircle(h.hot, r * 1.03f, c, style = Stroke(sw(r * 0.07f)))
 }
 
-/** TON 618, the king: light rays, shockwaves, a braided whirlpool, infalling comets and a prismatic rim. */
+/** TON 618, the king: slow light rays, shockwaves and a vast whirlpool, all in violet and white. */
 private fun DrawScope.spiralHole(k: K, h: Hole) {
     val c = k.c
     val r = k.r
     val u = k.u
-    val gold = Color(0xFFFFD9A0)
-    val violet = Color(0xFF9A7BFF)
-    val cyan = Color(0xFF8CE8FF)
-    halo(c, r, u, h.rim, 0.85f)
-    for (i in 0 until 16) {
-        val col = if (i % 2 == 0) gold else h.mid
-        cone(c, 22.5f * i + 360f * k.spin, r * 1.1f, u * (0.78f + 0.22f * hash(i)), r * 0.03f, r * 0.20f, col, 0.18f + 0.12f * k.flicker)
+    val lilac = Color(0xFFD9C2FF)
+    val deep = Color(0xFF7A3FE0)
+    halo(c, r, u, h.rim, 0.9f)
+    for (i in 0 until 12) {
+        cone(c, 30f * i + 360f * k.spin, r * 1.1f, u * (0.8f + 0.2f * hash(i)), r * 0.03f, r * 0.24f, if (i % 2 == 0) Color.White else lilac, 0.14f + 0.08f * k.flicker)
     }
     for (i in 0..2) {
         val t = (k.rise + i / 3f) % 1f
-        drawCircle(h.mid.copy(alpha = (1f - t) * 0.6f), r * 1.1f + (u - r * 1.1f) * t, c, style = Stroke(k.lw * 2f))
+        drawCircle(lilac.copy(alpha = (1f - t) * 0.5f), r * 1.1f + (u - r * 1.1f) * t, c, style = Stroke(k.lw * 1.6f))
     }
     rotate(-18f, c) {
         scale(1f, 0.74f, c) {
             for (arm in 0 until 4) for (strand in -1..3) {
-                val col = when (strand) { -1 -> h.rim; 0 -> h.hot; 1 -> h.mid; 2 -> violet; else -> gold }
+                val col = when (strand) { -1 -> deep; 0 -> Color.White; 1 -> lilac; 2 -> h.mid; else -> deep }
                 val p = Path()
                 for (i in 0..48) {
                     val t = i / 48f
                     val a = TAU * (arm / 4f + k.spin) + t * 3.9f + strand * 0.17f
                     val d = r * 1.04f + (u * 0.98f - r * 1.04f) * t
-                    val px = c.x + cos(a) * d
-                    val py = c.y + sin(a) * d
-                    if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
+                    if (i == 0) p.moveTo(c.x + cos(a) * d, c.y + sin(a) * d) else p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
                 }
                 val fade = Brush.radialGradient(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u)
-                drawPath(p, fade, alpha = if (strand < 0) 0.45f else 1f, style = Stroke(r * (if (strand < 0) 0.34f else 0.07f), cap = StrokeCap.Round))
+                drawPath(p, fade, alpha = if (strand < 0) 0.4f else 1f, style = Stroke(r * (if (strand < 0) 0.36f else 0.07f), cap = StrokeCap.Round))
             }
         }
-    }
-    for (i in 0 until 10) {
-        val t = (k.rise + hash(i)) % 1f
-        fun at(v: Float): Offset {
-            val a = TAU * hash(i + 30) + v * 2.5f
-            val d = u - (u - r) * v
-            return Offset(c.x + cos(a) * d, c.y + sin(a) * d)
-        }
-        drawLine(cyan.copy(alpha = t), at((t - 0.12f).coerceAtLeast(0f)), at(t), k.lw * 1.6f, StrokeCap.Round)
     }
     glow(c, r * 2f, h.hot, 0.6f + 0.2f * k.flicker)
     drawCircle(VOID, r, c)
     rotate(720f * k.spin, c) {
-        drawCircle(Brush.sweepGradient(listOf(Color.White, h.mid, violet, cyan, gold, Color.White), center = c), r * 1.05f, c, style = Stroke(r * 0.12f))
+        drawCircle(Brush.sweepGradient(listOf(Color.White, h.mid, deep, h.mid, Color.White), center = c), r * 1.05f, c, style = Stroke(r * 0.12f))
     }
-    for (i in 0..2) {
-        val a = TAU * (k.spin + i / 3f)
-        val p = Offset(c.x + cos(a) * r * 1.05f, c.y + sin(a) * r * 1.05f)
-        glow(p, r * 0.5f, Color.White, 0.9f)
-        sparkle4(p.x, p.y, r * 0.28f, 0.9f, Color.White, k.lw)
-    }
+    sparkle4(c.x - r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.7f + 0.3f * k.flicker, Color.White, k.lw)
 }
 
 /** [form] 0..3, all the same size, each built differently. */
