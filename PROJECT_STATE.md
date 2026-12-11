@@ -417,3 +417,4 @@ What is left is tuning from real use (see below), not new layouts: tell the assi
 - Upright disk (`HOLE_ROLL`), round lensed halo, four equal-size forms told apart by ripples / flares / one jet / two jets. Supernova is violet-pink-white; collapse is spiral infall. Mend ring is a dashed gold circle everywhere.
 - Forms rebuilt: V723 lensed arcs, Sgr A* fire ring, M87* disk, TON 618 spiral; no jets. Palettes match the art; showcase text follows the shown star.
 - Owner likes the V723 Mon art. Reworked Sgr A* (flame filaments), M87* (longer tails, streaked disk), TON 618 (braided spiral).
+- M87* redrawn after the reference, Sgr A* smooth flows, TON 618 more effects. Home steps ring now laps past the goal (x2 tail, x3 stardust, x4+ comets). Not built.

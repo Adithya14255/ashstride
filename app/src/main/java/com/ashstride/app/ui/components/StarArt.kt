@@ -464,80 +464,45 @@ internal fun diskOpenness(star: Int): Float = DEFAULT_OPENNESS
 
 private fun sw(w: Float): Float = if (w < 0.45f) 0.45f else w
 
-/**
- * One end of the disk ([side] is 1 or -1): it leaves the round halo along its tangent and curves in to a thin tail.
- * [k] below 1 gives the inner streak lines.
- */
-private fun flarePath(c: Offset, r: Float, len: Float, side: Float, k: Float): Path {
-    fun x(v: Float) = c.x + side * v * r
-    fun y(v: Float) = c.y + v * r
-    return Path().apply {
-        moveTo(x(0.50f), y(-1.30f * k))
-        cubicTo(x(1.20f), y(-1.05f * k), x(1.35f), y(-0.14f * k), x(2.5f), y(-0.06f * k))
-        lineTo(c.x + side * len, c.y)
-        lineTo(x(2.5f), y(0.06f * k))
-        cubicTo(x(1.35f), y(0.14f * k), x(1.20f), y(1.05f * k), x(0.50f), y(1.30f * k))
-        lineTo(c.x, c.y)
-        close()
-    }
-}
-
+/** M87*, after the owner's reference: an upright ribbon just off centre, the left half of the halo sweeping up into it. */
 private fun DrawScope.blackHole(k: K, h: Hole) {
     val c = k.c
     val r = k.r
-    val len = min(r * 2.9f, k.u * 0.98f)
-    val full = k.u > 56.dp.toPx()
-    val glowOut = Brush.radialGradient(
-        0f to h.hot, 0.48f to h.hot, 0.66f to h.mid, 0.85f to h.rim, 1f to Color.Transparent,
-        center = c, radius = len,
-    )
-    val along = Brush.horizontalGradient(
-        0f to Color.Transparent, 0.18f to h.rim, 0.34f to h.mid, 0.5f to h.hot,
-        0.66f to h.mid, 0.82f to h.rim, 1f to Color.Transparent,
-        startX = c.x - len, endX = c.x + len,
-    )
-    rotate(HOLE_ROLL, c) {
-        halo(c, r * 1.45f, r * 2.1f, h.mid, 0.22f)
-        for (side in 0..1) {
-            val dir = 1f - 2f * side
-            drawPath(flarePath(c, r, len, dir, 1f), glowOut, alpha = 0.85f)
-            if (full) for (i in 1..3) {
-                drawPath(flarePath(c, r, len, dir, 1f - 0.2f * i), Color.White, alpha = 0.22f, style = Stroke(sw(r * 0.018f)))
-            }
-        }
-
-        // The lensed halo: one smooth round band.
-        val rings = if (full) 22 else 10
-        for (i in 0 until rings) {
-            val t = i / (rings - 1f)
-            val col = if (t < 0.45f) lerp(h.mid, h.hot, t / 0.45f) else lerp(h.hot, h.rim, (t - 0.45f) / 0.55f)
-            drawCircle(col.copy(alpha = 0.95f - 0.55f * t * t), r * (1.05f + 0.50f * t), c, style = Stroke(sw(r * 0.65f / rings)))
-        }
-        for (i in 0 until 4) {
-            val rr = r * (1.14f + 0.09f * i)
-            drawArc(Color.White.copy(alpha = 0.30f), 360f * k.spin + 137f * i, 60f + 15f * i, false, Offset(c.x - rr, c.y - rr), Size(rr * 2f, rr * 2f), style = Stroke(sw(r * 0.025f), cap = StrokeCap.Round))
-        }
-        drawCircle(VOID, r, c)
-        drawCircle(h.hot.copy(alpha = 0.45f + 0.15f * k.flicker), r * 0.80f, c, style = Stroke(sw(r * 0.015f)))
-
-        // Near side of the disk: one solid, smooth blade across the shadow with a lit edge.
-        val blade = Path().apply {
-            moveTo(c.x - len, c.y)
-            quadraticBezierTo(c.x, c.y - r * 0.34f, c.x + len, c.y)
-            quadraticBezierTo(c.x, c.y + r * 0.34f, c.x - len, c.y)
+    fun x(v: Float) = c.x + v * r
+    fun y(v: Float) = c.y + v * r
+    val vertical = Brush.verticalGradient(0f to Color.Transparent, 0.2f to h.mid, 0.5f to h.hot, 0.8f to h.mid, 1f to Color.Transparent, startY = y(-3.6f), endY = y(3.6f))
+    halo(c, r * 1.4f, r * 2.1f, h.mid, 0.22f)
+    for (m in listOf(1f, -1f)) {
+        val sweep = Path().apply {
+            moveTo(x(-1.05f), y(-1.05f * m))
+            cubicTo(x(-0.45f), y(-1.65f * m), x(0.04f), y(-1.85f * m), x(0.10f), y(-3.1f * m))
+            lineTo(x(0.22f), y(-3.1f * m))
+            lineTo(x(0.22f), y(-1.0f * m))
             close()
         }
-        drawPath(blade, VOID, alpha = 0.55f, style = Stroke(r * 0.09f))
-        drawPath(blade, along)
-        for (i in -2..2) {
-            val streak = Path().apply {
-                moveTo(c.x - len * 0.92f, c.y)
-                quadraticBezierTo(c.x, c.y + r * 0.11f * i, c.x + len * 0.92f, c.y)
-            }
-            val col = if (i % 2 == 0) Color.White else h.rim
-            drawPath(streak, col, alpha = if (i == 2) 0.95f else 0.55f, style = Stroke(sw(r * 0.022f), cap = StrokeCap.Round))
-        }
+        drawPath(sweep, vertical, alpha = 0.9f)
     }
+    fun ring(out: Float) = Brush.radialGradient(
+        0.66f to Color.Transparent, 0.70f to h.mid, 0.80f to h.hot, 0.88f to h.hot.copy(alpha = 0.85f),
+        0.94f to h.mid.copy(alpha = 0.8f), 1f to Color.Transparent, center = c, radius = r * out,
+    )
+    clipRect(right = x(0.2f)) { drawCircle(ring(1.50f), r * 1.50f, c) }
+    clipRect(left = x(0.2f)) { drawCircle(ring(1.42f), r * 1.42f, c) }
+    for (i in 0 until 4) arc(c, r * (1.13f + 0.08f * i), 360f * k.spin + 137f * i, 80f, Color.White, 0.28f, r * 0.025f)
+    drawCircle(VOID, r, c)
+    drawCircle(h.hot.copy(alpha = 0.55f), r * 0.84f, c, style = Stroke(sw(r * 0.018f)))
+    fun ribbon(left: Float, right: Float) = Path().apply {
+        moveTo(x(0.16f), y(-3.6f))
+        cubicTo(x(0.12f), y(-2.2f), x(left), y(-1.2f), x(left), y(0f))
+        cubicTo(x(left), y(1.2f), x(0.12f), y(2.2f), x(0.16f), y(3.6f))
+        cubicTo(x(0.22f), y(2.2f), x(right), y(1.2f), x(right), y(0f))
+        cubicTo(x(right), y(-1.2f), x(0.22f), y(-2.2f), x(0.16f), y(-3.6f))
+        close()
+    }
+    drawPath(ribbon(0.0f, 0.38f), vertical)
+    drawPath(ribbon(0.10f, 0.28f), h.rim, alpha = 0.7f)
+    drawPath(ribbon(0.02f, 0.14f), vertical, style = Stroke(sw(r * 0.025f)))
+    drawPath(ribbon(0.22f, 0.32f), Color.White, alpha = 0.45f, style = Stroke(sw(r * 0.018f)))
 }
 
 private fun DrawScope.arc(c: Offset, rad: Float, start: Float, sweep: Float, color: Color, a: Float, w: Float) {
@@ -561,61 +526,80 @@ private fun DrawScope.lensHole(k: K, h: Hole) {
     sparkle4(c.x + r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.6f + 0.4f * k.flicker, Color.White, k.lw)
 }
 
-/** Sagittarius A*: face on, fine tongues of fire curling off a tight bright ring, with embers drifting out. */
+/** Sagittarius A*: smooth ribbons of fire flowing round the hole, each fading in and out with no hard ends. */
 private fun DrawScope.fireHole(k: K, h: Hole) {
     val c = k.c
     val r = k.r
-    val u = k.u
-    fun polar(a: Float, d: Float) = Offset(c.x + cos(a) * d, c.y + sin(a) * d)
-    halo(c, r, r * 2.4f, h.rim, 0.45f)
-    for (i in 0 until 28) {
-        val a = TAU * (i / 28f + k.spin)
-        val reach = r * 1.15f + (u * 0.92f - r * 1.15f) * (0.25f + 0.75f * hash(i)) * (0.85f + 0.15f * sin(TAU * (k.rise + hash(i + 5))))
-        val from = polar(a, r * 1.08f)
-        val bend = polar(a + 0.45f, (r * 1.08f + reach) * 0.52f)
-        val tip = polar(a + 1.05f, reach)
-        val p = Path().apply { moveTo(from.x, from.y); quadraticBezierTo(bend.x, bend.y, tip.x, tip.y) }
-        drawPath(p, Brush.linearGradient(listOf(h.hot, h.mid, Color.Transparent), start = from, end = tip), style = Stroke(sw(r * (0.04f + 0.05f * hash(i + 11))), cap = StrokeCap.Round))
+    halo(c, r, k.u * 0.96f, h.rim, 0.55f)
+    for (i in 0 until 12) {
+        val t = i / 11f
+        val flow = Brush.sweepGradient(
+            0f to Color.Transparent, 0.35f to h.rim, 0.62f to h.mid, 0.78f to h.hot, 1f to Color.Transparent, center = c,
+        )
+        rotate(360f * k.spin * (if (i % 2 == 0) 2f else 1f) + 360f * hash(i), c) {
+            drawCircle(flow, r * (1.08f + 0.92f * t), c, alpha = 0.95f - 0.65f * t, style = Stroke(r * (0.16f - 0.09f * t)))
+        }
     }
-    for (i in 0 until 18) {
-        val t = (k.rise + hash(i + 60)) % 1f
-        drawCircle(h.hot.copy(alpha = 1f - t), k.lw * (1.4f - t), polar(TAU * hash(i + 80) + t * 1.4f, r * 1.2f + (u * 0.95f - r * 1.2f) * t))
-    }
-    drawCircle(h.mid.copy(alpha = 0.6f), r * 1.12f, c, style = Stroke(r * 0.24f))
+    glow(c, r * 1.7f, h.mid, 0.5f + 0.15f * k.flicker)
     drawCircle(VOID, r, c)
     drawCircle(h.hot, r * 1.03f, c, style = Stroke(sw(r * 0.07f)))
-    for (i in 0..2) arc(c, r * (1.12f + 0.08f * i), 720f * k.spin + 120f * i, 70f, Color.White, 0.9f - 0.2f * i, r * 0.05f)
 }
 
-/** TON 618: a vast whirlpool of four braided arms feeding a blazing rim. */
+/** TON 618, the king: light rays, shockwaves, a braided whirlpool, infalling comets and a prismatic rim. */
 private fun DrawScope.spiralHole(k: K, h: Hole) {
     val c = k.c
     val r = k.r
     val u = k.u
     val gold = Color(0xFFFFD9A0)
     val violet = Color(0xFF9A7BFF)
-    halo(c, r, u * 0.96f, h.rim, 0.65f)
+    val cyan = Color(0xFF8CE8FF)
+    halo(c, r, u, h.rim, 0.85f)
+    for (i in 0 until 16) {
+        val col = if (i % 2 == 0) gold else h.mid
+        cone(c, 22.5f * i + 360f * k.spin, r * 1.1f, u * (0.78f + 0.22f * hash(i)), r * 0.03f, r * 0.20f, col, 0.18f + 0.12f * k.flicker)
+    }
+    for (i in 0..2) {
+        val t = (k.rise + i / 3f) % 1f
+        drawCircle(h.mid.copy(alpha = (1f - t) * 0.6f), r * 1.1f + (u - r * 1.1f) * t, c, style = Stroke(k.lw * 2f))
+    }
     rotate(-18f, c) {
         scale(1f, 0.74f, c) {
-            for (arm in 0 until 4) for (strand in 0 until 4) {
-                var last = c
-                val col = when (strand) { 0 -> h.hot; 1 -> h.mid; 2 -> violet; else -> gold }
-                for (i in 0..24) {
-                    val t = i / 24f
+            for (arm in 0 until 4) for (strand in -1..3) {
+                val col = when (strand) { -1 -> h.rim; 0 -> h.hot; 1 -> h.mid; 2 -> violet; else -> gold }
+                val p = Path()
+                for (i in 0..48) {
+                    val t = i / 48f
                     val a = TAU * (arm / 4f + k.spin) + t * 3.9f + strand * 0.17f
-                    val d = r * 1.04f + (u * 0.98f - r * 1.04f) * t * (1f - 0.05f * strand)
-                    val p = Offset(c.x + cos(a) * d, c.y + sin(a) * d)
-                    if (i > 0) drawLine(col.copy(alpha = 1f - 0.9f * t), last, p, sw(r * (0.11f - 0.08f * t)), StrokeCap.Round)
-                    if (i % 6 == 3 && strand == 1) drawCircle(Color.White.copy(alpha = 1f - 0.7f * t), k.lw, p)
-                    last = p
+                    val d = r * 1.04f + (u * 0.98f - r * 1.04f) * t
+                    val px = c.x + cos(a) * d
+                    val py = c.y + sin(a) * d
+                    if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
                 }
+                val fade = Brush.radialGradient(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u)
+                drawPath(p, fade, alpha = if (strand < 0) 0.45f else 1f, style = Stroke(r * (if (strand < 0) 0.34f else 0.07f), cap = StrokeCap.Round))
             }
         }
     }
-    glow(c, r * 1.7f, h.mid, 0.55f + 0.15f * k.flicker)
+    for (i in 0 until 10) {
+        val t = (k.rise + hash(i)) % 1f
+        fun at(v: Float): Offset {
+            val a = TAU * hash(i + 30) + v * 2.5f
+            val d = u - (u - r) * v
+            return Offset(c.x + cos(a) * d, c.y + sin(a) * d)
+        }
+        drawLine(cyan.copy(alpha = t), at((t - 0.12f).coerceAtLeast(0f)), at(t), k.lw * 1.6f, StrokeCap.Round)
+    }
+    glow(c, r * 2f, h.hot, 0.6f + 0.2f * k.flicker)
     drawCircle(VOID, r, c)
-    drawCircle(h.hot, r * 1.03f, c, style = Stroke(sw(r * 0.08f)))
-    sparkle4(c.x - r * 0.74f, c.y - r * 0.74f, r * 0.55f, 0.6f + 0.4f * k.flicker, Color.White, k.lw)
+    rotate(720f * k.spin, c) {
+        drawCircle(Brush.sweepGradient(listOf(Color.White, h.mid, violet, cyan, gold, Color.White), center = c), r * 1.05f, c, style = Stroke(r * 0.12f))
+    }
+    for (i in 0..2) {
+        val a = TAU * (k.spin + i / 3f)
+        val p = Offset(c.x + cos(a) * r * 1.05f, c.y + sin(a) * r * 1.05f)
+        glow(p, r * 0.5f, Color.White, 0.9f)
+        sparkle4(p.x, p.y, r * 0.28f, 0.9f, Color.White, k.lw)
+    }
 }
 
 /** [form] 0..3, all the same size, each built differently. */
