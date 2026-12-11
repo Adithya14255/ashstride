@@ -28,11 +28,9 @@ import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.toLedger
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.drawFlame
+import com.ashstride.app.ui.components.drawStar
 import com.ashstride.app.ui.components.flameName
-import com.ashstride.app.ui.theme.AshHigh
-import com.ashstride.app.ui.theme.Ember
-import com.ashstride.app.ui.theme.Gold
+import com.ashstride.app.ui.theme.Sky
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,7 +73,8 @@ class AshWidgetProvider : AppWidgetProvider() {
             val row = ledger.firstOrNull { it.date == today }
             val steps = row?.steps ?: 0
             val goal = row?.goal ?: SyncPrefs(app).goal()
-            val bmp = renderArt(steps, goal, snap.flame)
+            val pick = com.ashstride.app.data.UiPrefs(app).indicator()
+            val bmp = renderArt(steps, goal, com.ashstride.app.domain.FlameEngine.withChoice(snap.flame, pick))
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -99,19 +98,19 @@ class AshWidgetProvider : AppWidgetProvider() {
                 val pad = 18f + stroke / 2f
                 val arc = Size(size.width - pad * 2f, size.height - pad * 2f)
                 drawArc(
-                    color = AshHigh, startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                    color = Sky.Mid, startAngle = 0f, sweepAngle = 360f, useCenter = false,
                     topLeft = Offset(pad, pad), size = arc, style = Stroke(stroke),
                 )
                 val f = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
                 if (f > 0f) {
                     drawArc(
-                        color = if (steps >= goal) Gold else Ember, startAngle = -90f, sweepAngle = 360f * f,
+                        color = if (steps >= goal) Sky.Dust else Sky.Fire, startAngle = -90f, sweepAngle = 360f * f,
                         useCenter = false, topLeft = Offset(pad, pad), size = arc,
                         style = Stroke(stroke, cap = StrokeCap.Round),
                     )
                 }
                 inset(78f) {
-                    drawFlame(flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false)
+                    drawStar(flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false)
                 }
             }
             return image.asAndroidBitmap()

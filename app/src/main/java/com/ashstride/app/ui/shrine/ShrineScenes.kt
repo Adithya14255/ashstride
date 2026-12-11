@@ -34,6 +34,18 @@ internal fun DrawScope.drawShrineScene(index: Int, mood: SceneMood) {
     val w = size.width
     val h = size.height
     val d = 1.dp.toPx()
+    drawRect(
+        Brush.verticalGradient(
+            listOf(Sky.Zenith.copy(alpha = 0.92f), Sky.Mid.copy(alpha = 0.35f), Color.Transparent),
+            startY = 0f,
+            endY = h * 0.85f,
+        ),
+    )
+    for (i in 0 until 22) {
+        val x = w * ((i * 73 + index * 11) % 100) / 100f
+        val y = h * ((i * 131 + index * 7) % 100) / 100f
+        drawCircle(Sky.Bright.copy(alpha = 0.06f + 0.1f * ((i % 5) / 5f)), (0.9f + (i % 2)) * d, Offset(x, y))
+    }
     val tone = if (mood == SceneMood.LOST) 0.55f else 1f
     val glowK = when (mood) {
         SceneMood.WON -> 1.9f

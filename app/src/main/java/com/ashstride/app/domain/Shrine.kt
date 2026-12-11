@@ -80,11 +80,11 @@ object ChallengeText {
 
     fun title(c: Challenge): String = when (c.type) {
         ChallengeType.WEEKLY_TOTAL -> "The Long Road"
-        ChallengeType.DAYS_ABOVE -> "Steady Flame"
+        ChallengeType.DAYS_ABOVE -> "Steady Star"
         ChallengeType.SINGLE_DAY_PEAK -> "One Great Day"
         ChallengeType.DISTANCE -> "Far Reach"
-        ChallengeType.WEEKEND_ONLY -> "Weekend Pilgrim"
-        ChallengeType.CONTINUOUS_RUN -> "Fire Sprint"
+        ChallengeType.WEEKEND_ONLY -> "Weekend Vigil"
+        ChallengeType.CONTINUOUS_RUN -> "Comet Run"
     }
 
     fun windowText(minutes: Int): String = when {

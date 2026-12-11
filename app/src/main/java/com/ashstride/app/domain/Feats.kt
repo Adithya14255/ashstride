@@ -82,13 +82,13 @@ object FeatEngine {
         FeatDef("feat_day_steps_40000", FeatLadder.DAY_STEPS, 2, 40_000.0, "Ironwalker", "40k", BadgeRim.GOLD, 60),
         FeatDef("feat_day_steps_50000", FeatLadder.DAY_STEPS, 3, 50_000.0, "Legend of the Road", "50k", BadgeRim.PRISMATIC, 150),
 
-        FeatDef("feat_day_km_15", FeatLadder.DAY_DISTANCE, 0, 15.0, "Far Walker", "15km", BadgeRim.BRONZE, 10),
+        FeatDef("feat_day_km_15", FeatLadder.DAY_DISTANCE, 0, 15.0, "Long Road", "15km", BadgeRim.BRONZE, 10),
         FeatDef("feat_day_km_24", FeatLadder.DAY_DISTANCE, 1, KM_15_MILES, "Fifteen Miles", "15mi", BadgeRim.SILVER, 25),
-        FeatDef("feat_day_km_35", FeatLadder.DAY_DISTANCE, 2, 35.0, "Pilgrim's Day", "35km", BadgeRim.GOLD, 60),
+        FeatDef("feat_day_km_35", FeatLadder.DAY_DISTANCE, 2, 35.0, "Meridian Day", "35km", BadgeRim.GOLD, 60),
         FeatDef("feat_day_km_42", FeatLadder.DAY_DISTANCE, 3, KM_MARATHON, "The Marathon", "42km", BadgeRim.PRISMATIC, 150),
 
         FeatDef("feat_week_steps_100000", FeatLadder.WEEK_STEPS, 0, 100_000.0, "Century Week", "100k", BadgeRim.BRONZE, 10),
-        FeatDef("feat_week_steps_120000", FeatLadder.WEEK_STEPS, 1, 120_000.0, "Wayfarer's Week", "120k", BadgeRim.SILVER, 25),
+        FeatDef("feat_week_steps_120000", FeatLadder.WEEK_STEPS, 1, 120_000.0, "Orbit Week", "120k", BadgeRim.SILVER, 25),
         FeatDef("feat_week_steps_140000", FeatLadder.WEEK_STEPS, 2, 140_000.0, "Iron Week", "140k", BadgeRim.GOLD, 60),
         FeatDef("feat_week_steps_170000", FeatLadder.WEEK_STEPS, 3, 170_000.0, "Mythic Week", "170k", BadgeRim.PRISMATIC, 150),
     )
@@ -103,12 +103,7 @@ object FeatEngine {
         val sorted = days.sortedBy { it.date }
         val daySteps = sorted.map { it.date to it.steps.toDouble() }
         val dayKm = sorted.map { it.date to it.distanceKm }
-        val weeks = LinkedHashMap<LocalDate, Double>()
-        for (d in sorted) {
-            val ws = ChallengeGenerator.statWeekStartFor(d.date)
-            weeks[ws] = (weeks[ws] ?: 0.0) + d.steps
-        }
-        val weekSteps = weeks.entries.sortedBy { it.key }.map { it.key to it.value }
+        val weekSteps = weekStepObservations(sorted)
 
         val records = ArrayList<FeatRecord>()
         var honor = 0
@@ -122,6 +117,51 @@ object FeatEngine {
             bestDayKm = dayKm.maxOfOrNull { it.second } ?: 0.0,
             bestWeekSteps = weekSteps.maxOfOrNull { it.second } ?: 0.0,
         )
+    }
+
+    /** Totals per record week (Sat–Fri or Mon–Sun), plus a 7-day rolling peak when it exceeds any record week (bridge / cutover). */
+    internal fun weekStepObservations(sorted: List<LedgerDay>): List<Pair<LocalDate, Double>> {
+        val weeks = LinkedHashMap<LocalDate, Double>()
+        for (d in sorted) {
+            val ws = ChallengeGenerator.statWeekStartFor(d.date)
+            weeks[ws] = (weeks[ws] ?: 0.0) + d.steps
+        }
+        val stat = weeks.entries.sortedBy { it.key }.map { it.key to it.value }
+        val roll = bestRolling7ConsecutiveDays(sorted) ?: return stat
+        val statMax = stat.maxOfOrNull { it.second } ?: 0.0
+        if (roll.second <= statMax) return stat
+        return stat + roll
+    }
+
+    /**
+     * The highest step total over 7 consecutive calendar days that each have a ledger row.
+     * The returned date is the last day of that window (when the feat is considered earned).
+     */
+    internal fun bestRolling7ConsecutiveDays(sorted: List<LedgerDay>): Pair<LocalDate, Double>? {
+        if (sorted.size < 7) return null
+        val byDate = sorted.associate { it.date to it.steps.toDouble() }
+        var best = 0.0
+        var bestEnd: LocalDate? = null
+        for (end in sorted.map { it.date }) {
+            val start = end.minusDays(6)
+            var sum = 0.0
+            var d = start
+            var complete = true
+            while (!d.isAfter(end)) {
+                val steps = byDate[d]
+                if (steps == null) {
+                    complete = false
+                    break
+                }
+                sum += steps
+                d = d.plusDays(1)
+            }
+            if (complete && sum > best) {
+                best = sum
+                bestEnd = end
+            }
+        }
+        return bestEnd?.let { it to best }
     }
 
     private fun walk(ladder: FeatLadder, observations: List<Pair<LocalDate, Double>>, out: MutableList<FeatRecord>): Int {

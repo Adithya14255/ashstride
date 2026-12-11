@@ -75,9 +75,27 @@ class FeatEngineTest {
         val s = FeatEngine.evaluate(days)
         assertTrue(s.has("feat_week_steps_100000"))
         assertFalse(s.has("feat_week_steps_120000"))
-        // The same days split across two weeks do not make a feat.
-        val split = (3..9).map { day(it, 15_000, 8.0) }
+        // Steps split across two stat weeks with a gap: no stat bucket and no full 7-day calendar window reaches 100k.
+        val split = listOf(0, 1, 2, 3, 7, 8, 9, 10).map { day(it, 15_000, 8.0) }
         assertFalse(FeatEngine.evaluate(split).has("feat_week_steps_100000"))
+    }
+
+    @Test
+    fun ironWeekInSevenStatDays() {
+        val days = (0..6).map { day(it, 20_000, 12.0) }
+        val s = FeatEngine.evaluate(days)
+        assertTrue(s.has("feat_week_steps_140000"))
+        assertFalse(s.has("feat_week_steps_170000"))
+    }
+
+    @Test
+    fun rollingSevenDaysCountsAcrossAWeekCutover() {
+        // Seven consecutive days spanning the bridge stub (Nov 25–Dec 1): stat weeks split the total; rolling 7 does not.
+        val base = LocalDate.of(2026, 11, 25)
+        val days = (0..6).map { LedgerDay(base.plusDays(it.toLong()), 20_000, 12.0, 10_000) }
+        val s = FeatEngine.evaluate(days)
+        assertTrue(s.has("feat_week_steps_140000"))
+        assertEquals(140_000.0, s.bestWeekSteps, 0.0)
     }
 
     @Test

@@ -2,12 +2,12 @@ package com.ashstride.app.ui
 
 import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.widget.AshWidgetProvider
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.db.ChallengeWeek
 import com.ashstride.app.data.db.Inventory
 import com.ashstride.app.data.db.MendLog
 import com.ashstride.app.data.db.XpEvent
-import com.ashstride.app.data.seed.Seeder
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
@@ -17,6 +17,8 @@ import com.ashstride.app.domain.ChallengeCodec
 import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeTier
 import com.ashstride.app.domain.FeatEngine
+import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.FeatSummary
 import com.ashstride.app.domain.HonorRules
 import com.ashstride.app.domain.JourneyEngine
@@ -50,6 +52,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -83,6 +86,8 @@ class AppModel(private val app: AshstrideApp) {
         db.dayDao().observeAll().map { rows -> rows.toLedger() }.flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    /** When steps were last read from Health Connect successfully (null before the first sync). */
+    val lastSyncedAt: StateFlow<Long?> = prefs.lastSyncEpochMs.stateIn(scope, SharingStarted.Eagerly, null)
     val goal: StateFlow<Int> = prefs.goalFlow.stateIn(scope, SharingStarted.Eagerly, SyncPrefs.DEFAULT_GOAL)
 
     val inventory: StateFlow<Inventory> =
@@ -93,6 +98,16 @@ class AppModel(private val app: AshstrideApp) {
         combine(ledger, _today, db.xpDao().observeTotal()) { l, t, x ->
             if (l.isEmpty()) null else Progress.compute(l, t, x)
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** The star the player picked as their indicator, or -1 for "always the newest unlocked". */
+    val indicator: StateFlow<Int> = uiPrefs.indicatorFlow.stateIn(scope, SharingStarted.Eagerly, UiPrefs.AUTO_STAR)
+
+    /** The streak star as the player wants to see it: their chosen star if it is unlocked, else the newest one. */
+    val flame: StateFlow<FlameInfo?> =
+        combine(snapshot, indicator) { s, pick -> s?.let { FlameEngine.withChoice(it.flame, pick) } }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun setIndicator(star: Int) = uiPrefs.setIndicator(star)
 
     val stats: StateFlow<StatsSummary?> =
         combine(ledger, _today) { l, t -> if (l.isEmpty()) null else StatsEngine.summarize(l, t) }
@@ -195,12 +210,42 @@ class AppModel(private val app: AshstrideApp) {
         _celebrations.value = _celebrations.value.drop(1)
     }
 
+    /** True while the app is on screen; set by MainActivity. */
+    @Volatile var inForeground = false
+
+    private var lastSyncAt = 0L
+
+    /** Reads new steps from Health Connect now, at most every 20 seconds. */
+    fun syncNow() {
+        val now = System.currentTimeMillis()
+        if (now - lastSyncAt < 20_000) return
+        lastSyncAt = now
+        scope.launch {
+            try {
+                app.healthSync.sync()
+            } catch (e: Exception) {
+                // The next tick tries again.
+            }
+        }
+    }
+
     init {
-        scope.launch(Dispatchers.IO) { Seeder.seedIfEmpty(app, db) }
         scope.launch {
             while (true) {
                 delay(60_000)
                 refreshToday()
+                if (inForeground) syncNow()
+            }
+        }
+        // The home-screen widget follows the data: redraw it a moment after any change to the ledger or the date.
+        scope.launch {
+            combine(ledger, _today) { l, t -> l to t }.collectLatest {
+                delay(1_500)
+                try {
+                    AshWidgetProvider.refresh(app)
+                } catch (e: Exception) {
+                    // Decoration; the 15-minute job redraws it anyway.
+                }
             }
         }
         // Settle finished weeks and open this week's cards whenever the ledger, the step buckets or the date change.
@@ -438,7 +483,9 @@ class AppModel(private val app: AshstrideApp) {
             uiPrefs.setSeenLevel(level)
         }
 
-        val stage = s.flame.stage
+        // "Stage" here is the newest star unlocked (0..13). Older installs stored streak/5, which is never below it, so the
+        // first run after the star cycle arrives only lowers the mark, silently.
+        val stage = s.flame.star
         val seenStage = seen.stage
         if (seenStage == null) {
             uiPrefs.setSeenStage(stage)

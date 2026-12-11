@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -182,8 +184,25 @@ fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp =
         }
         Text(
             "${level.level}",
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = (sz * 0.27f).sp, lineHeight = (sz * 0.3f).sp),
-            modifier = Modifier.padding(bottom = (sz * 0.06f).dp),
+            color = com.ashstride.app.ui.theme.Sky.Bright,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = (sz * 0.30f).sp,
+                lineHeight = (sz * 0.32f).sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            modifier = Modifier
+                .padding(bottom = (sz * 0.06f).dp)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(color.copy(alpha = 0.45f), Color.Transparent),
+                            center = center,
+                            radius = size.minDimension * 0.55f,
+                        ),
+                        center = center,
+                        radius = size.minDimension * 0.55f,
+                    )
+                },
         )
     }
 }

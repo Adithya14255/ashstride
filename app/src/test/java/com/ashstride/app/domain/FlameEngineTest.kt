@@ -2,6 +2,7 @@ package com.ashstride.app.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,52 +18,80 @@ class FlameEngineTest {
     }
 
     @Test
-    fun bandsMatchTheSpec() {
-        assertEquals(FlameLook.ASH_GREY, FlameEngine.info(0, false).look)
-        assertEquals(FlameLook.ASH_GREY, FlameEngine.info(4, false).look)
-        assertEquals(FlameLook.RED, FlameEngine.info(5, false).look)
-        assertEquals(FlameLook.DEEP_ORANGE, FlameEngine.info(10, false).look)
-        assertEquals(FlameLook.GOLD, FlameEngine.info(25, false).look)
-        assertEquals(FlameLook.WHITE_HOT, FlameEngine.info(35, false).look)
-        assertEquals(FlameLook.PALE_BLUE, FlameEngine.info(40, false).look)
-        assertEquals(FlameLook.EMERALD, FlameEngine.info(60, false).look)
-        assertEquals(FlameLook.VIOLET, FlameEngine.info(70, false).look)
-        assertEquals(FlameLook.MAGENTA, FlameEngine.info(80, false).look)
-        assertEquals(FlameLook.CRIMSON_GOLD, FlameEngine.info(90, false).look)
-        assertEquals(FlameLook.GOLDEN_WHITE, FlameEngine.info(95, false).look)
-        assertEquals(FlameLook.GOLDEN_WHITE, FlameEngine.info(99, false).look)
+    fun aNewStarEveryTenDaysUpToTheBlackHole() {
+        assertEquals(0, FlameEngine.autoStar(0))   // Protostar
+        assertEquals(0, FlameEngine.autoStar(9))
+        assertEquals(1, FlameEngine.autoStar(10))  // Brown Dwarf
+        assertEquals(4, FlameEngine.autoStar(49))  // Blue Giant
+        assertEquals(6, FlameEngine.autoStar(60))  // Supernova
+        assertEquals(8, FlameEngine.autoStar(89))  // Pulsar
+        assertEquals(9, FlameEngine.autoStar(90))  // Black hole: Collapse
+        assertEquals(0, FlameEngine.autoStar(-5))
+        assertEquals(9, FlameEngine.tierFor(95))
+        assertEquals(3, FlameEngine.tierFor(30))
     }
 
     @Test
-    fun solarFromHundredWithAnExtraLayerEveryFiveDays() {
-        assertEquals(FlameLook.SOLAR, FlameEngine.info(100, false).look)
-        assertEquals(0, FlameEngine.info(100, false).solarLayers)
-        assertEquals(0, FlameEngine.info(104, false).solarLayers)
-        assertEquals(1, FlameEngine.info(105, false).solarLayers)
-        assertEquals(3, FlameEngine.info(118, false).solarLayers)
-        assertEquals(FlameLook.SOLAR, FlameEngine.info(199, false).look)
-        assertEquals(0, FlameEngine.info(99, false).solarLayers)
+    fun blackHoleFormsUnlockOnTheirDays() {
+        assertEquals(0, FlameEngine.formsUnlocked(89))
+        assertEquals(1, FlameEngine.formsUnlocked(90))
+        assertEquals(2, FlameEngine.formsUnlocked(100))
+        assertEquals(2, FlameEngine.formsUnlocked(129))
+        assertEquals(2, FlameEngine.formsUnlocked(169))
+        assertEquals(3, FlameEngine.formsUnlocked(170))
+        assertEquals(3, FlameEngine.formsUnlocked(249))
+        assertEquals(4, FlameEngine.formsUnlocked(250))
+        assertEquals(5, FlameEngine.formsUnlocked(365))
+        assertEquals(13, FlameEngine.autoStar(365))
+        assertEquals(11, FlameEngine.autoStar(199)) // forms 1-3 unlocked (Collapse, V723 Mon, Sagittarius A*)
     }
 
     @Test
-    fun prismaticCycleFromTwoHundred() {
-        val at200 = FlameEngine.info(200, false)
-        assertEquals(FlameLook.PRISMATIC, at200.look)
-        assertEquals(0, at200.hueShiftDegrees)
-        // One colour for each 20-day stage: red, yellow, green, cyan, blue, magenta, then round again.
-        assertEquals(0, FlameEngine.info(219, false).hueShiftDegrees)
-        assertEquals(60, FlameEngine.info(220, false).hueShiftDegrees)
-        assertEquals(120, FlameEngine.info(240, false).hueShiftDegrees)
-        assertEquals(240, FlameEngine.info(299, false).hueShiftDegrees)
-        assertEquals(300, FlameEngine.info(300, false).hueShiftDegrees)
-        assertEquals(0, FlameEngine.info(320, false).hueShiftDegrees)
-        assertEquals(60, FlameEngine.info(340, false).hueShiftDegrees)
-        assertEquals(0, FlameEngine.info(199, false).hueShiftDegrees)
-        assertTrue(FlameEngine.info(251, false).solarLayers > FlameEngine.info(200, false).solarLayers)
+    fun unlockDaysAreStrictlyIncreasing() {
+        for (s in 1 until FlameEngine.STAR_COUNT) {
+            assertTrue(FlameEngine.starUnlockDay(s) > FlameEngine.starUnlockDay(s - 1))
+        }
+        assertEquals(0, FlameEngine.starUnlockDay(0))
+        assertEquals(80, FlameEngine.starUnlockDay(8))
+        assertEquals(90, FlameEngine.starUnlockDay(9))
+        assertEquals(365, FlameEngine.starUnlockDay(13))
     }
 
     @Test
-    fun flameGrowsSlightlyEveryDay() {
+    fun choiceMustBeUnlockedOtherwiseTheNewestStarShows() {
+        assertEquals(2, FlameEngine.info(118, false, choice = 2).star) // an old star is fine
+        assertEquals(10, FlameEngine.info(118, false).star)            // auto: V723 Mon
+        assertEquals(10, FlameEngine.info(118, false, choice = 12).star) // M87* is still locked
+        assertEquals(10, FlameEngine.info(118, false, choice = -1).star)
+        assertEquals(9, FlameEngine.info(118, false, choice = 9).star)
+        val live = FlameEngine.info(118, true)
+        assertEquals(1, FlameEngine.withChoice(live, 1).star)
+        assertTrue(FlameEngine.withChoice(live, 1).hasMendSeam)
+        assertEquals(10, FlameEngine.withChoice(live, 13).star)
+    }
+
+    @Test
+    fun unlockedStarsAndTheNextOne() {
+        assertEquals(listOf(0, 1, 2), FlameEngine.unlockedStars(25))
+        assertEquals(11, FlameEngine.unlockedStars(130).size) // nine stars plus two black hole forms
+        assertEquals(1 to 4, FlameEngine.nextUnlock(6))
+        assertEquals(9 to 1, FlameEngine.nextUnlock(89))
+        assertEquals(10 to 10, FlameEngine.nextUnlock(90))
+        assertEquals(13 to 1, FlameEngine.nextUnlock(364))
+        assertNull(FlameEngine.nextUnlock(365))
+    }
+
+    @Test
+    fun starGrowsAcrossItsSpanAndIsFullGrownOnceOvertaken() {
+        assertEquals(0f, FlameEngine.heatFor(10, 1), 0.0001f)
+        assertEquals(0.5f, FlameEngine.heatFor(15, 1), 0.0001f)
+        assertEquals(1f, FlameEngine.heatFor(30, 1), 0.0001f)
+        assertEquals(0.5f, FlameEngine.heatFor(135, 10), 0.0001f) // V723 Mon spans days 100 to 169
+        assertEquals(1f, FlameEngine.heatFor(400, 13), 0.0001f)
+    }
+
+    @Test
+    fun streakDaysGrowTheStarSlightlyEveryDay() {
         assertEquals(0f, FlameEngine.info(10, false).growth, 0.0001f)
         assertEquals(0.5f, FlameEngine.info(12, false).growth, 0.0001f)
         assertEquals(1f, FlameEngine.info(14, false).growth, 0.0001f)
@@ -74,23 +103,5 @@ class FlameEngineTest {
     fun mendSeamFollowsTheRun() {
         assertTrue(FlameEngine.info(251, true).hasMendSeam)
         assertFalse(FlameEngine.info(118, false).hasMendSeam)
-    }
-
-    @Test
-    fun singularityStagesAndDaysToTheNextColour() {
-        assertEquals(-1, FlameEngine.singularityStageIndex(89))
-        assertEquals(0, FlameEngine.singularityStageIndex(90))
-        assertEquals(0, FlameEngine.singularityStageIndex(99))
-        assertEquals(1, FlameEngine.singularityStageIndex(100))
-        assertEquals(1, FlameEngine.singularityStageIndex(199))
-        assertEquals(2, FlameEngine.singularityStageIndex(200))
-        assertEquals(6, FlameEngine.singularityStageIndex(291)) // Sapphire, days 280 to 299
-        assertEquals(7, FlameEngine.singularityStageIndex(300))
-        assertEquals(2, FlameEngine.singularityStageIndex(320)) // the six colours start again
-        assertEquals(null, FlameEngine.singularityDaysToNext(50))
-        assertEquals(10, FlameEngine.singularityDaysToNext(90))
-        assertEquals(1, FlameEngine.singularityDaysToNext(199))
-        assertEquals(20, FlameEngine.singularityDaysToNext(200))
-        assertEquals(9, FlameEngine.singularityDaysToNext(291))
     }
 }

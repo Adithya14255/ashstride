@@ -29,8 +29,8 @@ object RewardRules {
         DistanceReward(5_000, 3, "Five thousand kilometres"),
         DistanceReward(7_600, 2, "Lastlight Pass"),
         DistanceReward(9_800, 2, "Foot of the Sunward Stair"),
-        DistanceReward(11_400, 3, "The Last Shrine"),
-        DistanceReward(12_000, 3, "The First Flame"),
+        DistanceReward(11_400, 3, "The Last Observatory"),
+        DistanceReward(12_000, 3, "The First Star"),
     )
 
     fun streakShards(milestone: Int, variant: BadgeVariant): Int {

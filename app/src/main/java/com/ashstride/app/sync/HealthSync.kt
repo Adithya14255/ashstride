@@ -18,6 +18,7 @@ import com.ashstride.app.data.db.AshDatabase
 import com.ashstride.app.data.db.StepBucket
 import com.ashstride.app.domain.ChallengeGenerator
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -44,7 +45,18 @@ private const val SOURCE_LOOKBACK_DAYS = 14L
 class HealthSync(private val context: Context, private val db: AshDatabase) {
     private val prefs = SyncPrefs(context)
 
-    suspend fun sync(background: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+    private val syncLock = kotlinx.coroutines.sync.Mutex()
+
+    /** Only one sync runs at a time (app, 15-minute job and 30-minute job may all ask). */
+    suspend fun sync(background: Boolean = false): SyncResult =
+        syncLock.withLock {
+            val result = syncInner(background)
+            // Keep the outcome so Settings can show why the app is not updating, instead of failing silently.
+            try { prefs.saveResult(result.describe(background), System.currentTimeMillis()) } catch (e: Exception) { /* best effort */ }
+            result
+        }
+
+    private suspend fun syncInner(background: Boolean): SyncResult = withContext(Dispatchers.IO) {
         try {
             val status = HealthConnectClient.getSdkStatus(context)
             if (status != HealthConnectClient.SDK_AVAILABLE) {
@@ -79,7 +91,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             var fullResync = oldToken == null || distanceSourceChanged
             val changed = mutableSetOf<LocalDate>()
             var deletionSeen = false
-            if (oldToken != null) {
+            if (oldToken != null) try {
                 var token: String = oldToken
                 loop@ while (true) {
                     val resp = client.getChanges(token)
@@ -95,6 +107,13 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
                     token = resp.nextChangesToken
                     if (!resp.hasMore) break@loop
                 }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // A token Health Connect no longer accepts (after an OS or Health Connect update, say) must not wedge sync for
+                // good: forget what the changes said and re-read the whole window once, which also takes a fresh token.
+                fullResync = true
+                changed.clear()
+                deletionSeen = false
             }
 
             val lastSyncDate = prefs.lastSyncDate()?.let(LocalDate::parse)

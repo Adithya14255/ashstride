@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 enum class Tab(val label: String, val glyph: NavGlyph) {
     HOME("Home", NavGlyph.HOME),
     STREAK("Streak", NavGlyph.STREAK),
-    SHRINE("Shrine", NavGlyph.SHRINE),
+    SHRINE("Observatory", NavGlyph.SHRINE),
     JOURNEY("Journey", NavGlyph.JOURNEY),
     PROFILE("Profile", NavGlyph.PROFILE),
 }
@@ -42,9 +42,9 @@ enum class Tab(val label: String, val glyph: NavGlyph) {
 enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS }
 
 @Composable
-fun AppRoot(app: AshstrideApp) {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    var sub by rememberSaveable { mutableStateOf(SubScreen.NONE) }
+fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE) {
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
+    var sub by rememberSaveable { mutableStateOf(initialSub) }
     var tierTab by rememberSaveable { mutableStateOf(0) }
     val openTierMap: (Int) -> Unit = { which -> tierTab = which; sub = SubScreen.TIERS }
     var showGoal by remember { mutableStateOf(false) }

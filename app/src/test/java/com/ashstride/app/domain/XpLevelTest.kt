@@ -185,7 +185,7 @@ class XpLevelTest {
     // ---- The imported history -------------------------------------------------------------
 
     @Test
-    fun importedHistoryLandsInParagonAroundLevel82() {
+    fun importedHistoryLandsInCelestialAroundLevel82() {
         val snap = Progress.compute(TestData.seed(), TODAY)
         assertEquals(90_133L, snap.xp.total)
         assertTrue("level was ${snap.level.level}", snap.level.level in 80..85)
@@ -193,14 +193,14 @@ class XpLevelTest {
         assertEquals(Tier.PARAGON, snap.level.tier)
         assertEquals(89_829L + 304L, snap.xp.total)
         assertEquals(304L, snap.level.xpIntoLevel)
-        assertEquals("Paragon", snap.level.rankTitle)
+        assertEquals("Celestial", snap.level.rankTitle)
     }
 
     @Test
     fun snapshotMatchesTheIndividualEngines() {
         val snap = Progress.compute(TestData.seed(), TODAY)
         assertEquals(118, snap.streak.total)
-        assertEquals(FlameLook.SOLAR, snap.flame.look)
+        assertEquals(10, snap.flame.star) // day 118: black hole form 2, V723 Mon
         assertEquals(LocalDate.parse("2026-01-24"), snap.badges.first { it.badgeId == "streak_100" }.date)
     }
 }

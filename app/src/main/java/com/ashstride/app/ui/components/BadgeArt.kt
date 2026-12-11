@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -159,7 +159,7 @@ fun BadgeArt(
                 glyph,
                 color = if (locked) Smoke else Parchment,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = DisplaySerif,
                     fontWeight = FontWeight.Bold,
                     fontSize = (sz * 0.25f).sp,
                     lineHeight = (sz * 0.28f).sp,

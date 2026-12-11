@@ -22,7 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -31,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Sky
@@ -67,7 +70,10 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     val inventory by model.inventory.collectAsStateWithLifecycle()
 
     var month by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
-    var yearView by remember { mutableStateOf(false) }
+    // 0 = the star chart of the month, 1 = an ordinary calendar of it, 2 = the year's sky.
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var monthMode by rememberSaveable { mutableIntStateOf(0) }
+    val yearView = mode == 2
     var selected by remember { mutableStateOf<LocalDate?>(null) }
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
     val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
@@ -98,8 +104,11 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 )
                 TrackedLabel(
                     "Menders ${inventory.menders} / ${MenderRules.MAX_MENDERS}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
-                    size = 11.sp,
-                    spacing = 1.6.sp,
+                    size = 10.sp,
+                    spacing = 1.4.sp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
         }
@@ -108,38 +117,40 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
 
         // Month or year.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            ModeLabel("Month", !yearView) { yearView = false }
-            Spacer(Modifier.width(28.dp))
-            ModeLabel("Year", yearView) { yearView = true }
+            ModeLabel("Sky", mode == 0) { mode = 0; monthMode = 0 }
+            Spacer(Modifier.width(24.dp))
+            ModeLabel("Calendar", mode == 1) { mode = 1; monthMode = 1 }
+            Spacer(Modifier.width(24.dp))
+            ModeLabel("Year", mode == 2) { mode = 2 }
         }
 
         if (!yearView) {
             val beast = Constellations.forMonth(month.monthValue)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Arrow("<", enabled = month.year > firstYear || month.monthValue > 1 && month.year == firstYear) { month = month.minusMonths(1) }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     SerifNumber(
-                        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()).format(month).uppercase(),
-                        22.sp,
+                        DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()).format(month).uppercase(),
+                        20.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
                     )
-                    Text(
-                        "${beast.latin}  -  ${beast.name}",
-                        color = Sky.Dust,
-                        fontFamily = FontFamily.Serif,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 16.sp,
-                    )
+                    SkyLore("${beast.latin}  ·  ${beast.name}", color = Sky.Dust, textAlign = TextAlign.Center, maxLines = 2)
                 }
                 Arrow(">", enabled = month.isBefore(YearMonth.from(today))) { month = month.plusMonths(1) }
             }
 
-            BeastChart(
-                month = month,
-                byDate = byDate,
-                today = today,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                onDay = { selected = it },
-            )
+            if (mode == 1) {
+                MonthCalendar(month, ledger, byDate, today, Modifier.fillMaxWidth(), onDay = { selected = it })
+            } else {
+                BeastChart(
+                    month = month,
+                    byDate = byDate,
+                    today = today,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    onDay = { selected = it },
+                )
+            }
 
             val stars = remember(month, byDate, today) { StarChart.stars(month, byDate, today) }
             Text(
@@ -149,9 +160,10 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Legend()
+            if (mode != 1) Legend()
             Text(
-                "Tap a star to see the day or mend it. Bigger stars mean more steps.",
+                if (mode == 1) "Tap a day to see it or mend it. A dashed gold ring marks a missed day a Mender can still repair."
+                else "Tap a star to see the day or mend it. Bigger stars mean more steps.",
                 color = Sky.Muted,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -168,7 +180,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 byDate = byDate,
                 today = today,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                onMonth = { month = it; yearView = false },
+                onMonth = { month = it; mode = monthMode },
             )
             Text(
                 "Tap a month to open its chart.",
@@ -225,7 +237,7 @@ private fun Arrow(glyph: String, enabled: Boolean, onClick: () -> Unit) {
         glyph,
         color = if (enabled) Sky.Dust else Sky.Muted.copy(alpha = 0.3f),
         fontSize = 24.sp,
-        fontFamily = FontFamily.Serif,
+        fontFamily = DisplaySerif,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .size(48.dp)
@@ -302,7 +314,7 @@ private fun DayDialog(
                     )
                     if (menders <= 0) {
                         Text(
-                            "You have no Menders. Win Hard or Legendary trials at the Shrine to earn shards: three shards forge a Mender.",
+                            "You have no Menders. Win Hard or Legendary vigils at the Observatory to earn shards: three shards forge a Mender.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

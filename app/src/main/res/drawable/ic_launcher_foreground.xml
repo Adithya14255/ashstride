@@ -1,32 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#33FF8A1F" android:pathData="M54.00,22.10 L72.73,51.10 L62.64,87.64 L45.36,87.64 L35.27,51.10 Z" />
-    <path android:fillColor="#EFA244" android:pathData="M54.19,29.22 L49.04,38.98 L48.43,45.36 L51.50,48.81 Z" />
-    <path android:fillColor="#BF722B" android:pathData="M54.19,29.22 L51.50,48.81 L58.03,42.05 Z" />
-    <path android:fillColor="#974B17" android:pathData="M58.03,42.05 L50.12,58.42 L51.50,48.81 Z" />
-    <path android:fillColor="#D78A38" android:pathData="M50.12,58.42 L44.44,51.12 L48.43,45.36 L51.50,48.81 Z" />
-    <path android:fillColor="#FBAE4A" android:pathData="M44.44,51.12 L44.82,41.67 L48.43,45.36 Z" />
-    <path android:fillColor="#F8AB49" android:pathData="M59.34,25.77 L56.57,32.30 L58.57,32.07 Z" />
-    <path android:fillColor="#AF6223" android:pathData="M59.34,25.77 L58.57,32.07 L59.49,37.29 Z" />
-    <path android:fillColor="#8D4112" android:pathData="M56.57,32.30 L59.49,37.29 L58.57,32.07 Z" />
-    <path android:fillColor="#FCAF4B" android:pathData="M40.21,52.50 L51.73,63.56 L46.28,62.03 Z" />
-    <path android:fillColor="#AC6022" android:pathData="M51.73,63.56 L51.50,76.09 L46.28,62.03 Z" />
-    <path android:fillColor="#914514" android:pathData="M51.50,76.09 L40.90,64.18 L46.28,62.03 Z" />
-    <path android:fillColor="#D98D39" android:pathData="M40.90,64.18 L40.21,52.50 L46.28,62.03 Z" />
-    <path android:fillColor="#F1A446" android:pathData="M60.72,44.20 L54.42,57.11 L57.80,61.64 L60.42,54.96 Z" />
-    <path android:fillColor="#CC7F32" android:pathData="M60.72,44.20 L60.42,54.96 L63.79,55.73 L67.71,53.43 Z" />
-    <path android:fillColor="#A85C20" android:pathData="M67.71,53.43 L63.79,55.73 L63.33,59.19 L67.79,64.56 Z" />
-    <path android:fillColor="#9B4F19" android:pathData="M67.79,64.56 L63.33,59.19 L59.72,63.26 L56.27,76.24 Z" />
-    <path android:fillColor="#C3762D" android:pathData="M59.72,63.26 L56.42,65.95 L56.27,76.24 Z" />
-    <path android:fillColor="#EB9E42" android:pathData="M43.21,73.40 L53.96,82.92 L53.96,78.93 Z" />
-    <path android:fillColor="#A85C20" android:pathData="M53.96,78.93 L53.96,82.92 L64.87,73.40 Z" />
-    <path android:strokeColor="#FFD9A0" android:strokeWidth="0.7" android:strokeLineJoin="round" android:pathData="M54.19,29.22 L58.03,42.05 L50.12,58.42 L44.44,51.12 L44.82,41.67 L48.43,45.36 L49.04,38.98 Z" />
-    <path android:strokeColor="#FFD9A0" android:strokeWidth="0.7" android:strokeLineJoin="round" android:pathData="M59.34,25.77 L59.49,37.29 L56.57,32.30 Z" />
-    <path android:strokeColor="#FFD9A0" android:strokeWidth="0.7" android:strokeLineJoin="round" android:pathData="M40.21,52.50 L51.73,63.56 L51.50,76.09 L40.90,64.18 Z" />
-    <path android:strokeColor="#FFD9A0" android:strokeWidth="0.7" android:strokeLineJoin="round" android:pathData="M60.72,44.20 L67.71,53.43 L67.79,64.56 L56.27,76.24 L56.42,65.95 L59.72,63.26 L63.33,59.19 L63.79,55.73 L60.42,54.96 L57.80,61.64 L54.42,57.11 Z" />
-    <path android:strokeColor="#FFD9A0" android:strokeWidth="0.7" android:strokeLineJoin="round" android:pathData="M43.21,73.40 L53.96,82.92 L64.87,73.40 L53.96,78.93 Z" />
+    <!-- Soft glow round the hole -->
+    <path android:pathData="M20,54a34,34 0 1,0 68,0a34,34 0 1,0 -68,0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="34">
+                <item android:offset="0.35" android:color="#66FF9A30" />
+                <item android:offset="1" android:color="#00FF9A30" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-10">
+        <!-- Far half of the accretion disk, behind the hole -->
+        <group
+            android:pivotX="54"
+            android:pivotY="54"
+            android:scaleY="0.36">
+            <clip-path android:pathData="M0,0H108V55H0Z" />
+            <path
+                android:fillType="evenOdd"
+                android:pathData="M22,54a32,32 0 1,0 64,0a32,32 0 1,0 -64,0Z M36.2,54a17.8,17.8 0 1,1 35.6,0a17.8,17.8 0 1,1 -35.6,0Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="radial"
+                        android:centerX="54"
+                        android:centerY="54"
+                        android:gradientRadius="32">
+                        <item android:offset="0" android:color="#FFFFFFFF" />
+                        <item android:offset="0.56" android:color="#FFFFFFFF" />
+                        <item android:offset="0.66" android:color="#FFFFE6AE" />
+                        <item android:offset="0.80" android:color="#FFFFA030" />
+                        <item android:offset="0.93" android:color="#FFD2461C" />
+                        <item android:offset="1" android:color="#00A02A18" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
+    <!-- The hole: dark body with a lit rim, and the far side of the disk bent over the top and under the bottom -->
+    <path android:fillColor="#000000" android:pathData="M37.8,54a16.2,16.2 0 1,0 32.4,0a16.2,16.2 0 1,0 -32.4,0Z" />
+    <path
+        android:strokeColor="#FFFFE9BC"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M38.6,49A16.2,16.2 0 0 1 69.4,49" />
+    <path
+        android:strokeColor="#99FFB347"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M68.3,61.6A16.2,16.2 0 0 1 39.7,61.6" />
+    <path
+        android:strokeColor="#CCFFD79A"
+        android:strokeWidth="0.9"
+        android:pathData="M37.8,54a16.2,16.2 0 1,0 32.4,0a16.2,16.2 0 1,0 -32.4,0Z" />
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-10">
+        <!-- Near half of the disk, in front of the hole -->
+        <group
+            android:pivotX="54"
+            android:pivotY="54"
+            android:scaleY="0.36">
+            <clip-path android:pathData="M0,53H108V108H0Z" />
+            <path
+                android:fillType="evenOdd"
+                android:pathData="M22,54a32,32 0 1,0 64,0a32,32 0 1,0 -64,0Z M36.2,54a17.8,17.8 0 1,1 35.6,0a17.8,17.8 0 1,1 -35.6,0Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="radial"
+                        android:centerX="54"
+                        android:centerY="54"
+                        android:gradientRadius="32">
+                        <item android:offset="0" android:color="#FFFFFFFF" />
+                        <item android:offset="0.56" android:color="#FFFFFFFF" />
+                        <item android:offset="0.66" android:color="#FFFFE6AE" />
+                        <item android:offset="0.80" android:color="#FFFFA030" />
+                        <item android:offset="0.93" android:color="#FFD2461C" />
+                        <item android:offset="1" android:color="#00A02A18" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
 </vector>

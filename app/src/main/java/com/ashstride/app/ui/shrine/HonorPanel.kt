@@ -118,7 +118,7 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
             }
         }
         Text(
-            "A feat counts whenever it happens, trial week or not. The first time earns a badge and full honor; repeating it pays half as much each time, down to a fixed minimum.",
+            "A feat counts whenever it happens, vigil week or not. The first time earns a badge and full honor; repeating it pays half as much each time, down to a fixed minimum.",
             style = MaterialTheme.typography.bodySmall,
             color = Sky.Muted,
         )

@@ -15,6 +15,8 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val app = applicationContext as AshstrideApp
         try {
+            // Pull fresh steps first: without this the widget only redrew what the 30-minute sync had already stored.
+            app.healthSync.sync(background = true)
             NotificationEngine.run(app)
             AshWidgetProvider.refresh(app)
         } catch (e: Exception) {

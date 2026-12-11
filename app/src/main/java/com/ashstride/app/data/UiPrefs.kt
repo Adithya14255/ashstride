@@ -35,6 +35,12 @@ class UiPrefs(private val context: Context) {
     private val offersVersionKey = intPreferencesKey("offers_version")
     private val rewardsBaselinedKey = booleanPreferencesKey("rewards_baselined")
     private val seenFeatsKey = stringSetPreferencesKey("seen_feats")
+    private val indicatorKey = intPreferencesKey("indicator_star")
+
+    /** The star the player chose to show as their indicator (index into the sixteen), or -1 for "always the newest unlocked". */
+    val indicatorFlow: Flow<Int> = context.uiStore.data.map { it[indicatorKey] ?: AUTO_STAR }
+    suspend fun indicator(): Int = context.uiStore.data.first()[indicatorKey] ?: AUTO_STAR
+    suspend fun setIndicator(star: Int) { context.uiStore.edit { it[indicatorKey] = star } }
 
     val nameFlow: Flow<String> = context.uiStore.data.map { it[nameKey] ?: DEFAULT_NAME }
     val titleFlow: Flow<String?> = context.uiStore.data.map { it[titleKey] }
@@ -75,6 +81,7 @@ class UiPrefs(private val context: Context) {
     suspend fun setSeenResolved(v: Long) { context.uiStore.edit { it[seenResolvedKey] = v } }
 
     companion object {
+        const val AUTO_STAR = -1
         const val DEFAULT_NAME = "Wanderer"
         const val SHOWCASE_SIZE = 3
     }

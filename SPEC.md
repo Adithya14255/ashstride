@@ -1,15 +1,15 @@
-# Ashstride - product spec (v1.0, locked)
+# Astride - product spec (v1.1; formerly Ashstride)
 
 Android step-tracking game for one person (OnePlus 12, OxygenOS). Offline, no account, no ads, no cloud.
 A traveler walks out of the ashes toward a far destination; every step feeds the fire.
 
 ## 1. Stack
 Kotlin, Jetpack Compose (Material 3), Room, WorkManager, DataStore, Health Connect client, home-screen widget (plain RemoteViews; Glance was dropped in Session 6, see PROJECT_STATE).
-minSdk 29, targetSdk 35. Debug-signed APK built by GitHub Actions. All art (flame, emblems, badges) is drawn in code: no image assets.
+minSdk 29, targetSdk 35. Debug-signed APK built by GitHub Actions. All art (stars, emblems, badges) is drawn in code: no image assets.
 
 ## 2. Data and architecture
 - **Ledger** (`day_entry`): one row per date: steps, distanceKm, source (IMPORTED | HEALTH_CONNECT), goal that applied that day, mended flag.
-- Seeded once from `assets/seed_steps.json` (505 days, 2025-07-04 to 2026-11-20, 6,406,335 steps, 4,932 km). Seeded rows use goal 10,000.
+- New installs start with an empty ledger until Health Connect sync or a backup/CSV import. The reference history lives only under `app/src/test/resources/seed_steps.json` for unit tests (505 days, 2025-07-04 to 2026-11-20).
 - Streaks, XP, levels, badges are **computed from the ledger + event tables**, never kept as counters, so mends and imports can never leave them inconsistent. Badge evaluation is idempotent.
 - Pure-Kotlin `domain` package (StreakEngine, XpEngine, ChallengeGenerator, BadgeEvaluator) with unit tests. UI never contains rules.
 - Health Connect: read steps + distance via aggregate API (it de-duplicates across sources); manual-entry records are excluded. Sync via WorkManager + change tokens. Needs history permission for data older than 30 days and a permission-rationale screen.
@@ -23,18 +23,21 @@ XP and rewards scale by goal / 10,000, clamped 0.5x to 2x. Weekly challenge targ
 
 ## 4. Levels, tiers, XP
 - XP sources: steps (1 XP per 100, max 30,000 steps counted per day, times goal multiplier); daily streak bonus; challenge XP (Easy 300, Medium 700, Hard 1,500, Legendary 3,000, times goal multiplier); badge XP.
-- Streak bonus per day = min(20 + 2 x flame stage, 60). Pure-streak days pay 100%, days that exist only because of a mend pay 60%.
+- Streak bonus per day = min(20 + 2 x stage, 60), where stage = Total streak / 5. Pure-streak days pay 100%, days that exist only because of a mend pay 60%.
 - Levels 1-100 then **Immortal: uncapped**, flat XP per level, new rank (aura) every 25 levels (Immortal I, II, III...).
 - Curve tuned in Session 2 so the imported history lands around **Lv 80-85** (Paragon). The exact landing level is printed before install.
 - Tiers: Wanderer 1-9, Pathfinder 10-19, Ranger 20-34, Trailblazer 35-49, Vanguard 50-64, Warden 65-79, Paragon 80-99, Immortal 100+.
 - Each tier has a drawn emblem that gains gems within the tier. Any earned badge can be equipped as the profile emblem.
 
-## 5. Streak and flame
+## 5. Streak and the star cycle
 - Two counters: **Pure** (natural days only) and **Total** (including mends). A day counts if steps >= that day's goal, or it is mended.
-- Flame is ten crystal tiers (see PROJECT_STATE Session 7): tier = stage / 2, a step every 5 days inside a tier.
-- Flame stage = Total streak / 5. New look every 5 days, plus slight daily growth so something changes every day.
-- Stages: 0-4 ash-grey smolder; 5-9 red; 10-14 deep orange; 15-19 orange; 20-24 amber; 25-29 gold; 30-34 yellow; 35-39 white-hot; 40-44 pale blue; 45-49 electric blue; 50-54 cyan; 55-59 teal; 60-64 emerald; 65-69 lime; 70-74 violet; 75-79 purple; 80-84 magenta; 85-89 rose; 90-94 crimson-gold; 95-99 golden-white; **100+ Solar** (sparks, +1 ring or layer every 5 days); 200+ prismatic cycle.
-- A run containing a mend shows a thin gold-thread seam on the flame.
+- The streak is shown as a **star** that evolves with the streak (the old flame was replaced in 0.9.0). Sixteen stars, drawn in code (`StarArt.kt`): nine tiers of stellar life, then tier 10, the **black hole cycle**, in seven forms.
+- Tiers, one every 10 days of Total streak: 1 Protostar (day 0), 2 Brown Dwarf (10), 3 Red Dwarf (20), 4 Yellow Dwarf (30), 5 Blue Giant (40), 6 Red Supergiant (50), 7 Supernova (60), 8 White Dwarf (70), 9 Pulsar / Neutron Star (80), 10 Black Hole (90).
+- Black hole forms, unlocked by longer streaks (0.9.2: five forms, each a lone black hole in the Kurzgesagt size-comparison style, no companions): Collapse (90), V723 Mon (100), Sagittarius A* (170), M87* (250), TON 618 (365). `FlameEngine.FORM_UNLOCK_DAYS` is the single source for these days. Each hole is the Interstellar / Gargantua look: a circular shadow and photon ring, a thin near-side disk crossing in front, and the far side of the disk gravitationally bent into a bright lobe over the top and a smaller lobe under the bottom, with long thin wings. Colour blends from white-hot at the photon ring to the form's colour at the rim. The forms differ in size, colour, how open the Home steps ring is, and M87*'s jet. Drawn as one filled annulus, not a stack of rings, so it stays renderable.
+- **Indicator:** every star you have unlocked stays yours. In Profile > Stars & ranks you pick which one represents you (Home, Shrine altar, profile card and export, widget, celebrations of the showcase). Default is "always the newest". A pick that is no longer unlocked (broken streak) falls back to the newest. Stored in `UiPrefs` (`indicator_star`, -1 = newest).
+- The newest star grows a little every day across its own span; older stars show fully grown. Within a tier the 5-day `stage` (Total / 5) still drives the daily streak bonus.
+- A celebration plays when a new star (or black hole form) unlocks. Stored mark = newest star index, 0..15.
+- A run containing a mend shows a thin gold ring orbiting the star.
 - Calendar heatmap with distinct marks for met, missed, mended. "At risk" evening alert (configurable time). Streak history and best run.
 - Milestone badges (7, 14, 30, 50, 100, 150, 200, 365...) in two variants: **Pure** (gold, full XP) and **Mended** (silver-stitched, about 60% XP). Existing milestones are granted retroactively at import with their real dates.
 
@@ -58,14 +61,14 @@ XP and rewards scale by goal / 10,000, clamped 0.5x to 2x. Weekly challenge targ
 - Placeholder premise: a wanderer walks out of the ashes toward a far destination. Route length is tuned so the imported 4,932 km lands partway along, not at the end.
 
 ## 9. Screens
-Home (ring, flame, XP bar, tier emblem), Streak (calendar + mend flow), Shrine (weekly cards), Journey, Badges, Stats (day-of-week, monthly, records, distance), Profile, Settings.
+Home (steps ring around the star, XP bar, tier emblem), Streak (calendar + mend flow), Shrine (weekly cards), Journey, Badges, Stats (day-of-week, monthly, records, distance), Profile, Settings.
 Profile (on-device only): name, generated avatar, earned titles, equipped emblem and aura, 3-badge showcase, career stats, optional export of a profile card image.
 
 ## 10. Notifications, widget, data
-At-risk alert, shrine-open (Saturday), milestone alerts, quiet hours. Home-screen widget (steps, goal ring, flame). CSV/JSON export and import, local backup. OxygenOS battery-optimization guide for reliable background sync.
+At-risk alert, shrine-open (Saturday), milestone alerts, quiet hours. Home-screen widget (steps, goal ring, star). CSV/JSON export and import, local backup. OxygenOS battery-optimization guide for reliable background sync.
 
 ## 11. Decisions log
-10k default goal, selectable | one challenge per week | mend floor 25% of goal | write-back off by default | unlimited mend look-back | name Ashstride | flame changes every 5 days | pure pays more than mended | no real-world comparison or percentile ranking | story framing with weekend shrine.
+10k default goal, selectable | one challenge per week | mend floor 25% of goal | write-back off by default | unlimited mend look-back | name Astride (renamed from Ashstride in 0.9.1; applicationId stays com.ashstride.app so data survives) | a new star every 10 days, black hole from day 90 | pure pays more than mended | no real-world comparison or percentile ranking | story framing with weekend shrine.
 
 ## 12. Build plan
 1 skeleton + seed + CI (done) | 2 rules engine + tests (done) | 3 Health Connect (done) |
@@ -75,7 +78,14 @@ At-risk alert, shrine-open (Saturday), milestone alerts, quiet hours. Home-scree
 
 ## 13. Session 8 additions (0.7.0)
 - Steps come from one primary Health Connect source only (chosen in Settings, default Auto = most steps in 14 days).
-- Tier map screen for flame tiers and rank tiers. Flame showcase on tap.
+- Tier map screen (now "Stars & ranks") for the star cycle and rank tiers. Star showcase on tap.
 - Great feats (day steps, day distance, week steps ladders), honor with diminishing repeat payouts and a guaranteed floor, redeemed 100 honor per shard at the shrine (max 2 per week).
 - Mender Shards also come from long pure streaks, lifetime steps and distance destinations (5,000 km = a whole Mender). History is paid once as a backlog.
 - The challenge week is Monday to Sunday midnight from 30 Nov 2026 (the week running then is stretched to Sunday 29 Nov).
+
+## 14. Redesign brief (Ember Night, 0.9.x): what is still to do
+The design system and the star cycle are in. The per-screen redesign is not; see PROJECT_STATE "Redesign handoff" for the screen-by-screen instructions. Principles every screen must follow:
+- One card (`AshCard`), one header (`ScreenHeader` / `BackHeader`), one section label (`SectionLabel`), one primary button (`AshButton`), one secondary (`AshGhostButton`), one progress bar (`HairBar`), one tab control (`Segmented`). No screen draws its own chrome.
+- Colours only from `Ui` (Tokens.kt). Text only `DisplaySerif` (titles, big numbers, lore) and `LabelSans` (everything else); weights are real instances of the variable fonts.
+- Gold means honour (feats, honor, rank). Ember is progress and the primary action. Star blue is the cool accent. Nothing else is saturated.
+- Touch targets at least 44dp; body text at least 14sp; every list ends with 88dp of space above the nav bar.

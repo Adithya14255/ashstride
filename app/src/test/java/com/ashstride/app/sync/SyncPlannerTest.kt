@@ -129,8 +129,8 @@ class SyncPlannerTest {
 
     @Test
     fun modelMatchesTheStepAppOnTwoKnownDays() {
-        // 2025-11-03: 51,764 steps, a 5 km jog (about 3,850 jog steps), the step app said 42.05 km.
-        assertEquals(42.05, SyncPlanner.modelKm(51_764, listOf(2_600, 1_250)), 0.4)
+        // 2025-11-03: 51,764 steps, ~4,135 jog steps in 130/min buckets (5 km jog). Step app: 42.05 km.
+        assertEquals(42.05, SyncPlanner.modelKm(51_764, listOf(2_070, 2_065)), 0.04)
         // 2026-11-26: 52,651 steps, a 10 km jog (about 7,700 jog steps), the step app said 44.4 km.
         assertEquals(44.4, SyncPlanner.modelKm(52_651, listOf(2_600, 2_550, 2_550)), 0.5)
     }

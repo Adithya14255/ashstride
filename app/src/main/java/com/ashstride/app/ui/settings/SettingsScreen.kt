@@ -55,10 +55,11 @@ import com.ashstride.app.sync.StepSource
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.BackHeader
-import com.ashstride.app.ui.components.Panel
 import com.ashstride.app.ui.components.Pill
-import com.ashstride.app.ui.components.SectionTitle
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkySection
 import com.ashstride.app.ui.theme.Gold
+import com.ashstride.app.ui.theme.Sky
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,7 +71,7 @@ private fun tryStart(context: Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (e: Exception) {
-        toast(context, "This phone does not offer that screen. Open Settings > Apps > Ashstride by hand.")
+        toast(context, "This phone does not offer that screen. Open Settings > Apps > Astride by hand.")
     }
 }
 
@@ -139,19 +140,14 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
     ) {
         BackHeader("Settings", goal, onGoalClick, onBack)
 
-        Panel {
-            SectionTitle("Daily goal")
-            Text(
-                "Currently ${Fmt.n(goal)} steps. It applies from today; past days keep the goal they had.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SkySection("Daily goal") {
+            SkyBody("Currently ${Fmt.n(goal)} steps. It applies from today; past days keep the goal they had.")
             OutlinedButton(onClick = onGoalClick) { Text("Change goal") }
         }
 
-        Panel {
-            SectionTitle("Alerts")
+        SkySection("Alerts") {
             if (!notifOk) {
-                Text("Notifications are off for Ashstride, so no alert can appear.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SkyBody("Notifications are off for Astride, so no alert can appear.")
                 Button(onClick = {
                     if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else tryStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -163,7 +159,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             }
             ToggleRow("Streak at risk", "One evening nudge if today is still below goal.", settings.atRiskEnabled) { save(settings.copy(atRiskEnabled = it)) }
             if (settings.atRiskEnabled) TimeRow("Send after", settings.atRiskMinutes) { save(settings.copy(atRiskMinutes = it)) }
-            ToggleRow("The shrine opens", "Monday: this week's three cards are ready.", settings.shrineEnabled) { save(settings.copy(shrineEnabled = it)) }
+            ToggleRow("The observatory opens", "Monday: this week's three cards are ready.", settings.shrineEnabled) { save(settings.copy(shrineEnabled = it)) }
             if (settings.shrineEnabled) TimeRow("Send after", settings.shrineMinutes) { save(settings.copy(shrineMinutes = it)) }
             ToggleRow("Milestones", "New streak and lifetime-step badges.", settings.milestonesEnabled) { save(settings.copy(milestonesEnabled = it)) }
             ToggleRow("Quiet hours", "No alerts between these times.", settings.quietEnabled) { save(settings.copy(quietEnabled = it)) }
@@ -179,20 +175,12 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             }
         }
 
-        Panel {
-            SectionTitle("Home-screen widget")
-            Text(
-                "Press and hold an empty spot on the home screen, choose Widgets, then Ashstride. It shows today's steps, the goal ring and your flame, and refreshes with every sync.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SkySection("Home-screen widget") {
+            SkyBody("Press and hold an empty spot on the home screen, choose Widgets, then Astride. It shows today's steps, the goal ring and your star, and refreshes with every sync.")
         }
 
-        Panel {
-            SectionTitle("Backup and export")
-            Text(
-                "Everything stays on this phone. A backup file holds your steps, XP, trials, Menders and badges, so you can move to a new phone or recover from a bad day.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SkySection("Backup and export") {
+            SkyBody("Everything stays on this phone. A backup file holds your steps, XP, vigils, Menders and badges, so you can move to a new phone or recover from a bad day.")
             Button(onClick = {
                 scope.launch {
                     pendingText = withContext(Dispatchers.IO) { repo.exportJson() }
@@ -206,29 +194,43 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Export steps as CSV") }
             OutlinedButton(onClick = { openFile.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore or import a file") }
-            Text(
-                "Restoring a backup replaces everything. Importing a CSV only adds or replaces the days it lists. Either way a safety copy is kept inside the app first.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SkyBody("Restoring a backup replaces everything. Importing a CSV only adds or replaces the days it lists. Either way a safety copy is kept inside the app first.", maxLines = 5)
         }
 
-        Panel {
-            SectionTitle("Keep syncing in the background")
+        SkySection("Keep syncing in the background") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(if (unrestricted) "Unrestricted" else "Battery limits apply", if (unrestricted) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(
-                "OxygenOS stops background apps aggressively. If your steps only appear when you open Ashstride, or alerts arrive late, work through these (wording differs a little between OxygenOS versions):",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // What the last sync did, so a silent failure is visible, plus a button that runs one and shows the real outcome.
+            val resultPrefs = remember { SyncPrefs(context) }
+            val lastResult by resultPrefs.lastResult.collectAsStateWithLifecycle(initialValue = null)
+            val lastAt by resultPrefs.lastResultAt.collectAsStateWithLifecycle(initialValue = null)
+            val syncScope = rememberCoroutineScope()
+            var syncing by remember { mutableStateOf(false) }
+            val whenText = lastAt?.let { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it)) }
+            SkyBody(
+                if (lastResult == null) "No sync has run yet." else "Last sync $whenText: $lastResult",
+                maxLines = 5,
             )
+            Button(
+                enabled = !syncing,
+                onClick = {
+                    syncing = true
+                    syncScope.launch {
+                        try { app.healthSync.sync() } finally { syncing = false }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (syncing) "Syncing..." else "Sync now") }
+            SkyBody("OxygenOS and ColorOS stop background apps aggressively, and a system update can switch your settings back. If your steps only appear when you open Astride, or alerts arrive late, work through these (wording differs between versions):", maxLines = 7)
             val steps = listOf(
                 "Tap Open app info below, then Battery usage, and choose Allow background activity (Unrestricted).",
                 "In the same app info page, turn on Auto-launch if you see it.",
-                "Open the recent-apps screen and lock Ashstride (pull its card down, or tap the lock icon) so clearing recents does not kill it.",
-                "In Health Connect, open App permissions, then Ashstride, and allow Access data in the background.",
+                "Open the recent-apps screen and lock Astride (pull its card down, or tap the lock icon) so clearing recents does not kill it.",
+                "In Health Connect, open App permissions, then Astride, and allow Access data in the background.",
             )
             for ((i, s) in steps.withIndex()) {
-                Text("${i + 1}.  $s", style = MaterialTheme.typography.bodyMedium)
+                SkyBody("${i + 1}.  $s", maxLines = 4)
             }
             Button(onClick = {
                 tryStart(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
@@ -240,12 +242,8 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             TextButton(onClick = { unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true }) { Text("Check again") }
         }
 
-        Panel {
-            SectionTitle("Health Connect")
-            Text(
-                "Steps are read from one primary source only, so a phone and a watch (or two apps) recording the same walk are never added together.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        SkySection("Health Connect") {
+            SkyBody("Steps are read from one primary source only, so a phone and a watch (or two apps) recording the same walk are never added together.", maxLines = 4)
             val syncPrefs = remember { SyncPrefs(context) }
             val chosen by syncPrefs.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
             val auto by syncPrefs.autoSourceFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -259,13 +257,13 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             )
             val distChoice by syncPrefs.distanceChoiceFlow.collectAsStateWithLifecycle(initialValue = null)
             val distPkg = distChoice?.split("|")?.getOrNull(2)
-            Text(
+            SkyBody(
                 "Distance: " + when {
                     distChoice == null -> "worked out on the next sync"
                     distPkg == null || distPkg == "-" -> "estimated from your steps (no app has written distance)"
                     else -> "from " + SourceLabels.label(context, distPkg) + ", never below your steps at 0.77 m each"
                 },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3,
             )
             OutlinedButton(onClick = {
                 scope.launch {
@@ -273,16 +271,10 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                     showSources = true
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Choose primary source") }
-            Text(
-                "Write-back of imported history is off and stays off: writing old steps back would be counted twice by other apps.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SkyBody("Write-back of imported history is off and stays off: writing old steps back would be counted twice by other apps.", maxLines = 3)
         }
 
-        Text(
-            "Ashstride $version  |  no account, no ads, no cloud",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        SkyBody("Astride $version  |  no account, no ads, no cloud", color = Sky.Muted)
         Spacer(Modifier.height(8.dp))
     }
 
@@ -344,7 +336,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             title = { Text("Replace everything?") },
             text = {
                 Text(
-                    "This backup holds ${Fmt.n(rj.days.size)} days, ${rj.xp.size} XP events and ${rj.weeks.size} shrine weeks. " +
+                    "This backup holds ${Fmt.n(rj.days.size)} days, ${rj.xp.size} XP events and ${rj.weeks.size} observatory weeks. " +
                         "Restoring replaces all data on this phone. A safety copy is saved first.",
                 )
             },
@@ -389,8 +381,8 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
 private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Sky.Silver, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            SkyBody(sub, maxLines = 3)
         }
         Switch(checked = checked, onCheckedChange = onChange)
     }

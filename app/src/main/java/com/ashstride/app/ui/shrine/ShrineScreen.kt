@@ -39,7 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,6 +79,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     val inventory by model.inventory.collectAsStateWithLifecycle()
     val journey by model.journey.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
+    val chosenFlame by model.flame.collectAsStateWithLifecycle()
     val goal by model.goal.collectAsStateWithLifecycle()
     val wins by model.wins.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -94,7 +95,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        ScreenHeader("Shrine", goal, onGoalClick)
+        ScreenHeader("Observatory", goal, onGoalClick)
 
         val sh = shrine
         if (sh == null) {
@@ -113,7 +114,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 index = sceneIndex,
                 mood = mood,
                 sh = sh,
-                flame = snap?.flame,
+                flame = chosenFlame,
                 onSigil = { c -> if (sh.canPick) confirm = c },
                 onFlame = { showFlame = true },
             )
@@ -125,7 +126,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                         else -> scene.arrive
                     },
                     color = Sky.Silver,
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = DisplaySerif,
                     fontStyle = FontStyle.Italic,
                     fontSize = 15.sp,
                     lineHeight = 21.sp,
@@ -139,12 +140,12 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             val weekLabel = dayFmt.format(sh.weekStart) + " > " + dayFmt.format(weekEnd)
             when {
                 sh.status == ShrineState.NONE -> {
-                    Text("The shrine is quiet. Sigils appear once your history has loaded.", color = Sky.Muted)
+                    Text("The observatory is quiet. Sigils appear once your history has loaded.", color = Sky.Muted)
                 }
                 sh.status == WeekStatus.OPEN -> {
-                    SkyHeading("Choose your trial  |  $weekLabel")
+                    SkyHeading("Choose your vigil  |  $weekLabel")
                     Text(
-                        "Touch one sigil. It ignites the moment you choose, and progress counts from Monday. The other two drift away.",
+                        "Touch one sigil. It lights the moment you choose, and progress counts from Monday. The other two drift away.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Sky.Muted,
                     )
@@ -156,7 +157,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     }
                 }
                 else -> {
-                    SkyHeading("This week's trial  |  $weekLabel")
+                    SkyHeading("This week's vigil  |  $weekLabel")
                     val picked = sh.picked
                     if (picked != null) {
                         val tint = rimColor(picked.rim)
@@ -174,8 +175,8 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                             if (odds != null) Text(odds, color = Sky.Muted, style = MaterialTheme.typography.bodySmall)
                             Text(
                                 when (sh.status) {
-                                    WeekStatus.WON -> "Complete. Its star now burns in your trial sky. The next shrine opens ${dayFmt.format(nextShrine)}."
-                                    else -> "${sh.daysLeft} day(s) left. The next shrine opens ${dayFmt.format(nextShrine)}."
+                                    WeekStatus.WON -> "Complete. Its star now shines in your vigil sky. The next observatory opens ${dayFmt.format(nextShrine)}."
+                                    else -> "${sh.daysLeft} day(s) left. The next observatory opens ${dayFmt.format(nextShrine)}."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Sky.Muted,
@@ -194,7 +195,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 }
                 ShardStars(inventory.shards, inventory.menders)
                 Text(
-                    "Hard trials give 1 shard, Legendary give 2. Great milestones pay shards too: long streaks, lifetime steps and far destinations on the road. Three shards forge a Mender, which fixes one missed day on the Streak page.",
+                    "Hard vigils give 1 shard, Legendary give 2. Great milestones pay shards too: long streaks, lifetime steps and far destinations on the road. Three shards forge a Mender, which fixes one missed day on the Streak page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Sky.Muted,
                 )
@@ -209,13 +210,14 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SkyHeading("Your trial sky")
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SkyHeading("Your vigil sky")
                 TrialSky(wins.size)
                 Text(
-                    if (wins.isEmpty()) "No trial won yet. The first one lights the first star." else "${wins.size} trial(s) won: one star for each.",
+                    if (wins.isEmpty()) "No vigil won yet. The first one lights the first star." else "${wins.size} vigil(s) won: one star for each.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Sky.Muted,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
@@ -225,7 +227,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     val flameNow = snap
     if (showFlame && flameNow != null) {
         FlameShowcase(
-            info = flameNow.flame,
+            info = chosenFlame ?: flameNow.flame,
             onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
             onDismiss = { showFlame = false },
         )
@@ -235,7 +237,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     if (c != null) {
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Ignite this sigil?") },
+            title = { Text("Light this sigil?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(ChallengeText.tierName(c.tier) + ": " + ChallengeText.title(c), style = MaterialTheme.typography.titleMedium)
@@ -253,7 +255,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     val ws = shrine?.weekStart
                     confirm = null
                     if (ws != null) scope.launch { model.pickChallenge(ws, c.id) }
-                }) { Text("Ignite it") }
+                }) { Text("Light it") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
         )
@@ -297,7 +299,7 @@ private fun ShrineStage(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = StageHeight * (1f - SceneGeo.ALTAR_TOP))
-                    .size(width = 64.dp, height = 84.dp)
+                    .size(80.dp)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onFlame() },
             )
         }

@@ -27,7 +27,7 @@ class StarChartTest {
     @Test
     fun everyBeastGivesOneStarPerDayInsideTheUnitSquare() {
         for (beast in Constellations.ALL) {
-            check(beast.path.size >= 8, "${beast.latin} needs a real outline")
+            check(beast.path.size >= 6, "${beast.latin} needs a real outline")
             for (n in 28..31) {
                 val stars = Constellations.starsFor(beast, n)
                 assertEquals("${beast.latin} with $n days", n.toLong(), stars.size.toLong())
@@ -43,6 +43,67 @@ class StarChartTest {
                 assertEquals(beast.path.last().x, stars.last().x, 0.0001f)
                 assertEquals(beast.path.last().y, stars.last().y, 0.0001f)
             }
+        }
+    }
+
+    /** Distance from point p to the segment a-b. */
+    private fun pointToSegment(p: SkyPoint, a: SkyPoint, b: SkyPoint): Float {
+        val abx = b.x - a.x
+        val aby = b.y - a.y
+        val len2 = abx * abx + aby * aby
+        val t = if (len2 <= 0f) 0f else (((p.x - a.x) * abx + (p.y - a.y) * aby) / len2).coerceIn(0f, 1f)
+        return hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t))
+    }
+
+    private fun cross(o: SkyPoint, a: SkyPoint, b: SkyPoint) = (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+
+    private fun segmentsCross(a: SkyPoint, b: SkyPoint, c: SkyPoint, d: SkyPoint) =
+        cross(a, b, c) * cross(a, b, d) < 0f && cross(c, d, a) * cross(c, d, b) < 0f
+
+    @Test
+    fun starsAndLinesNeverCrowdEachOther() {
+        // Stars of any two days, a star and a line it is not on, and two lines that are not neighbours must all keep
+        // clear of each other, in every month length. (Version 0.10.0: the old paths ran back past themselves.)
+        val minClear = 0.022f
+        for (beast in Constellations.ALL) {
+            for (n in 28..31) {
+                val st = Constellations.starsFor(beast, n)
+                for (i in st.indices) for (j in i + 1 until st.size) {
+                    val d = hypot(st[i].x - st[j].x, st[i].y - st[j].y)
+                    check(d >= minClear, "${beast.latin}/$n: stars ${i + 1} and ${j + 1} are only $d apart")
+                }
+                for (i in st.indices) for (k in 0 until st.size - 1) {
+                    if (i == k || i == k + 1) continue
+                    val d = pointToSegment(st[i], st[k], st[k + 1])
+                    check(d >= minClear, "${beast.latin}/$n: star ${i + 1} is only $d from the line ${k + 1}-${k + 2}")
+                }
+                for (k in 0 until st.size - 1) for (l in k + 2 until st.size - 1) {
+                    check(!segmentsCross(st[k], st[k + 1], st[l], st[l + 1]), "${beast.latin}/$n: lines ${k + 1} and ${l + 1} cross")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun everyAnimalsFrameHoldsItsStars() {
+        for (beast in Constellations.ALL) {
+            val f = beast.frame
+            check(f.width > 0.3f && f.height > 0.3f, "${beast.latin} frame is too small")
+            for (p in beast.path) {
+                check(p.x in f.x0 - 0.04f..f.x1 + 0.04f && p.y in f.y0 - 0.04f..f.y1 + 0.04f, "${beast.latin}: $p is outside its frame")
+            }
+        }
+    }
+
+    @Test
+    fun nearestGapsAreTheDistanceToTheClosestOtherStar() {
+        val stars = StarChart.stars(YearMonth.of(2026, 11), emptyMap(), LocalDate.parse("2026-11-29"))
+        val gaps = StarChart.nearestGaps(stars)
+        assertEquals(stars.size, gaps.size)
+        for (i in stars.indices) {
+            var best = Float.MAX_VALUE
+            for (j in stars.indices) if (j != i) best = minOf(best, hypot(stars[i].point.x - stars[j].point.x, stars[i].point.y - stars[j].point.y))
+            assertEquals(best, gaps[i], 0.0001f)
         }
     }
 

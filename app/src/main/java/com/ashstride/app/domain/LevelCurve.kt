@@ -2,12 +2,12 @@ package com.ashstride.app.domain
 
 enum class Tier(val title: String, val firstLevel: Int) {
     WANDERER("Wanderer", 1),
-    PATHFINDER("Pathfinder", 10),
-    RANGER("Ranger", 20),
-    TRAILBLAZER("Trailblazer", 35),
-    VANGUARD("Vanguard", 50),
-    WARDEN("Warden", 65),
-    PARAGON("Paragon", 80),
+    PATHFINDER("Stargazer", 10),
+    RANGER("Navigator", 20),
+    TRAILBLAZER("Voyager", 35),
+    VANGUARD("Luminary", 50),
+    WARDEN("Starbearer", 65),
+    PARAGON("Celestial", 80),
     IMMORTAL("Immortal", 100);
 
     companion object {

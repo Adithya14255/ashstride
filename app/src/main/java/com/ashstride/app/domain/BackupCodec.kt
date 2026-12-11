@@ -101,14 +101,14 @@ object BackupCodec {
         return root.toString()
     }
 
-    /** @throws IllegalArgumentException when the text is not an Ashstride backup. */
+    /** @throws IllegalArgumentException when the text is not an Astride backup. */
     fun decode(text: String): BackupData {
         val root = try {
             JSONObject(text)
         } catch (e: Exception) {
             throw IllegalArgumentException("Not a backup file")
         }
-        if (root.optString("format") != FORMAT) throw IllegalArgumentException("Not an Ashstride backup")
+        if (root.optString("format") != FORMAT) throw IllegalArgumentException("Not an Astride backup")
         if (root.optInt("version", 0) > VERSION) throw IllegalArgumentException("Backup is from a newer version of the app")
         val days = ArrayList<BackupDay>()
         val da = root.getJSONArray("days")

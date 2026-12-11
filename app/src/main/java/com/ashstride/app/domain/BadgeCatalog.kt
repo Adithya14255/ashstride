@@ -89,7 +89,7 @@ object BadgeCatalog {
             glyph = "",
             rim = c.rim,
             stitched = false,
-            variantLabel = ChallengeText.tierName(c.tier) + " trial",
+            variantLabel = ChallengeText.tierName(c.tier) + " vigil",
             date = w.date,
             xp = c.xp,
         )

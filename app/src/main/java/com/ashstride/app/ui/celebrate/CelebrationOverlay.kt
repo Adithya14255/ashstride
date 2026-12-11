@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -43,11 +44,10 @@ import com.ashstride.app.ui.components.flameColors
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.components.tierColor
+import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Ember
 import com.ashstride.app.ui.theme.Gold
-import kotlin.math.cos
-import kotlin.math.sin
-
+import com.ashstride.app.ui.theme.Sky
 /** Full-screen moment: a burst of embers behind a big emblem, a line of text and a Continue button. */
 @Composable
 fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
@@ -69,32 +69,44 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
         onDismissRequest = onDone,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
-        Box(Modifier.fillMaxSize().background(Color(0xF2070810)), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Sky.Zenith.copy(alpha = 0.96f)), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                val centre = Offset(size.width / 2f, size.height * 0.40f)
-                val reach = size.minDimension * 0.55f
                 val tt = t.value
-                drawCircle(
-                    color = accent.copy(alpha = (1f - tt) * 0.5f),
-                    radius = reach * tt,
-                    center = centre,
-                    style = Stroke(width = 3.dp.toPx()),
-                )
-                for (i in 0 until 28) {
-                    val a = Math.toRadians(i * 360.0 / 28.0 + (i % 2) * 6.0)
-                    val r = size.minDimension * 0.10f + (reach - size.minDimension * 0.10f) * tt * (0.6f + 0.4f * ((i * 7) % 5) / 4f)
-                    drawCircle(
-                        color = accent.copy(alpha = ((1f - tt) * 0.95f).coerceIn(0f, 1f)),
-                        radius = (if (i % 2 == 0) 3.5f else 2f).dp.toPx(),
-                        center = Offset(centre.x + r * cos(a).toFloat(), centre.y + r * sin(a).toFloat()),
+                val skyCeil = size.height * 0.42f
+                for (s in 0 until 3) {
+                    val startX = size.width * (0.08f + 0.28f * s)
+                    val startY = size.height * (0.04f + 0.06f * s)
+                    val endX = startX + size.width * (0.38f + 0.08f * s) * tt
+                    val endY = startY + skyCeil * 0.55f * tt
+                    val head = Offset(endX, endY)
+                    val tail = Offset(endX - size.width * 0.22f * (1f - tt * 0.3f), endY - size.height * 0.06f)
+                    drawLine(
+                        brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color.Transparent, accent.copy(alpha = 0.15f), accent.copy(alpha = 0.85f)),
+                            start = tail,
+                            end = head,
+                        ),
+                        start = tail,
+                        end = head,
+                        strokeWidth = (2f + s).dp.toPx(),
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
                     )
+                    drawPath(sparklePath(head.x, head.y, 14.dp.toPx() + 6.dp.toPx() * s, 2.dp.toPx()), Sky.Bright.copy(alpha = 0.9f - 0.2f * s))
+                    for (p in 0 until 6) {
+                        val frac = p / 5f
+                        val px = tail.x + (head.x - tail.x) * frac
+                        val py = tail.y + (head.y - tail.y) * frac
+                        drawCircle(accent.copy(alpha = (1f - frac) * 0.35f * (1f - tt * 0.5f)), 1.8.dp.toPx(), Offset(px, py))
+                    }
                 }
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 modifier = Modifier
-                    .padding(32.dp)
+                    .padding(horizontal = 28.dp, vertical = 40.dp)
+                    .background(Sky.Mid.copy(alpha = 0.72f), RoundedCornerShape(28.dp))
+                    .padding(horizontal = 24.dp, vertical = 28.dp)
                     .graphicsLayer { scaleX = pop; scaleY = pop; alpha = appear },
             ) {
                 when (c) {
@@ -105,9 +117,9 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
                         Sub("Level ${Fmt.n(c.level.level)}  |  ${c.level.rankTitle}")
                     }
                     is Celebration.FlameStage -> {
-                        FlameView(c.info, Modifier.size(width = 160.dp, height = 200.dp))
+                        FlameView(c.info, Modifier.size(220.dp))
                         Spacer(Modifier.height(12.dp))
-                        Title("Your flame has changed")
+                        Title(if (c.info.star >= com.ashstride.app.domain.FlameEngine.FIRST_FORM) "A new form of the black hole" else "A new star has lit")
                         Sub("${flameName(c.info)}  |  ${Fmt.n(c.streak)} day streak")
                     }
                     is Celebration.WaypointReached -> {
@@ -134,7 +146,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
                             badgeSize = 130.dp,
                         )
                         Spacer(Modifier.height(20.dp))
-                        Title("Trial complete")
+                        Title("Vigil complete")
                         Sub(ChallengeText.title(c.challenge))
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -162,7 +174,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            "Honor buys Mender Shards at the shrine.",
+                            "Honor buys Mender Shards at the observatory.",
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
@@ -201,7 +213,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
 private fun Title(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = FontFamily.Serif),
+        style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DisplaySerif),
         textAlign = TextAlign.Center,
     )
 }
@@ -210,8 +222,8 @@ private fun Title(text: String) {
 private fun Sub(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleMedium.copy(fontFamily = DisplaySerif),
+        color = Sky.Muted,
         textAlign = TextAlign.Center,
     )
 }

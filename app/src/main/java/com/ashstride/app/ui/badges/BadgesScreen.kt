@@ -37,7 +37,7 @@ import com.ashstride.app.domain.BadgeVariant
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.BadgeArt
-import com.ashstride.app.ui.components.Panel
+import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Smoke
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -115,32 +115,34 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
         if (s == null) item { Text("Loading your history...", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(rows) { r ->
             when (r) {
-                is Row2.Header -> Text(r.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                is Row2.Header -> Text(r.text, style = MaterialTheme.typography.titleMedium, color = Sky.Bright, modifier = Modifier.padding(top = 8.dp))
                 is Row2.Earned -> {
                     val e = r.entry
-                    Panel(modifier = Modifier.clickable { open = e }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            BadgeArt(e.kind, e.rim, e.glyph, e.stitched, badgeSize = 60.dp)
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.fillMaxWidth()) {
-                                Text(e.title, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${e.variantLabel}  |  ${dateFmt.format(e.date)}  |  " + (if (e.kind == BadgeKind.FEAT) "+${Fmt.n(e.honor)} honor" else "+${Fmt.n(e.xp)} XP"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { open = e }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BadgeArt(e.kind, e.rim, e.glyph, e.stitched, badgeSize = 60.dp)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(e.title, style = MaterialTheme.typography.titleMedium, color = Sky.Silver)
+                            Text(
+                                "${e.variantLabel}  |  ${dateFmt.format(e.date)}  |  " + (if (e.kind == BadgeKind.FEAT) "+${Fmt.n(e.honor)} honor" else "+${Fmt.n(e.xp)} XP"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Sky.Muted,
+                            )
                         }
                     }
                 }
-                is Row2.Locked -> Panel {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        BadgeArt(r.kind, BadgeRim.BRONZE, r.glyph, stitched = false, locked = true, badgeSize = 60.dp)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(r.title, style = MaterialTheme.typography.titleMedium, color = Smoke)
-                            Text(r.sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                is Row2.Locked -> Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BadgeArt(r.kind, BadgeRim.BRONZE, r.glyph, stitched = false, locked = true, badgeSize = 60.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = Smoke)
+                        Text(r.sub, style = MaterialTheme.typography.bodySmall, color = Sky.Muted)
                     }
                 }
             }
@@ -156,7 +158,7 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${shown.variantLabel} badge, earned ${dateFmt.format(shown.date)}.")
                     Text(
-                        if (shown.kind == BadgeKind.FEAT) "+${Fmt.n(shown.honor)} honor so far. Honor buys Mender Shards at the shrine." else "+${Fmt.n(shown.xp)} XP",
+                        if (shown.kind == BadgeKind.FEAT) "+${Fmt.n(shown.honor)} honor so far. Honor buys Mender Shards at the observatory." else "+${Fmt.n(shown.xp)} XP",
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     Text(

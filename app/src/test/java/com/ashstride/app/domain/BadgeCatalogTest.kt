@@ -42,7 +42,7 @@ class BadgeCatalogTest {
         val win = list[0]
         assertEquals(BadgeKind.CHALLENGE, win.kind)
         assertEquals(BadgeRim.GOLD, win.rim)
-        assertEquals("Hard trial", win.variantLabel)
+        assertEquals("Hard vigil", win.variantLabel)
         assertEquals("challenge_2026-11-21_HARD|STANDARD", win.key)
         assertEquals(1_500, win.xp)
 

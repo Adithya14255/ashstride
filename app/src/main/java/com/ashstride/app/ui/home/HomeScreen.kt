@@ -23,7 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,40 +35,41 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.ChallengeText
-import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StarState
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.Tab
-import com.ashstride.app.ui.components.FLAME_TIER_NAMES
 import com.ashstride.app.ui.components.FlameShowcase
+import com.ashstride.app.ui.components.DISK_TILT_DEG
 import com.ashstride.app.ui.components.FlameView
+import com.ashstride.app.ui.components.diskOpenness
+import com.ashstride.app.ui.components.flameStyle
 import com.ashstride.app.ui.components.HairBar
-import com.ashstride.app.ui.components.SINGULARITY_STAGES
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.flameColors
-import com.ashstride.app.ui.components.flameDaysToNextTier
+import com.ashstride.app.ui.components.flameDaysToNextStar
+import com.ashstride.app.ui.components.flameNextStarName
 import com.ashstride.app.ui.components.flameName
-import com.ashstride.app.ui.components.flameStyle
-import com.ashstride.app.ui.components.flameTotalDays
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.health.HealthConnectCard
+import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import java.time.format.TextStyle
 import java.util.Locale
@@ -74,6 +77,7 @@ import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
+import kotlinx.coroutines.delay
 import kotlin.math.sin
 
 @Composable
@@ -82,8 +86,17 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
     var showFlame by remember { mutableStateOf(false) }
     val ledger by model.ledger.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
+    val chosenFlame by model.flame.collectAsStateWithLifecycle()
     val today by model.today.collectAsStateWithLifecycle()
     val goal by model.goal.collectAsStateWithLifecycle()
+    val syncedAt by model.lastSyncedAt.collectAsStateWithLifecycle()
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowMs = System.currentTimeMillis()
+        }
+    }
     val shrine by model.shrine.collectAsStateWithLifecycle()
     val journey by model.journey.collectAsStateWithLifecycle()
 
@@ -100,50 +113,64 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        ScreenHeader("Ashstride", goal, onGoalClick)
+        ScreenHeader("Astride", goal, onGoalClick)
 
         val s = snap
         if (s == null) {
             Text("Loading your history...", color = Sky.Muted)
         } else {
             val shownStreak by animateIntAsState(s.streak.total, tween(900), label = "streak")
-            val tint = flameColors(s.flame).mid
+            val fl = chosenFlame ?: s.flame
+            val tint = flameColors(fl).mid
             val left = (todayGoal - steps).coerceAtLeast(0)
 
             // The flame inside the orbit ring of today's steps.
-            OrbitHero(s.flame, steps, todayGoal, onClick = { showFlame = true })
+            OrbitHero(fl, steps, todayGoal, onClick = { showFlame = true })
 
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SkyBody(
+                    if (left == 0) "${Fmt.n(steps)} steps today. Your star burns bright." else "${Fmt.n(steps)} steps today, ${Fmt.n(left)} to the goal",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
                 Text(
-                    if (left == 0) "${Fmt.n(steps)} steps today. The fire is fed." else "${Fmt.n(steps)} steps today, ${Fmt.n(left)} to the goal",
-                    color = Sky.Silver,
-                    fontSize = 15.sp,
+                    syncLine(syncedAt, nowMs),
+                    color = Sky.Muted,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                SerifNumber(
+                    Fmt.n(shownStreak),
+                    72.sp,
+                    color = androidx.compose.ui.graphics.lerp(Sky.Bright, tint, 0.28f),
+                    modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center,
                 )
-                SerifNumber(Fmt.n(shownStreak), 76.sp, color = androidx.compose.ui.graphics.lerp(Sky.Bright, tint, 0.28f))
-                TrackedLabel("Days  -  ${flameName(s.flame)}", color = Sky.Dust, size = 12.sp, textAlign = TextAlign.Center)
-                val phase = phaseLine(s.flame)
+                TrackedLabel(
+                    "Days  -  ${flameName(fl)}",
+                    color = Sky.Dust,
+                    size = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    maxLines = 2,
+                )
+                val phase = phaseLine(fl)
                 if (phase != null) {
-                    Text(phase, color = Sky.Muted, fontSize = 13.5.sp, textAlign = TextAlign.Center)
+                    SkyBody(phase, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    "The fire follows wherever you lead.",
-                    color = Sky.Silver.copy(alpha = 0.8f),
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic,
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center,
-                )
+                SkyLore("Every star was a spark once.", modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 2)
             }
 
             if (s.streak.atRisk) {
-                Text(
-                    "Keep the fire alive: ${Fmt.n(left)} more steps today keeps your ${Fmt.n(s.streak.total)}-day streak going.",
+                SkyBody(
+                    "Keep your star alive: ${Fmt.n(left)} more steps today keeps your ${Fmt.n(s.streak.total)}-day streak going.",
                     color = Sky.Dust,
-                    fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
+                    maxLines = 3,
                 )
             }
 
@@ -187,15 +214,15 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 val prog = sh.progress
                 when {
                     sh.status == WeekStatus.OPEN ->
-                        OpenRow("The Shrine", "Three sealed cards wait. Choose one trial for this week.", null) { onNavigate(Tab.SHRINE) }
+                        OpenRow("The Observatory", "Three sealed cards wait. Choose one vigil for this week.", null) { onNavigate(Tab.SHRINE) }
                     p != null && prog != null ->
                         OpenRow(
-                            "The Shrine",
+                            "The Observatory",
                             ChallengeText.title(p) + "  |  " + ChallengeText.tierName(p.tier) + "\n" +
                                 if (sh.status == WeekStatus.WON) "Complete" else ChallengeText.progress(p, prog) + "  |  ${sh.daysLeft} day(s) left",
                             prog.fraction.toFloat(),
                         ) { onNavigate(Tab.SHRINE) }
-                    else -> OpenRow("The Shrine", "The shrine is quiet.", null) { onNavigate(Tab.SHRINE) }
+                    else -> OpenRow("The Observatory", "The observatory is quiet.", null) { onNavigate(Tab.SHRINE) }
                 }
             }
             val j = journey
@@ -210,7 +237,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             }
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TrackedLabel("Flame tiers  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(0) }.padding(vertical = 10.dp))
+                TrackedLabel("Star gallery  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(0) }.padding(vertical = 10.dp))
                 TrackedLabel("Rank map  >", color = Sky.Dust, modifier = Modifier.clickable { onOpenTierMap(1) }.padding(vertical = 10.dp))
             }
         }
@@ -218,7 +245,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
         val flameNow = snap
         if (showFlame && flameNow != null) {
             FlameShowcase(
-                info = flameNow.flame,
+                info = chosenFlame ?: flameNow.flame,
                 onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
                 onDismiss = { showFlame = false },
             )
@@ -229,19 +256,11 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
     }
 }
 
-/** "Sapphire phase. The colour turns in 12 days." on the last tier, "N days to <next tier>" before it. */
+/** "3 days to Brown Dwarf" while a star is coming, nothing once all fourteen are lit. */
 private fun phaseLine(info: FlameInfo): String? {
-    val total = flameTotalDays(info)
-    val idx = FlameEngine.singularityStageIndex(total)
-    fun days(n: Int) = if (n == 1) "1 day" else "$n days"
-    if (idx < 0) {
-        val toNext = flameDaysToNextTier(info) ?: return null
-        val next = FLAME_TIER_NAMES.getOrNull(flameStyle(info).tier + 1) ?: return null
-        return "${days(toNext)} to $next"
-    }
-    val name = SINGULARITY_STAGES.getOrNull(idx)?.name ?: return null
-    val toColour = FlameEngine.singularityDaysToNext(total) ?: return null
-    return "$name phase. The colour turns in ${days(toColour)}."
+    val toNext = flameDaysToNextStar(info) ?: return null
+    val next = flameNextStarName(info) ?: return null
+    return "${if (toNext == 1) "1 day" else "$toNext days"} to $next"
 }
 
 @Composable
@@ -258,8 +277,8 @@ private fun OpenRow(title: String, body: String, fraction: Float?, onClick: () -
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        TrackedLabel(title, color = Sky.Dust, size = 12.sp)
-        Text(body, color = Sky.Silver, fontSize = 14.sp, lineHeight = 20.sp)
+        TrackedLabel(title, color = Sky.Dust, size = 11.sp, maxLines = 1)
+        SkyBody(body, maxLines = 3)
         if (fraction != null) HairBar(fraction, color = Sky.Fire)
     }
 }
@@ -329,20 +348,17 @@ private fun orbitPath(cx: Float, cy: Float, rx: Float, ry: Float, tilt: Float, f
 }
 
 @Composable
-private fun OrbitRings(fraction: Float, front: Boolean, modifier: Modifier) {
+private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: Boolean, modifier: Modifier) {
     Canvas(modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
         val rx = minOf(size.width / 2f - 6.dp.toPx(), 172.dp.toPx())
-        val ry = rx * 0.30f
-        val tilt = -0.26f
+        // The steps ring lies in the plane of the black hole's accretion disk: same lean, same openness (see StarArt.kt).
+        val ry = rx * openness
+        val tilt = Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
 
-        // A faint gold second ring, tilted the other way.
-        drawPath(
-            orbitPath(cx, cy, rx * 0.8f, rx * 0.42f, 0.42f, 0f, 1f, front),
-            Sky.Dust.copy(alpha = 0.3f),
-            style = Stroke(1.dp.toPx()),
-        )
+        // A second faint ring tilted the other way. The mend ring is drawn with the star.
+        drawPath(orbitPath(cx, cy, rx * 0.8f, rx * 0.42f, 0.42f, 0f, 1f, front), Accent.deep.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
         // The orbit of today's steps: a track, then the Cosmic Fire arc that ends in a bright star.
         drawPath(orbitPath(cx, cy, rx, ry, tilt, 0f, 1f, front), Sky.Fire.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
         if (fraction > 0f) {
@@ -353,8 +369,8 @@ private fun OrbitRings(fraction: Float, front: Boolean, modifier: Modifier) {
             if ((sin(end) > 0f) == front) {
                 val o = orbitPoint(cx, cy, rx, ry, tilt, end)
                 val glow = 18.dp.toPx()
-                drawCircle(Brush.radialGradient(listOf(Sky.Bright.copy(alpha = 0.85f), Color.Transparent), center = o, radius = glow), radius = glow, center = o)
-                drawPath(sparklePath(o.x, o.y, 11.dp.toPx(), 3.dp.toPx()), Sky.Bright)
+                drawCircle(Brush.radialGradient(listOf(Accent.hot.copy(alpha = 0.9f), Color.Transparent), center = o, radius = glow), radius = glow, center = o)
+                drawPath(sparklePath(o.x, o.y, 11.dp.toPx(), 3.dp.toPx()), Accent.hot)
             }
         }
     }
@@ -371,8 +387,21 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        OrbitRings(fraction, front = false, modifier = Modifier.fillMaxSize())
-        FlameView(info, Modifier.width(170.dp).height(222.dp))
-        OrbitRings(fraction, front = true, modifier = Modifier.fillMaxSize())
+        val openness = diskOpenness(flameStyle(info).star)
+        OrbitRings(fraction, openness, info.hasMendSeam, front = false, modifier = Modifier.fillMaxSize())
+        FlameView(info, Modifier.size(224.dp), halo = true)
+        OrbitRings(fraction, openness, info.hasMendSeam, front = true, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** "Synced 3 min ago": how fresh the step count is, so a stalled sync is noticed on the first screen. */
+private fun syncLine(at: Long?, now: Long): String {
+    if (at == null) return "Not synced yet"
+    val min = ((now - at) / 60_000L).coerceAtLeast(0L)
+    return when {
+        min < 1 -> "Synced just now"
+        min < 60 -> "Synced $min min ago"
+        min < 24 * 60 -> "Synced ${min / 60} h ago" + if (min >= 180) "  -  see Settings if this looks old" else ""
+        else -> "Last synced ${min / (24 * 60)} d ago  -  see Settings"
     }
 }

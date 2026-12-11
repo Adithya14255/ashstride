@@ -49,8 +49,8 @@ object NotificationEngine {
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_SHRINE, "The shrine opens", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Monday: this week's three trial cards are ready."
+            NotificationChannel(CH_SHRINE, "The observatory opens", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Monday: this week's three vigil cards are ready."
             },
         )
         nm.createNotificationChannel(
@@ -90,7 +90,7 @@ object NotificationEngine {
     /** A test notification from Settings. Returns false when notifications are blocked. */
     fun sendTest(context: Context): Boolean {
         ensureChannels(context)
-        return post(context, CH_MILESTONE, ID_MILESTONE, "Ashstride", "Alerts are working. The fire is fed.")
+        return post(context, CH_MILESTONE, ID_MILESTONE, "Astride", "Alerts are working. Your star burns bright.")
     }
 
     suspend fun run(app: AshstrideApp) {
@@ -133,14 +133,14 @@ object NotificationEngine {
         if (NotificationRules.shouldAlertAtRisk(s, minute, steps, goal, snap.streak.total, prefs.sentRiskDate(), today)) {
             val left = (goal - steps).coerceAtLeast(0)
             val text = "${Fmt.n(left)} more steps keeps your ${Fmt.n(snap.streak.total)}-day streak alive."
-            if (post(app, CH_RISK, ID_RISK, "Your flame needs feeding", text)) prefs.setSentRiskDate(today.toString())
+            if (post(app, CH_RISK, ID_RISK, "Your star needs feeding", text)) prefs.setSentRiskDate(today.toString())
         }
 
         // The shrine opens on Monday, the first day of the week.
         val weekStart = ChallengeGenerator.weekStartFor(today)
         val week = db.challengeDao().get(weekStart.toString())
         if (NotificationRules.shouldAlertShrine(s, minute, today, week?.status, prefs.sentShrineWeek())) {
-            if (post(app, CH_SHRINE, ID_SHRINE, "The shrine is open", "Three sealed cards wait. Choose this week's trial.")) {
+            if (post(app, CH_SHRINE, ID_SHRINE, "The observatory is open", "Three sealed cards wait. Choose this week's vigil.")) {
                 prefs.setSentShrineWeek(weekStart.toString())
             }
         }

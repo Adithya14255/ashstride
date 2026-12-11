@@ -3,9 +3,9 @@ package com.ashstride.app.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,17 +17,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,10 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,10 +46,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.theme.Gilt
+import com.ashstride.app.ui.theme.DisplaySerif
+import com.ashstride.app.ui.theme.Ui
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
@@ -63,16 +57,24 @@ private const val TAU = 6.2831855f
 private class Mote(val x: Float, val cycles: Int, val offset: Float, val size: Float, val sway: Float)
 
 /**
- * Full-screen showcase of the streak flame: slow light rays, rings of light spreading from the flame, embers drifting
- * up, and a burst of sparks when the flame is tapped. Everything is tinted by the tier's own palette.
+ * Full-screen showcase of one star: a slow drift of dust, rings of light spreading from it, and a burst when it is tapped.
+ * Tinted by the star's own palette. [onUse] (gallery only) wears the star as your indicator; [inUse] says whether it
+ * already is. On the last tier the five black hole forms are listed under the star.
  */
 @Composable
-fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> Unit) {
+fun FlameShowcase(
+    info: FlameInfo,
+    onOpenTierMap: () -> Unit,
+    onDismiss: () -> Unit,
+    onUse: ((Int) -> Unit)? = null,
+    inUse: Boolean = false,
+) {
     val pal = crystalPalette(info)
     val style = flameStyle(info)
     val total = flameTotalDays(info)
     val tint = pal.glow
-    val dark = Color(0xFF05060A)
+    val dark = Ui.BgBottom
+    val unlocked = FlameEngine.isUnlocked(info.star, total)
 
     val inf = rememberInfiniteTransition(label = "showcase")
     val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "t")
@@ -88,62 +90,42 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
         List(44) { i ->
             val h1 = ((i * 7919) % 1000) / 1000f
             val h2 = ((i * 104729) % 1000) / 1000f
-            Mote(x = h1 - 0.5f, cycles = 1 + i % 3, offset = h2, size = 1.4f + (i % 4) * 0.8f, sway = 6f + (i % 5) * 3f)
+            Mote(x = h1 - 0.5f, cycles = 1 + i % 3, offset = h2, size = 1.2f + (i % 4) * 0.7f, sway = 6f + (i % 5) * 3f)
         }
     }
+    val scroll = rememberScrollState()
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(dark, lerp(dark, pal.deep, 0.55f), dark))),
+                .background(Brush.verticalGradient(listOf(dark, lerp(dark, pal.deep, 0.45f), dark))),
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val cx = size.width / 2f
-                val cy = size.height * 0.29f
-                val reach = hypot(size.width, size.height)
+                val cy = size.height * 0.22f
                 val md = size.minDimension
 
-                // Soft glow behind the flame.
                 drawCircle(
-                    Brush.radialGradient(listOf(tint.copy(alpha = 0.30f), Color.Transparent), Offset(cx, cy), md * 0.75f),
-                    radius = md * 0.75f, center = Offset(cx, cy),
+                    Brush.radialGradient(listOf(tint.copy(alpha = 0.26f), Color.Transparent), Offset(cx, cy), md * 0.8f),
+                    radius = md * 0.8f, center = Offset(cx, cy),
                 )
-
-                // Slow rotating rays.
-                val rot = t * 360f
-                for (i in 0 until 12) {
-                    val a0 = Math.toRadians((i * 30f + rot - 5f).toDouble())
-                    val a1 = Math.toRadians((i * 30f + rot + 5f).toDouble())
-                    val p = Path()
-                    p.moveTo(cx, cy)
-                    p.lineTo(cx + reach * cos(a0).toFloat(), cy + reach * sin(a0).toFloat())
-                    p.lineTo(cx + reach * cos(a1).toFloat(), cy + reach * sin(a1).toFloat())
-                    p.close()
-                    drawPath(p, Brush.radialGradient(listOf(tint.copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy), reach * 0.55f))
-                }
-
-                // Rings of light spreading outward.
                 for (k in 0 until 3) {
                     val ph = (t * 3f + k / 3f) % 1f
                     drawCircle(
-                        color = pal.rim.copy(alpha = (1f - ph) * 0.42f),
+                        color = pal.rim.copy(alpha = (1f - ph) * 0.30f),
                         radius = md * 0.14f + ph * md * 0.62f,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 2.dp.toPx()),
+                        style = Stroke(width = 1.5.dp.toPx()),
                     )
                 }
-
-                // Embers drifting up the whole screen.
                 for (m in motes) {
                     val p = (t * m.cycles + m.offset) % 1f
                     val x = cx + m.x * size.width + sin(p * TAU * 2f) * m.sway.dp.toPx()
                     val y = size.height * 0.86f - p * size.height * 0.80f
                     val a = sin(p * PI.toFloat()).coerceIn(0f, 1f)
-                    drawCircle(lerp(tint, pal.hot, 0.5f).copy(alpha = a * 0.85f), m.size.dp.toPx(), Offset(x, y))
+                    drawCircle(lerp(tint, pal.hot, 0.5f).copy(alpha = a * 0.75f), m.size.dp.toPx(), Offset(x, y))
                 }
-
-                // Burst when the flame is tapped.
                 val b = burst.value
                 if (burstCount > 0 && b < 1f) {
                     val fade = 1f - b
@@ -160,72 +142,74 @@ fun FlameShowcase(info: FlameInfo, onOpenTierMap: () -> Unit, onDismiss: () -> U
                 }
             }
 
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().weight(0.58f), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
                     FlameView(
                         info,
                         Modifier
-                            .fillMaxHeight(0.88f)
-                            .aspectRatio(0.78f)
+                            .fillMaxWidth(0.86f)
+                            .aspectRatio(1f)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { burstCount += 1 },
+                        halo = true,
                     )
                 }
-                Column(
-                    Modifier.fillMaxWidth().weight(0.42f).verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(flameTierLabel(info), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 3.sp), color = Gilt.GoldBright)
-                    Text(
-                        flameName(info),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontFamily = FontFamily.Serif),
-                        color = tint,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        "${Fmt.n(total)} day streak",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Gilt.Ink,
-                    )
-                    Text(
-                        FLAME_TIER_DESCRIPTIONS[style.tier],
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Gilt.Muted,
-                        textAlign = TextAlign.Center,
-                    )
-                    val toNext = flameDaysToNextTier(info)
-                    if (toNext != null) {
-                        SoftBar(((total - style.tier * 10) / 10f), color = tint)
-                        Text(
-                            "$toNext day(s) to ${FLAME_TIER_NAMES[style.tier + 1]}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Gilt.Muted,
-                        )
-                    } else {
-                        Text("The last tier. The fire only grows from here.", style = MaterialTheme.typography.bodySmall, color = Gilt.Muted)
-                    }
-                    if (style.tier == 9) {
-                        Spacer(Modifier.height(4.dp))
-                        SingularityStrip(total)
-                    }
-                    if (info.hasMendSeam) {
-                        Text(
-                            "The gold thread running through the flame is a Mender stitch: this streak was repaired once.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Gilt.GoldBright,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+                TrackedLabel(flameTierLabel(info), color = Ui.Gold, size = 12.sp, spacing = 2.4.sp, textAlign = TextAlign.Center)
+                Text(
+                    flameName(info),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFamily = DisplaySerif),
+                    color = tint,
+                    textAlign = TextAlign.Center,
+                )
+                if (unlocked) {
+                    Text("${Fmt.n(total)} day streak", style = MaterialTheme.typography.titleMedium, color = Ui.Text)
+                } else {
+                    Text("Unlocks on day ${Fmt.n(FlameEngine.starUnlockDay(info.star))}", style = MaterialTheme.typography.titleMedium, color = pal.rim)
+                }
+                Text(
+                    STAR_DESCRIPTIONS[style.star],
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = pal.rim,
+                    textAlign = TextAlign.Center,
+                )
+                val next = FlameEngine.nextUnlock(total)
+                if (next != null) {
+                    val from = FlameEngine.starUnlockDay(maxOf(0, next.first - 1))
+                    val to = FlameEngine.starUnlockDay(next.first)
+                    SoftBar(((total - from).toFloat() / (to - from).toFloat()).coerceIn(0f, 1f), color = tint)
+                    Text("${next.second} day(s) to ${STAR_NAMES[next.first]}", style = MaterialTheme.typography.bodySmall, color = pal.light)
+                } else {
+                    Text("Every star is unlocked. The cycle goes round again.", style = MaterialTheme.typography.bodySmall, color = pal.light)
+                }
+                if (style.isBlackHole || total >= FlameEngine.starUnlockDay(FlameEngine.FIRST_FORM)) {
                     Spacer(Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = onOpenTierMap) { Text("Tier map") }
-                        Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Color(0xFF0A0C13)),
-                        ) { Text("Close") }
-                    }
-                    Text("Tap the flame", style = MaterialTheme.typography.labelSmall, color = Gilt.Muted.copy(alpha = 0.7f))
+                    BlackHoleStrip(total, info.star, onPick = if (onUse != null) { s -> onUse(s) } else null)
                 }
+                if (info.hasMendSeam) {
+                    Text(
+                        "The thin gold ring round the star is a Mender stitch: this streak was repaired once.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Ui.Gold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (onUse != null && unlocked) {
+                    if (inUse) Text("This is your star", style = MaterialTheme.typography.titleSmall, color = tint)
+                    else AshButton("Wear this star", onClick = { onUse(info.star) }, color = tint)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AshGhostButton("Star gallery", onOpenTierMap)
+                    AshGhostButton("Close", onDismiss)
+                }
+                Text("Tap the star", style = MaterialTheme.typography.labelSmall, color = pal.light)
+                Spacer(Modifier.height(48.dp))
             }
         }
     }

@@ -4,7 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.ui.AppRoot
+import com.ashstride.app.ui.components.starPalette
+import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.AshstrideTheme
 
 class MainActivity : ComponentActivity() {
@@ -13,6 +18,14 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as AshstrideApp
         setContent {
+            // The whole app takes its accent colour from the star being shown.
+            val shown by app.model.flame.collectAsStateWithLifecycle()
+            // Read during composition (not inside the effect), so this scope is redrawn when the star loads or changes.
+            val shownStar: Int? = shown?.star
+            SideEffect {
+                if (shownStar == null) Accent.reset()
+                else starPalette(shownStar).let { Accent.set(it.base, it.light, it.hot, it.glow, it.deep) }
+            }
             AshstrideTheme {
                 AppRoot(app)
             }
@@ -21,6 +34,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as AshstrideApp).model.refreshToday()
+        val model = (application as AshstrideApp).model
+        model.inForeground = true
+        model.refreshToday()
+        model.syncNow()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        (application as AshstrideApp).model.inForeground = false
     }
 }

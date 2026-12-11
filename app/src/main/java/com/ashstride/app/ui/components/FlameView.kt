@@ -15,9 +15,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
-import com.ashstride.app.domain.FlameLook
 
-/** The three colours other screens tint themselves with: crystal body, glow, white-hot heart. */
+/** The three colours other screens tint themselves with: body, glow, white-hot heart. */
 class FlameColors(val outer: Color, val mid: Color, val core: Color) {
     /** Darker than [outer]. */
     val deep: Color get() = lerp(outer, Color.Black, 0.5f)
@@ -27,9 +26,8 @@ class FlameColors(val outer: Color, val mid: Color, val core: Color) {
 }
 
 /**
- * Everything one flame tier is painted with. [deep] is the shadow side of a facet and [light] the lit side,
- * [hot] is the heart of the crystal, [glow] the halo and neon, [rim] the bright edge, [trim] the gold used on
- * the ornaments of the top tiers.
+ * Everything one star is painted with. [deep] is the shadow side, [light] the lit side, [hot] the heart, [glow] the halo,
+ * [rim] the bright edge, [trim] the gold of the ornaments.
  */
 class CrystalPalette(
     val deep: Color,
@@ -41,87 +39,75 @@ class CrystalPalette(
     val trim: Color,
 )
 
-/**
- * How a streak is drawn. [tier] is 0..9 (the ten tiers of the concept art), [heat] 0..1 rises across the tier
- * (a visible step every 5 days, a little more every day), [layers] is the extra orbit rings and rays from 100
- * days, [prismatic] is the hue-cycling look from 200 days.
- */
-class FlameStyle(val tier: Int, val heat: Float, val layers: Int, val prismatic: Boolean)
-
-val FLAME_TIER_NAMES: List<String> = listOf(
-    "Dull Spark", "Kindled Ember", "Ignited Flame", "White Heat", "Cobalt Blaze",
-    "Wildfire", "Shadowfire", "Dragonfire", "Celestial Flame", "Eternal Singularity",
-)
-
-private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
-
-/**
- * Ten tiers, a new one every ten days (two flame stages), the last from day 90 onward. Inside a tier the flame
- * still steps up every 5 days and grows a little every day, so something changes at least that often.
- */
-fun flameStyle(info: FlameInfo): FlameStyle {
-    val top = info.look == FlameLook.SOLAR || info.look == FlameLook.PRISMATIC
-    val tier = if (top) 9 else (info.stage / 2).coerceIn(0, 9)
-    val heat = if (top) 1f else (((info.stage % 2) + info.growth) / 2f).coerceIn(0f, 1f)
-    return FlameStyle(tier, heat, info.solarLayers, info.look == FlameLook.PRISMATIC)
+/** [star] is the index drawn (see [FlameEngine]); [heat] 0..1 is how grown it looks; [tier] 0..9 is its tier. */
+class FlameStyle(val star: Int, val heat: Float) {
+    val tier: Int get() = if (star >= FlameEngine.FIRST_FORM) FlameEngine.BLACK_HOLE_TIER else star
+    val isBlackHole: Boolean get() = star >= FlameEngine.FIRST_FORM
 }
 
-private fun hsv(h: Float, s: Float, v: Float): Color =
-    Color(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
+fun flameStyle(info: FlameInfo): FlameStyle =
+    FlameStyle(info.star.coerceIn(0, FlameEngine.STAR_COUNT - 1), FlameEngine.heatFor(info.total, info.star))
+
+/** The ten tiers of the cycle, in order. The last one is the black hole, in five forms. */
+val FLAME_TIER_NAMES: List<String> = listOf(
+    "Protostar", "Brown Dwarf", "Red Dwarf", "Yellow Dwarf", "Blue Giant",
+    "Red Supergiant", "Supernova", "White Dwarf", "Pulsar", "Black Hole",
+)
+
+/** The five forms of the black hole, in the order they unlock: the collapse, then four real black holes from smallest to largest, as in Kurzgesagt's size comparison. */
+val BLACK_HOLE_FORMS: List<String> = listOf(
+    "Collapse", "V723 Mon", "Sagittarius A*", "M87*", "TON 618",
+)
+
+/** All fourteen stars by index: nine tiers, then the five black hole forms. */
+val STAR_NAMES: List<String> = FLAME_TIER_NAMES.take(FlameEngine.FIRST_FORM) + BLACK_HOLE_FORMS
 
 private fun cp(deep: Long, base: Long, light: Long, hot: Long, glow: Long, rim: Long, trim: Long = 0xFFE6B84A) =
     CrystalPalette(Color(deep), Color(base), Color(light), Color(hot), Color(glow), Color(rim), Color(trim))
 
+// deep (shadow), base (body), light (lit side), hot (heart), glow (halo), rim (edge light).
 private val PALETTES: List<CrystalPalette> = listOf(
-    cp(0xFF26272B, 0xFF55565B, 0xFF8A8B90, 0xFFC9CACF, 0xFF8C8C92, 0xFFA3A4A9),
-    cp(0xFF241210, 0xFF7A3A2A, 0xFFB8573A, 0xFFFF7A3C, 0xFFE2572B, 0xFFD27A5A),
-    cp(0xFF7A2E08, 0xFFE8741A, 0xFFFFA43D, 0xFFFFE08A, 0xFFFF8A1F, 0xFFFFB066),
-    cp(0xFFB5651A, 0xFFFFB02E, 0xFFFFD866, 0xFFFFF6D0, 0xFFFFC23D, 0xFFFFE9A3),
-    cp(0xFF0A2A66, 0xFF2C7BE0, 0xFF5FB4FF, 0xFFDDF3FF, 0xFF3DA5FF, 0xFF9BD8FF),
-    cp(0xFF0C4A1F, 0xFF2DBE4E, 0xFF72F07A, 0xFFE4FFD6, 0xFF49E36A, 0xFFA6FF9E),
-    cp(0xFF2B0D52, 0xFF7B3FE0, 0xFFA878FF, 0xFFEBDDFF, 0xFF8E5BFF, 0xFFC4A3FF),
-    cp(0xFF4A0E06, 0xFFD43A12, 0xFFFF7A2E, 0xFFFFD27A, 0xFFFF5A1F, 0xFFFF9A5C),
-    cp(0xFF8A7A5A, 0xFFE9E1CC, 0xFFFFFAEA, 0xFFFFFFFF, 0xFFFFE6A0, 0xFFFFE9B0),
-    cp(0xFF9A8A6C, 0xFFF3EBD8, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFD98A, 0xFFFFF0C0),
+    cp(0xFF3A2218, 0xFF9A5A32, 0xFFE0A060, 0xFFFFE2B0, 0xFFE08A48, 0xFFF0C08A), // Protostar
+    cp(0xFF2A1020, 0xFF8E3A4A, 0xFFC8705A, 0xFFF0B090, 0xFFB04A50, 0xFFE09A80), // Brown Dwarf
+    cp(0xFF5A0A06, 0xFFE0381C, 0xFFFF6A3C, 0xFFFFC09A, 0xFFFF4A24, 0xFFFF8A68), // Red Dwarf
+    cp(0xFFB05A0C, 0xFFFFB724, 0xFFFFE066, 0xFFFFFAD0, 0xFFFFC83A, 0xFFFFEA9A), // Yellow Dwarf
+    cp(0xFF0A2A8A, 0xFF2A7CFF, 0xFF7CC4FF, 0xFFEAF8FF, 0xFF3A9CFF, 0xFFB4E0FF), // Blue Giant
+    cp(0xFF6A1004, 0xFFFF4A18, 0xFFFF8A3A, 0xFFFFD08A, 0xFFFF5A22, 0xFFFFA070), // Red Supergiant
+    cp(0xFF4A1470, 0xFFC04AE0, 0xFFFF9AF0, 0xFFFFF4D0, 0xFFD25CFF, 0xFFFFC0F4), // Supernova
+    cp(0xFF6A7AA0, 0xFFDCE8FF, 0xFFF4F8FF, 0xFFFFFFFF, 0xFFB8D0FF, 0xFFFFFFFF), // White Dwarf
+    cp(0xFF0A3A8A, 0xFF3A9CFF, 0xFF9AE0FF, 0xFFFFFFFF, 0xFF48C0FF, 0xFFCBF0FF), // Pulsar
+    cp(0xFF1E0F4A, 0xFF8A5CF0, 0xFFC4A8FF, 0xFFF6F0FF, 0xFF9A6BFF, 0xFFDCCBFF), // Collapse
+    cp(0xFF0A333A, 0xFF2EC4B6, 0xFF7FE0D8, 0xFFF0FFFF, 0xFF4FD8CC, 0xFFBFF4EE), // V723 Mon
+    cp(0xFF3A1206, 0xFFF0702A, 0xFFFFA84A, 0xFFFFF4DC, 0xFFFF8A34, 0xFFFFD0A0), // Sagittarius A*
+    cp(0xFF14235A, 0xFF4A86E8, 0xFF8EC4FF, 0xFFFFFFFF, 0xFF7AB8FF, 0xFFCDE6FF), // M87*
+    cp(0xFF2E1240, 0xFFE0559E, 0xFFFF9ACB, 0xFFFFF6FA, 0xFFF072B4, 0xFFFFCDE4), // TON 618
 )
 
-fun crystalPalette(info: FlameInfo): CrystalPalette {
-    val st = flameStyle(info)
-    if (st.prismatic) {
-        val h = info.hueShiftDegrees.toFloat()
-        // One clear colour per 20-day stage (see FlameEngine.singularityStageIndex), so the colour tells the stage.
-        return CrystalPalette(
-            deep = hsv(h, 0.62f, 0.55f),
-            base = hsv(h, 0.46f, 1f),
-            light = hsv(h, 0.22f, 1f),
-            hot = Color.White,
-            glow = hsv(h, 0.72f, 1f),
-            rim = hsv(h, 0.38f, 1f),
-            trim = Color(0xFFE6B84A),
-        )
-    }
-    return PALETTES[st.tier]
-}
+fun starPalette(star: Int): CrystalPalette = PALETTES[star.coerceIn(0, PALETTES.size - 1)]
+
+fun crystalPalette(info: FlameInfo): CrystalPalette = starPalette(info.star)
 
 fun flameColors(info: FlameInfo): FlameColors {
     val p = crystalPalette(info)
     return FlameColors(outer = p.base, mid = p.glow, core = p.hot)
 }
 
-/** Name of the tier, as on the concept art. */
-fun flameName(info: FlameInfo): String = FLAME_TIER_NAMES[flameStyle(info).tier]
+/** Name of the star being shown. */
+fun flameName(info: FlameInfo): String = STAR_NAMES[info.star.coerceIn(0, STAR_NAMES.size - 1)]
 
-/** "TIER X" style label. */
-fun flameTierLabel(info: FlameInfo): String = "TIER " + ROMAN[flameStyle(info).tier]
+/** "TIER 7", or "TIER 10 · FORM 3" on the black hole. */
+fun flameTierLabel(info: FlameInfo): String = starTierLabel(info.star)
+
+fun starTierLabel(star: Int): String =
+    if (star < FlameEngine.FIRST_FORM) "TIER ${star + 1}" else "TIER 10 · FORM ${star - FlameEngine.FIRST_FORM + 1}"
 
 /**
- * The streak flame, drawn entirely in code from five crystal shards. Ten tiers (see [FLAME_TIER_NAMES]); each
- * has its own colour and its own ornaments, and every one of them breathes: shards drift and tilt out of step,
- * facets shimmer, a glint sweeps across, embers rise.
+ * The streak star, drawn in code. Fourteen stars: nine of stellar evolution and the five forms of a black hole. Each moves:
+ * spirals turn, rays breathe, jets sweep, particles stream.
  */
 @Composable
 fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true) {
-    val transition = rememberInfiniteTransition(label = "flame")
+    val transition = rememberInfiniteTransition(label = "star")
     val sway by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -137,7 +123,7 @@ fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = tr
     val flicker by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "flicker",
     )
     val rise by transition.animateFloat(
@@ -154,57 +140,39 @@ fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = tr
     )
 
     Canvas(modifier) {
-        drawFlame(info, sway, dance, flicker, rise, spin, halo)
+        drawStar(info, sway, dance, flicker, rise, spin, halo)
     }
 }
 
-/** One short line per tier, in the order of [FLAME_TIER_NAMES]. Colour-neutral on purpose, the flame itself shows the colour. */
-val FLAME_TIER_DESCRIPTIONS: List<String> = listOf(
-    "A faint spark under the ash. Small, but it has not gone out.",
-    "The first real heat: the crystal begins to glow from within.",
-    "Open flame at last, with tongues that move on their own.",
-    "So hot it has lost its colour. The core burns almost white.",
-    "Heat turned steady and cold. A disciplined, quiet burn.",
-    "Wild and restless, spreading wherever it is fed.",
-    "A dark heart wrapped in light. It burns without fear.",
-    "Fire with teeth and wings. It no longer asks permission.",
-    "A flame that belongs to the sky, with a halo that follows it.",
-    "The fire at the end of the road. From day 100 it gains orbit rings, and from day 200 it shifts to a new colour every 20 days.",
+/** One line per star, in the order of [STAR_NAMES]. */
+val STAR_DESCRIPTIONS: List<String> = listOf(
+    "A cloud of gas and dust, turning, drawing itself into a core. Nothing has lit yet, but everything will.",
+    "Too small to burn for real, glowing with the heat it was born with. A banded, dim ember.",
+    "A small, red, patient star. It burns slowly and it will burn for a very long time.",
+    "Steady, warm and golden, with a world in orbit. The kind of star a life can be built around.",
+    "Young, enormous and blindingly blue. It burns fast, and it is not afraid of it.",
+    "Swollen and red, its surface boiling in vast cells. Near the end, and magnificent.",
+    "The explosion at the end of a giant's life. For a few weeks it outshines a galaxy.",
+    "What the fire leaves behind: a small, white-hot ember the size of a world, cooling for ever.",
+    "A spinning neutron star sweeping the dark with twin beams of light, keeping time like a lighthouse.",
+    "The star falls in on itself. Nothing can hold the weight, and the collapse has begun.",
+    "About as wide as a city, and still a black hole. The smallest one you will meet here.",
+    "Four million suns at the heart of our galaxy. Calm for a monster, glowing like an amber ring.",
+    "The first black hole ever photographed. Billions of suns inside one ring of blue light.",
+    "The king. Sixty-six billion suns, eating whole galaxies of gas, shining brighter than a hundred trillion stars.",
 )
 
-/** Streak days the flame is showing, rebuilt from its stage. */
-fun flameTotalDays(info: FlameInfo): Int = info.stage * FlameEngine.DAYS_PER_STAGE + info.dayInStage
+/** Streak days the star is showing. */
+fun flameTotalDays(info: FlameInfo): Int = info.total
 
-fun flameRoman(tier: Int): String = ROMAN[tier.coerceIn(0, 9)]
+/** Days until the next star unlocks, or null once all sixteen are. */
+fun flameDaysToNextStar(info: FlameInfo): Int? = FlameEngine.nextUnlock(info.total)?.second
 
-/** A flame as it looks in the middle of [tier], for the tier map. */
-fun flamePreviewInfo(tier: Int): FlameInfo = FlameEngine.info(tier.coerceIn(0, 9) * 10 + 5, false)
+/** Name of the next star to unlock, or null. */
+fun flameNextStarName(info: FlameInfo): String? = FlameEngine.nextUnlock(info.total)?.let { STAR_NAMES[it.first] }
 
-fun flameTierRange(tier: Int): String =
-    if (tier >= 9) "Day 90 and beyond" else "Days ${tier * 10} to ${tier * 10 + 9}"
-
-/** Days until the flame enters the next tier, or null on the last one. */
-fun flameDaysToNextTier(info: FlameInfo): Int? {
-    val tier = flameStyle(info).tier
-    return if (tier >= 9) null else (tier + 1) * 10 - flameTotalDays(info)
+/** A star as it looks in the gallery: shown at the day it unlocks plus a little, so it is mid-growth. */
+fun starPreviewInfo(star: Int, mend: Boolean = false): FlameInfo {
+    val s = star.coerceIn(0, FlameEngine.STAR_COUNT - 1)
+    return FlameEngine.info(FlameEngine.starUnlockDay(s), mend, s)
 }
-
-/** One colour stage of the last tier. [sampleDay] is a day on which the flame shows exactly this colour. */
-class SingularityStage(val name: String, val fromDay: Int, val toDay: Int?, val sampleDay: Int) {
-    val range: String get() = if (toDay == null) "$fromDay+" else "$fromDay-$toDay"
-}
-
-/** The eight colour stages of Eternal Singularity, in order. The six prismatic colours repeat every 120 days from day 320. */
-val SINGULARITY_STAGES: List<SingularityStage> = listOf(
-    SingularityStage("Golden White", 90, 99, 90),
-    SingularityStage("Solar", 100, 199, 100),
-    SingularityStage("Crimson", 200, 219, 200),
-    SingularityStage("Amber", 220, 239, 220),
-    SingularityStage("Emerald", 240, 259, 240),
-    SingularityStage("Azure", 260, 279, 260),
-    SingularityStage("Sapphire", 280, 299, 280),
-    SingularityStage("Orchid", 300, 319, 300),
-)
-
-/** The colour a stage actually shows on the flame. */
-fun singularityStageColor(stage: SingularityStage): Color = crystalPalette(FlameEngine.info(stage.sampleDay, false)).glow

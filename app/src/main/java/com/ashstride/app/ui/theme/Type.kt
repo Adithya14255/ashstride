@@ -1,37 +1,66 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package com.ashstride.app.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.ashstride.app.R
 
-// Big numbers use the system serif for a carved, trail-marker feel; body text stays on the system sans.
-// The small styles are a point or two larger than the Material defaults: on the OnePlus 12 the 11-12sp labels
-// were the text that was hard to read.
+// Both bundled fonts are variable. Without explicit variation settings every weight renders the file's default
+// instance (Cormorant 300, Work Sans 400), so each weight is registered as its own instance here.
+private fun cormorant(w: Int) = Font(
+    R.font.cormorant_garamond,
+    FontWeight(w),
+    FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+
+private fun cormorantItalic(w: Int) = Font(
+    R.font.cormorant_garamond_italic,
+    FontWeight(w),
+    FontStyle.Italic,
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+
+private fun workSans(w: Int) = Font(
+    R.font.work_sans,
+    FontWeight(w),
+    FontStyle.Normal,
+    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+)
+
+/** Editorial display serif: big numbers, titles, lore. */
+val DisplaySerif = FontFamily(
+    cormorant(300), cormorant(400), cormorant(500), cormorant(600), cormorant(700),
+    cormorantItalic(300), cormorantItalic(400), cormorantItalic(500), cormorantItalic(600),
+)
+
+/** Interface sans: labels, body, buttons, numbers in rows. */
+val LabelSans = FontFamily(
+    workSans(300), workSans(400), workSans(500), workSans(600), workSans(700),
+)
+
 val AshTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 96.sp,
-        lineHeight = 96.sp,
-        letterSpacing = (-2).sp,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 44.sp,
-        lineHeight = 48.sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-    ),
-    bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.2.sp),
-    bodySmall = TextStyle(fontSize = 13.5.sp, lineHeight = 19.sp, letterSpacing = 0.2.sp),
-    labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.1.sp),
-    labelMedium = TextStyle(fontSize = 13.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
-    labelSmall = TextStyle(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
+    displayLarge = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Light, fontSize = 84.sp, lineHeight = 86.sp, letterSpacing = (-1).sp),
+    displayMedium = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Light, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-0.5).sp),
+    displaySmall = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Normal, fontSize = 38.sp, lineHeight = 42.sp),
+    headlineLarge = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp),
+    headlineMedium = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 31.sp),
+    headlineSmall = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp),
+    titleLarge = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
+    titleSmall = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.1.sp),
+    bodyLarge = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.1.sp),
+    bodyMedium = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.sp, letterSpacing = 0.1.sp),
+    bodySmall = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
+    labelLarge = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.4.sp),
+    labelMedium = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
+    labelSmall = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
 )

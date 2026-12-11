@@ -1,18 +1,18 @@
 {
-  "title": "The Road From The Ashes",
-  "premise": "A wanderer wakes in the ashes and walks toward a far fire that never went out. Every step feeds the flame.",
+  "title": "The Road To The First Star",
+  "premise": "A wanderer wakes in the ashes and walks toward a far star that never went out. Every step lights a star along the way.",
   "routeKm": 12000,
   "chapters": [
     {
       "id": "c1",
-      "title": "The Ashen Plain",
+      "title": "The Dark Plain",
       "startKm": 0,
       "endKm": 900,
       "intro": "Grey flats where the last fire died. Every step here is the first one."
     },
     {
       "id": "c2",
-      "title": "Cinderwood",
+      "title": "Starfall Wood",
       "startKm": 900,
       "endKm": 2200,
       "intro": "A burnt forest that remembers the heat. Embers still glow under the roots."
@@ -43,7 +43,7 @@
       "title": "The Long Dark",
       "startKm": 7600,
       "endKm": 9800,
-      "intro": "No sun for a month of walking. Your flame is the only lamp."
+      "intro": "No sun for a month of walking. Your star is the only lamp."
     },
     {
       "id": "c7",
@@ -56,13 +56,13 @@
   "waypoints": [
     {
       "km": 0,
-      "name": "Cold Hearth",
+      "name": "Cold Beacon",
       "text": "The ashes where you woke. The hearthstones are still warm.",
       "chapter": "c1"
     },
     {
       "km": 220,
-      "name": "Cinder Gate",
+      "name": "Starfall Gate",
       "text": "A broken arch. Beyond it, the road begins.",
       "chapter": "c1"
     },
@@ -74,14 +74,14 @@
     },
     {
       "km": 900,
-      "name": "Edge of Cinderwood",
+      "name": "Edge of Starfall Wood",
       "text": "Black trunks stand like pillars. The air smells of old smoke.",
       "chapter": "c2"
     },
     {
       "km": 1300,
-      "name": "Charred Chapel",
-      "text": "A roofless shrine. Someone left a lantern burning here.",
+      "name": "Starburnt Chapel",
+      "text": "A roofless observatory. Someone left a lantern burning here.",
       "chapter": "c2"
     },
     {
@@ -182,33 +182,33 @@
     },
     {
       "km": 10700,
-      "name": "Ember Terraces",
+      "name": "Aurora Terraces",
       "text": "Gardens of living coals climb the mountainside.",
       "chapter": "c7"
     },
     {
       "km": 11400,
-      "name": "The Last Shrine",
-      "text": "One more shrine, where the road asks what you came for.",
+      "name": "The Last Observatory",
+      "text": "One more observatory, where the road asks what you came for.",
       "chapter": "c7"
     },
     {
       "km": 12000,
-      "name": "The First Flame",
-      "text": "Where all fires began. It has been waiting for you.",
+      "name": "The First Star",
+      "text": "Where all stars began. It has been waiting for you.",
       "chapter": "c7"
     }
   ],
   "scenes": [
     {
       "chapter": "c1",
-      "arrive": "The shrine is a ring of cold stones. Three sealed cards wait on the altar.",
+      "arrive": "The observatory is a ring of cold stones. Three sealed cards wait on the altar.",
       "lost": "The ashes swallow the week. The stones are patient.",
       "won": "You press the last ember into the stone. The plain grows a little warmer."
     },
     {
       "chapter": "c2",
-      "arrive": "Charred beams frame the shrine. Three cards lie sealed among the cinders.",
+      "arrive": "Charred beams frame the observatory. Three cards lie sealed among the cinders.",
       "lost": "The forest forgets this week. It will wait for your return.",
       "won": "Sparks leap from the cards into the dead branches. Something stirs."
     },
@@ -220,25 +220,25 @@
     },
     {
       "chapter": "c4",
-      "arrive": "The shrine hums, a shard of glass at its heart. Three cards wait.",
+      "arrive": "The observatory hums, a shard of glass at its heart. Three cards wait.",
       "lost": "The glass goes dull. The hills do not hold grudges.",
       "won": "The shard rings out. The whole hillside answers."
     },
     {
       "chapter": "c5",
-      "arrive": "The shrine stands above the waterline. Three sealed cards drip in the dark.",
+      "arrive": "The observatory stands above the waterline. Three sealed cards drip in the dark.",
       "lost": "The water takes the week. The bells keep time without you.",
       "won": "The bells ring once for you. The water stills."
     },
     {
       "chapter": "c6",
-      "arrive": "Your flame lights the shrine. Three cards, sealed against the dark.",
-      "lost": "The dark grows heavier this week. Your flame holds.",
+      "arrive": "Your star lights the observatory. Three cards, sealed against the dark.",
+      "lost": "The dark grows heavier this week. Your star holds.",
       "won": "The dark leans back from the light. Just a little."
     },
     {
       "chapter": "c7",
-      "arrive": "The shrine glows gold. Three sealed cards wait in the light.",
+      "arrive": "The observatory glows gold. Three sealed cards wait in the light.",
       "lost": "Even here a week can slip. The stair does not mind.",
       "won": "The cards burn bright. The summit seems closer."
     }

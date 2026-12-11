@@ -88,8 +88,11 @@ private fun NavStar(tab: Tab, selected: Boolean, onClick: () -> Unit, modifier: 
         TrackedLabel(
             tab.label,
             color = if (selected) Sky.Fire else Sky.Muted,
-            size = 11.sp,
-            spacing = 1.3.sp,
+            // A long label such as OBSERVATORY gets a smaller size and less tracking so it is never cut short.
+            size = if (tab.label.length > 8) 8.5.sp else 10.sp,
+            spacing = if (tab.label.length > 8) 0.2.sp else 1.1.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = if (tab.label.length > 8) 0.dp else 2.dp),
         )
     }
 }

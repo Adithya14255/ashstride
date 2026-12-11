@@ -13,8 +13,8 @@ android {
         applicationId = "com.ashstride.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.8.1"
+        versionCode = 48
+        versionName = "0.10.15"
     }
 
     // One fixed key for every build, so a new APK installs over the old one
@@ -62,5 +62,4 @@ dependencies {
 
     testImplementation(libs.junit)
     // The JVM has no org.json (Android supplies it on a device); the domain codecs and story parser use it.
-    testImplementation("org.json:json:20231013")
-}
+    testImplementation("org.json:json:20231013")}
