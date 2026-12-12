@@ -421,3 +421,4 @@ What is left is tuning from real use (see below), not new layouts: tell the assi
 - v4: laps are a subtle inward spiral with a small following star; TON 618 violet-white only; M87* disk horizontal (rotate 90+DISK_TILT_DEG).
 - v5: Earth-and-moons goal laps; TON diagonal with thick inner bands; M87* flares both halves + beams, shortened to avoid clipping; tiers 2-6 reworked, pulsar tweaked.
 - v6: tiers 2-6 redrawn realistically (limb darkening, granulation, sunspots, spikes, Betelgeuse-style cells).
+- v8: photo textures removed (owner disliked); tiers 2-6 back to the designed drawn versions. M87* recentred and flares close inside the halo; TON arms taper at the hole.

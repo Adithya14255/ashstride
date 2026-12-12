@@ -20,7 +20,6 @@ open class AshstrideApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        com.ashstride.app.ui.components.StarImages.load(this)
         SyncScheduler.schedule(this)
         NotificationEngine.ensureChannels(this)
         ReminderScheduler.schedule(this)

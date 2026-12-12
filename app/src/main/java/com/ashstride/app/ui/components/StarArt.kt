@@ -207,149 +207,130 @@ private fun DrawScope.protostar(k: K) {
     drawCircle(Color.White, r * 0.07f, c)
 }
 
-/** A self-lit ball: bright in the middle, darker and redder towards the edge (limb darkening). */
-private fun DrawScope.realDisc(c: Offset, r: Float, core: Color, mid: Color, limb: Color) {
-    drawCircle(Brush.radialGradient(0f to core, 0.55f to mid, 0.88f to limb, 1f to limb.copy(alpha = 0.85f), center = c, radius = r), r, c)
-}
-
-/** Many small mottled cells over the surface, as seen on real stars. */
-private fun DrawScope.cells(k: K, n: Int, seed: Int, lo: Float, hi: Float, light: Color, dark: Color, a: Float) {
-    for (i in 0 until n) {
-        val col = if (i % 2 == 0) light else dark
-        spot(k, hash(seed + i), 1.5f * hash(seed + 90 + i) - 0.75f, lo + (hi - lo) * hash(seed + 180 + i), col, a)
-    }
-}
-
-/** Draws a pre-rendered photographic star; false when its images are missing, so the hand-drawn version is used. */
-private fun DrawScope.photoStar(k: K, key: String): Boolean {
-    val glowImg = StarImages.get(key + "_glow") ?: return false
-    val discImg = StarImages.get(key + "_disc") ?: return false
-    val side = (k.r * (672f / 196f)).toInt()
-    val off = androidx.compose.ui.unit.IntOffset((k.c.x - side / 2f).toInt(), (k.c.y - side / 2f).toInt())
-    val size = androidx.compose.ui.unit.IntSize(side, side)
-    val breathe = 0.88f + 0.12f * k.flicker
-    drawImage(glowImg, dstOffset = off, dstSize = size, alpha = breathe, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
-    rotate(5f * sin(TAU * k.spin), k.c) {
-        drawImage(discImg, dstOffset = off, dstSize = size, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
-    }
-    return true
-}
-
-private fun DrawScope.brownDwarf(k: K) { if (!photoStar(k, "brown_dwarf")) brownDwarfDrawn(k) }
-private fun DrawScope.redDwarf(k: K) { if (!photoStar(k, "red_dwarf")) redDwarfDrawn(k) }
-private fun DrawScope.yellowDwarf(k: K) { if (!photoStar(k, "yellow_dwarf")) yellowDwarfDrawn(k) }
-private fun DrawScope.blueGiant(k: K) { if (!photoStar(k, "blue_giant")) blueGiantDrawn(k) }
-private fun DrawScope.redSupergiant(k: K) { if (!photoStar(k, "red_supergiant")) redSupergiantDrawn(k) }
-
-/** A brown dwarf: dim magenta-brown, banded by turbulent clouds like a failed Jupiter. */
-private fun DrawScope.brownDwarfDrawn(k: K) {
+private fun DrawScope.brownDwarf(k: K) {
     val c = k.c
+    val pal = k.pal
     val r = k.r
-    val deep = Color(0xFF2A0F1C); val dusk = Color(0xFF7A3040); val cloud = Color(0xFFC8805E); val pale = Color(0xFFE8B79A)
-    glow(c, r * 1.5f, Color(0xFFB03A4A), 0.14f + 0.03f * k.flicker)
-    realDisc(c, r, Color(0xFFA8485A), dusk, deep)
+    glow(c, r * 1.8f, pal.glow, 0.22f + 0.05f * k.flicker)
+    halo(c, r * 0.97f, r * 1.3f, pal.deep, 0.30f)
+    sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
-        for (i in 0 until 11) {
-            val y0 = c.y - r + (i + 0.5f) * 2f * r / 11f
+        for (i in 0 until 10) {
+            val y0 = c.y - r + (i + 0.5f) * 2f * r / 10f
             bandPath.reset()
-            for (j in 0..24) {
-                val x = c.x - r + 2f * r * j / 24f
-                val y = y0 + sin(TAU * (j / 24f * (1f + (i % 3)) + i * 0.37f + k.spin * (1 + i % 3))) * r * 0.045f
+            for (j in 0..20) {
+                val x = c.x - r + 2f * r * j / 20f
+                val y = y0 + sin(TAU * (j / 20f * (1.2f + 0.3f * (i % 3)) + i * 0.21f + k.spin * (1 + i % 3))) * r * 0.05f
                 if (j == 0) bandPath.moveTo(x, y) else bandPath.lineTo(x, y)
             }
-            val col = when (i % 3) { 0 -> deep; 1 -> cloud; else -> pale }
-            drawPath(bandPath, color = col.copy(alpha = if (i % 3 == 0) 0.45f else 0.22f), style = Stroke(r * (0.12f + 0.10f * hash(i + 3))))
+            val col = when (i % 3) { 0 -> pal.deep; 1 -> pal.hot; else -> pal.light }
+            drawPath(bandPath, color = col.copy(alpha = if (i % 3 == 0) 0.38f else 0.20f), style = Stroke(r * (0.14f + 0.08f * hash(i))))
         }
-        cells(k, 16, 10, 0.05f, 0.12f, pale, deep, 0.18f)
-        spot(k, 0.30f, -0.30f, 0.30f, pale, 0.40f)
-        spot(k, 0.30f, -0.30f, 0.14f, deep, 0.55f)
+        // A storm: a big pale oval with a dark eye, plus small eddies.
+        spot(k, 0.30f, -0.28f, 0.36f, pal.light, 0.60f)
+        spot(k, 0.30f, -0.28f, 0.16f, pal.deep, 0.65f)
+        spot(k, 0.75f, 0.35f, 0.14f, pal.light, 0.40f)
+        spot(k, 0.05f, 0.50f, 0.12f, pal.hot, 0.40f)
     }
-    drawCircle(Brush.radialGradient(0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f), center = c, radius = r), r, c)
+    limb(c, r, 0.60f)
+    arc(c, r * 1.05f, 200f + 20f * sin(TAU * k.spin), 70f, pal.rim, 0.55f, r * 0.03f)
+    drawCircle(pal.rim.copy(alpha = 0.40f), r, c, style = Stroke(k.lw))
 }
 
-/** A red dwarf: small, dim orange-red, mottled and heavily spotted. */
-private fun DrawScope.redDwarfDrawn(k: K) {
+private fun DrawScope.redDwarf(k: K) {
     val c = k.c
+    val pal = k.pal
     val r = k.r
-    val spotCol = Color(0xFF3A0A02)
-    halo(c, r * 0.98f, r * 1.5f, Color(0xFFFF5A1F), 0.22f + 0.05f * k.flicker)
-    realDisc(c, r, Color(0xFFFF8A3C), Color(0xFFE8501C), Color(0xFF7A1A08))
+    halo(c, r * 0.96f, r * 2.0f, pal.glow, 0.42f + 0.10f * k.flicker)
+    // Flares: plasma loops arching off the edge, each one flashing and fading in turn.
+    for (i in 0 until 3) {
+        val p = (k.rise + i / 3f) % 1f
+        val a0 = 360f * hash(i + 7) + 360f * k.spin
+        val rad = r * (1.08f + 0.35f * p)
+        arc(c, rad, a0, 44f, pal.hot, (1f - p) * 0.9f, r * 0.08f * (1f - 0.5f * p))
+        arc(c, rad, a0 + 5f, 32f, Color.White, (1f - p) * 0.7f, r * 0.025f)
+    }
+    sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
-        cells(k, 30, 30, 0.06f, 0.12f, Color(0xFFFFB070), Color(0xFF8A2208), 0.22f)
-        for (i in 0 until 4) {
-            val lon = hash(i + 70); val lat = 0.5f * hash(i + 80) - 0.25f
-            spot(k, lon, lat, 0.26f, Color(0xFF8A2208), 0.55f)
-            spot(k, lon, lat, 0.13f, spotCol, 0.85f)
-        }
+        spot(k, 0.00f, 0.30f, 0.34f, pal.deep, 0.55f)
+        spot(k, 0.35f, -0.25f, 0.26f, pal.deep, 0.50f)
+        spot(k, 0.70f, 0.45f, 0.22f, pal.deep, 0.45f)
+        spot(k, 0.18f, -0.50f, 0.30f, pal.hot, 0.34f)
+        spot(k, 0.55f, 0.05f, 0.34f, pal.hot, 0.30f)
     }
-    val p = k.rise
-    arc(c, r * (1.04f + 0.2f * p), 360f * hash(5) + 360f * k.spin, 36f, Color(0xFFFFA060), (1f - p) * 0.8f, r * 0.05f)
+    limb(c, r, 0.40f)
+    drawCircle(pal.rim.copy(alpha = 0.35f), r, c, style = Stroke(k.lw))
 }
 
-/** The Sun: bright, granulated, with sunspots, prominences and a faint corona. */
-private fun DrawScope.yellowDwarfDrawn(k: K) {
+private fun DrawScope.yellowDwarf(k: K) {
     val c = k.c
+    val pal = k.pal
     val r = k.r
-    for (i in 0 until 12) {
-        cone(c, 30f * i + 10f * k.spin, r * 0.95f, r * (0.6f + 0.7f * hash(i)), r * 0.22f, r * 0.02f, Color.White, 0.06f)
+    halo(c, r * 0.96f, r * 1.9f, pal.glow, 0.42f + 0.07f * k.flicker)
+    // Corona streamers.
+    for (i in 0 until 14) {
+        cone(c, 360f * i / 14f + 25f * k.spin, r * 0.95f, r * (0.8f + 0.9f * hash(i)), r * 0.2f, r * 0.02f, pal.light, 0.14f)
     }
-    halo(c, r * 0.98f, r * 1.7f, Color(0xFFFFE29A), 0.32f + 0.04f * k.flicker)
-    realDisc(c, r, Color(0xFFFFF6D0), Color(0xFFFFCC55), Color(0xFFE0801A))
+    sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
-        cells(k, 44, 120, 0.04f, 0.09f, Color.White, Color(0xFFD07A12), 0.20f)
-        for (g in 0 until 2) {
-            val lon = 0.2f + 0.45f * g; val lat = 0.25f - 0.4f * g
-            spot(k, lon, lat, 0.20f, Color(0xFF9A4A12), 0.55f)
-            spot(k, lon, lat, 0.09f, Color(0xFF3A1204), 0.90f)
-            spot(k, lon + 0.05f, lat - 0.06f, 0.06f, Color(0xFF3A1204), 0.80f)
-        }
-        for (i in 0 until 6) spot(k, hash(i + 150), 0.85f * (if (i % 2 == 0) 1f else -1f), 0.10f, Color.White, 0.30f)
+        // Granulation: a boiling surface of small bright cells.
+        for (i in 0 until 16) spot(k, hash(i), 1.4f * hash(i + 20) - 0.7f, 0.07f + 0.05f * hash(i + 40), Color.White, 0.30f)
+        spot(k, 0.10f, 0.25f, 0.20f, pal.deep, 0.30f)
+        spot(k, 0.55f, -0.30f, 0.16f, pal.deep, 0.28f)
     }
-    val red = Color(0xFFFF6A5A)
-    arc(c, r * 1.05f, 40f + 90f * k.spin, 46f, red, 0.85f, r * 0.04f)
-    arc(c, r * 1.08f, 40f + 90f * k.spin + 6f, 30f, red, 0.5f, r * 0.02f)
-    arc(c, r * 1.05f, 220f + 90f * k.spin, 28f, red, 0.7f, r * 0.03f)
+    limb(c, r, 0.30f)
+    arc(c, r * 1.07f, 40f + 120f * k.spin, 55f, pal.hot, 0.8f, r * 0.05f)
+    arc(c, r * 1.07f, 230f + 120f * k.spin, 40f, pal.hot, 0.6f, r * 0.04f)
 }
 
-/** A blue giant seen as a telescope would: a blinding blue-white disc with diffraction spikes. */
-private fun DrawScope.blueGiantDrawn(k: K) {
+private fun DrawScope.blueGiant(k: K) {
     val c = k.c
+    val pal = k.pal
     val r = k.r
-    glow(c, r * 2.6f, Color(0xFF4A78FF), 0.45f + 0.06f * k.flicker)
-    glow(c, r * 1.6f, Color(0xFF9CC0FF), 0.55f)
-    realDisc(c, r, Color(0xFFFFFFFF), Color(0xFFCFE2FF), Color(0xFF6F9BFF))
+    glow(c, r * 1.85f, pal.glow, 0.46f + 0.08f * k.flicker)
+    for (i in 0..1) {
+        val ph = (k.rise + i * 0.5f) % 1f
+        drawCircle(pal.rim.copy(alpha = (1f - ph) * 0.5f), r * 1.1f + ph * (k.u * 0.95f - r * 1.1f), c, style = Stroke(k.lw))
+    }
+    for (i in 0 until 18) {
+        val p = (k.rise * (1 + i % 2) + hash(i)) % 1f
+        val a = hash(i + 50) * TAU
+        val d = r * 1.05f + p * (k.u * 0.96f - r * 1.05f)
+        drawCircle(pal.rim.copy(alpha = (1f - p) * 0.70f), k.lw * (1.7f - p), Offset(c.x + cos(a) * d, c.y + sin(a) * d))
+    }
+    sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
-        cells(k, 18, 200, 0.10f, 0.22f, Color.White, Color(0xFF7FA6FF), 0.14f)
+        spot(k, 0.10f, 0.30f, 0.55f, Color.White, 0.34f)
+        spot(k, 0.55f, -0.30f, 0.45f, Color.White, 0.26f)
+        spot(k, 0.85f, 0.45f, 0.40f, pal.deep, 0.30f)
     }
-    for (q in 0 until 4) {
-        cone(c, q * 90f + 45f, r * 0.7f, k.u * 0.97f, r * 0.06f, r * 0.004f, Color.White, 0.75f)
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = c, radius = r * 0.8f), r * 0.8f, c)
+    drawCircle(pal.rim.copy(alpha = 0.85f), r, c, style = Stroke(k.lw * 1.2f))
+    for (q in 0 until 6) {
+        cone(c, q * 60f + k.spin * 60f, r * 0.9f, k.u * 0.97f, r * 0.05f, r * 0.012f, Color.White, if (q % 2 == 0) 0.7f else 0.4f)
     }
-    for (q in 0 until 4) {
-        cone(c, q * 90f, r * 0.8f, k.u * 0.45f, r * 0.03f, r * 0.004f, Color(0xFFCFE2FF), 0.35f)
-    }
+    sparkle4(c.x, c.y, r * 1.1f, 0.8f, Color.White, k.lw)
 }
 
-/** Betelgeuse-like: a vast lumpy ball of a few giant convection cells, trailing a dusty plume. */
-private fun DrawScope.redSupergiantDrawn(k: K) {
+private fun DrawScope.redSupergiant(k: K) {
     val c = k.c
+    val pal = k.pal
     val r = k.r
-    cloud(Offset(c.x + r * 0.35f, c.y - r * 0.2f), r * 1.7f, 5, Color(0xFFB0381A), 0.20f, TAU * k.spin * 0.2f)
-    glow(c, r * 1.5f, Color(0xFFFF6A2A), 0.22f + 0.04f * k.flicker)
-    val body = Path()
-    for (i in 0..60) {
-        val a = TAU * i / 60f
-        val rr = r * (1f + 0.06f * sin(3f * a + 1.3f + TAU * k.spin) + 0.04f * sin(5f * a + 0.4f - TAU * k.spin) + 0.02f * sin(8f * a))
-        if (i == 0) body.moveTo(c.x + cos(a) * rr, c.y + sin(a) * rr) else body.lineTo(c.x + cos(a) * rr, c.y + sin(a) * rr)
+    // A swollen, lumpy atmosphere with shells of gas thrown off it.
+    cloud(c, r * 1.5f, 5, pal.deep, 0.35f, TAU * k.spin * 0.3f)
+    cloud(c, r * 1.28f, 17, pal.glow, 0.42f + 0.05f * k.flicker, -TAU * k.spin * 0.2f)
+    for (i in 0 until 3) arc(c, r * (1.18f + 0.1f * i), 120f * i + 144f * k.spin, 55f, pal.hot, 0.45f, r * (0.12f - 0.03f * i))
+    sphere(c, r, pal)
+    clipPath(circlePath(c, r)) {
+        spot(k, 0.05f, 0.30f, 0.62f, pal.hot, 0.40f)
+        spot(k, 0.40f, -0.35f, 0.58f, pal.hot, 0.36f)
+        spot(k, 0.72f, 0.20f, 0.66f, pal.hot, 0.34f)
+        spot(k, 0.22f, -0.10f, 0.50f, pal.deep, 0.42f)
+        spot(k, 0.58f, 0.55f, 0.46f, pal.deep, 0.40f)
+        spot(k, 0.90f, -0.55f, 0.44f, pal.deep, 0.38f)
     }
-    body.close()
-    clipPath(body) {
-        drawCircle(Brush.radialGradient(0f to Color(0xFFFFB04A), 0.55f to Color(0xFFE5601E), 0.9f to Color(0xFF7A1A08), center = c, radius = r * 1.1f), r * 1.1f, c)
-        for (i in 0 until 7) {
-            val light = i % 2 == 0
-            spot(k, hash(i + 300), 1.2f * hash(i + 320) - 0.6f, 0.45f + 0.30f * hash(i + 340), if (light) Color(0xFFFFC060) else Color(0xFF5A0E04), if (light) 0.55f else 0.50f)
-        }
-        cells(k, 16, 360, 0.12f, 0.24f, Color(0xFFFFB060), Color(0xFF6A1206), 0.25f)
-    }
+    limb(c, r, 0.50f)
+    drawCircle(pal.rim.copy(alpha = 0.40f), r, c, style = Stroke(k.lw))
 }
 
 private fun DrawScope.cloud(c: Offset, rad: Float, seed: Int, color: Color, a: Float, turn: Float) {
@@ -509,17 +490,17 @@ private fun DrawScope.blackHole(k: K, h: Hole) = rotate(90f + DISK_TILT_DEG, k.c
 private fun DrawScope.upright(k: K, h: Hole) {
     val c = k.c
     val r = k.r
-    fun x(v: Float) = c.x + v * r
+    fun x(v: Float) = c.x + (v - 0.14f) * r
     fun y(v: Float) = c.y + v * r
     val vertical = Brush.verticalGradient(0f to Color.Transparent, 0.2f to h.mid, 0.5f to h.hot, 0.8f to h.mid, 1f to Color.Transparent, startY = y(-3.4f), endY = y(3.4f))
     halo(c, r * 1.4f, r * 2.1f, h.mid, 0.22f)
     for (m in listOf(1f, -1f)) for (sx in listOf(1f, -1f)) {
         fun fx(v: Float) = x(0.16f + sx * (v - 0.16f))
         val sweep = Path().apply {
-            moveTo(fx(-0.82f), y(-0.92f * m))
+            moveTo(fx(-0.62f), y(-0.80f * m))
             cubicTo(fx(-0.45f), y(-1.65f * m), fx(0.04f), y(-1.85f * m), fx(0.10f), y(-3.0f * m))
             lineTo(fx(0.22f), y(-3.0f * m))
-            lineTo(fx(0.22f), y(-1.0f * m))
+            lineTo(fx(0.22f), y(0f))
             close()
         }
         drawPath(sweep, vertical, alpha = 0.9f)
@@ -616,13 +597,13 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
                 for (i in 0..44) {
                     val t = i / 44f
                     val a = TAU * (arm / 4f + k.spin) + t * 3.9f
-                    val d = r * 1.04f + (u * 0.98f - r * 1.04f) * t + wk * r * (0.46f * (1f - t) * (1f - t) + 0.03f)
+                    val d = r * 1.0f + (u * 0.98f - r * 1.0f) * t + wk * r * (0.46f * (1f - t) * (1f - t) + 0.03f) * sin(minOf(t / 0.12f, 1f) * 1.5708f)
                     if (i == 0) p.moveTo(c.x + cos(a) * d, c.y + sin(a) * d) else p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
                 }
                 for (i in 44 downTo 0) {
                     val t = i / 44f
                     val a = TAU * (arm / 4f + k.spin) + t * 3.9f
-                    val d = r * 1.04f + (u * 0.98f - r * 1.04f) * t - wk * r * (0.46f * (1f - t) * (1f - t) + 0.03f)
+                    val d = r * 1.0f + (u * 0.98f - r * 1.0f) * t - wk * r * (0.46f * (1f - t) * (1f - t) + 0.03f) * sin(minOf(t / 0.12f, 1f) * 1.5708f)
                     p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
                 }
                 p.close()
