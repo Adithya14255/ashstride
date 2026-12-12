@@ -1,0 +1,1 @@
+- v7: tiers 2-6 now draw photographic textures generated offline (res/drawable-nodpi/star_*_disc/glow.png, loaded by StarImages in Application.onCreate); drawn versions kept as fallback.

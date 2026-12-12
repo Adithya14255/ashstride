@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.home
 
+import kotlin.math.floor
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
@@ -352,7 +353,7 @@ private fun orbitPath(cx: Float, cy: Float, rx: Float, ry: Float, tilt: Float, f
 }
 
 @Composable
-private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: Boolean, modifier: Modifier) {
+private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: Boolean, modifier: Modifier, phase: Float) {
     Canvas(modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -363,40 +364,27 @@ private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: B
 
         // A second faint ring tilted the other way. The mend ring is drawn with the star.
         drawPath(orbitPath(cx, cy, rx * 0.8f, rx * 0.42f, 0.42f, 0f, 1f, front), Accent.deep.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
-        // Today's steps. Past the goal a small star keeps going, spiralling gently inwards.
+        // Today's steps: the star (Earth) keeps moving round as usual; every goal met adds a small moon circling it.
         drawPath(orbitPath(cx, cy, rx, ry, tilt, 0f, 1f, front), Sky.Fire.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
         if (fraction > 0f) {
             val arc = orbitPath(cx, cy, rx, ry, tilt, 0f, minOf(fraction, 1f), front)
             drawPath(arc, Sky.Fire.copy(alpha = 0.26f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawPath(arc, Sky.Fire, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            fun at(g: Float): Offset {
-                val sc = if (g <= 1f) 1f else 1f - 0.05f * (g - 1f)
-                return orbitPoint(cx, cy, rx * sc, ry * sc, tilt, HALF_TURN + FULL_TURN * (g % 1f).let { if (it == 0f && g > 0f) 1f else it })
-            }
-            fun star(g: Float, size: Float, a: Float, col: Color) {
-                val e = HALF_TURN + FULL_TURN * g
-                if ((sin(e) > 0f) != front) return
-                val o = at(g)
-                drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.9f * a), Color.Transparent), center = o, radius = size * 1.6f), radius = size * 1.6f, center = o)
-                drawPath(sparklePath(o.x, o.y, size, size * 0.3f), col.copy(alpha = a))
-            }
-            if (fraction > 1f) {
-                val trail = Path()
-                var pen = false
-                val steps = ceil((fraction - 1f) * ORBIT_STEPS).toInt().coerceAtLeast(2)
-                for (i in 0..steps) {
-                    val g = 1f + (fraction - 1f) * i / steps
-                    val e = HALF_TURN + FULL_TURN * g
-                    if ((sin(e) > 0f) == front) {
-                        val o = at(g)
-                        if (!pen) { trail.moveTo(o.x, o.y); pen = true } else trail.lineTo(o.x, o.y)
-                    } else pen = false
+            val lap = floor(fraction).toInt()
+            val head = if (fraction > 1f) fraction - lap else fraction
+            val e = HALF_TURN + FULL_TURN * head
+            if ((sin(e) > 0f) == front) {
+                val o = orbitPoint(cx, cy, rx, ry, tilt, e)
+                val size = 11.dp.toPx()
+                drawCircle(Brush.radialGradient(listOf(Accent.hot.copy(alpha = 0.9f), Color.Transparent), center = o, radius = size * 1.6f), radius = size * 1.6f, center = o)
+                drawPath(sparklePath(o.x, o.y, size, size * 0.3f), Accent.hot)
+                for (i in 0 until minOf(lap, 8)) {
+                    val turn = 2f * PI.toFloat() * (phase * (2 + i % 3) * (if (i % 2 == 0) 1f else -1f) + i * 0.37f)
+                    val rad = (15f + 5f * i).dp.toPx()
+                    val m = Offset(o.x + cos(turn) * rad, o.y + sin(turn) * rad * 0.6f)
+                    drawCircle(Color.White.copy(alpha = 0.18f), 4.5.dp.toPx(), m)
+                    drawCircle(Color.White.copy(alpha = 0.95f), (2.6f - 0.15f * i).dp.toPx(), m)
                 }
-                drawPath(trail, Sky.Fire.copy(alpha = 0.6f), style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                star(fraction - 0.05f, 3.dp.toPx(), 0.7f, Sky.Fire)
-                star(fraction, 6.dp.toPx(), 1f, Accent.hot)
-            } else {
-                star(fraction, 11.dp.toPx(), 1f, Accent.hot)
             }
         }
     }
@@ -406,6 +394,7 @@ private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: B
 private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Unit) {
     val target = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 10f)
     val fraction by animateFloatAsState(target, tween(1100, easing = FastOutSlowInEasing), label = "orbit")
+    val phase by rememberInfiniteTransition(label = "moons").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "moons")
     Box(
         Modifier
             .fillMaxWidth()
@@ -414,9 +403,9 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
         contentAlignment = Alignment.Center,
     ) {
         val openness = diskOpenness(flameStyle(info).star)
-        OrbitRings(fraction, openness, info.hasMendSeam, front = false, modifier = Modifier.fillMaxSize())
+        OrbitRings(fraction, openness, info.hasMendSeam, front = false, modifier = Modifier.fillMaxSize(), phase = phase)
         FlameView(info, Modifier.size(224.dp), halo = true)
-        OrbitRings(fraction, openness, info.hasMendSeam, front = true, modifier = Modifier.fillMaxSize())
+        OrbitRings(fraction, openness, info.hasMendSeam, front = true, modifier = Modifier.fillMaxSize(), phase = phase)
     }
 }
 
