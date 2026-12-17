@@ -19,16 +19,19 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.theme.Gold
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
+private const val HALF_PI = 1.5707964f
 
 /** Cheap deterministic noise in 0..1, stable between frames. */
 private fun hash(n: Int): Float {
@@ -62,7 +65,7 @@ private class K(
  */
 private val RADII = floatArrayOf(
     0.74f, 0.58f, 0.50f, 0.52f, 0.52f, 0.80f, 0.30f, 0.22f,
-    0.24f, 0.46f, 0.34f, 0.34f, 0.27f, 0.34f,
+    0.24f, 0.46f, 0.34f, 0.34f, 0.27f, 0.30f,
 )
 
 private val VOID = Color(0xFF010104)
@@ -479,6 +482,12 @@ private val HOLES: List<Hole> = listOf(
     Hole(Color(0xFFF6EEFF), Color(0xFFB98CFF), Color(0xFF4F25A0)), // TON 618: violet
 )
 
+/** Radius of a star's own disc (for the black holes, the shadow) when drawn in a box of half-width [u]. */
+internal fun starRadius(star: Int, heat: Float, u: Float): Float = u * RADII[star.coerceIn(0, RADII.size - 1)] * (0.90f + 0.10f * heat)
+
+/** TON 618 is heavy enough to make ripples run along the Home steps ring; 1 = its full ripple, 0 = a plain ring. */
+internal fun rippleStrength(star: Int): Float = if (star == FlameEngine.STAR_COUNT - 1) 1f else 0f
+
 /** How open the Home steps ring looks. */
 internal fun diskOpenness(star: Int): Float = DEFAULT_OPENNESS
 
@@ -573,6 +582,19 @@ private fun DrawScope.fireHole(k: K, h: Hole) {
     drawCircle(h.hot, r * 1.03f, c, style = Stroke(sw(r * 0.07f)))
 }
 
+/** How many nested ribbons make up one band of TON 618. */
+private const val BAND_LAYERS = 14
+
+/** The colour of a layer of a TON 618 band: [q] 0 is the outer edge (deep), 1 the heart (white). */
+private fun bandColour(q: Float, deep: Color, mid: Color, lilac: Color): Color = when {
+    q < 0.40f -> lerp(deep, mid, q / 0.40f)
+    q < 0.78f -> lerp(mid, lilac, (q - 0.40f) / 0.38f)
+    else -> lerp(lilac, Color.White, (q - 0.78f) / 0.22f)
+}
+
+/** How wide TON 618's bands are next to its shadow at the foot of each arm (they taper away along it). */
+private const val BAND = 1.0f
+
 /** TON 618, the king: slow light rays, shockwaves and a vast whirlpool, all in violet and white. */
 private fun DrawScope.spiralHole(k: K, h: Hole) {
     val c = k.c
@@ -588,27 +610,35 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
         val t = (k.rise + i / 3f) % 1f
         drawCircle(lilac.copy(alpha = (1f - t) * 0.5f), r * 1.1f + (u - r * 1.1f) * t, c, style = Stroke(k.lw * 1.6f))
     }
+    // The bands: each arm is a stack of nested ribbons, widest and faintest at the bottom, narrowest and brightest on top, with the
+    // colour running deep violet -> violet -> lilac -> white as they narrow. Many thin layers laid over each other make a
+    // smooth gradient across the band, with no hard stripes.
     rotate(-38f, c) {
         scale(1f, 0.52f, c) {
-            for (arm in 0 until 4) for (layer in 0..3) {
-                val col = when (layer) { 0 -> deep; 1 -> h.mid; 2 -> lilac; else -> Color.White }
-                val wk = 1f - 0.27f * layer
-                val p = Path()
-                for (i in 0..44) {
-                    val t = i / 44f
-                    val a = TAU * (arm / 4f + k.spin) + t * 3.9f
-                    val d = r * 1.0f + (u * 0.98f - r * 1.0f) * t + wk * r * (0.46f * (1f - t) * (1f - t) + 0.03f) * sin(minOf(t / 0.12f, 1f) * 1.5708f)
-                    if (i == 0) p.moveTo(c.x + cos(a) * d, c.y + sin(a) * d) else p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
+            val layers = BAND_LAYERS
+            val steps = 40
+            for (arm in 0 until 4) {
+                val a0 = TAU * (arm / 4f + k.spin)
+                for (layer in 0 until layers) {
+                    val q = layer / (layers - 1f)               // 0 = widest and faintest, 1 = narrowest and brightest
+                    val wk = 1f - 0.90f * q
+                    val col = bandColour(q, deep, h.mid, lilac)
+                    val p = Path()
+                    for (i in 0..steps) {
+                        val t = i / steps.toFloat()
+                        val a = a0 + t * 3.9f
+                        val d = r + (u * 0.98f - r) * t + wk * r * (BAND * (1f - t).pow(1.5f) + 0.05f) * sin(minOf(t / 0.12f, 1f) * 1.5708f)
+                        if (i == 0) p.moveTo(c.x + cos(a) * d, c.y + sin(a) * d) else p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
+                    }
+                    for (i in steps downTo 0) {
+                        val t = i / steps.toFloat()
+                        val a = a0 + t * 3.9f
+                        val d = r + (u * 0.98f - r) * t - wk * r * (BAND * (1f - t).pow(1.5f) + 0.05f) * sin(minOf(t / 0.12f, 1f) * 1.5708f)
+                        p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
+                    }
+                    p.close()
+                    drawPath(p, Brush.radialGradient(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u), alpha = 0.10f + 0.34f * q * q)
                 }
-                for (i in 44 downTo 0) {
-                    val t = i / 44f
-                    val a = TAU * (arm / 4f + k.spin) + t * 3.9f
-                    val d = r * 1.0f + (u * 0.98f - r * 1.0f) * t - wk * r * (0.46f * (1f - t) * (1f - t) + 0.03f) * sin(minOf(t / 0.12f, 1f) * 1.5708f)
-                    p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
-                }
-                p.close()
-                val fade = Brush.radialGradient(0f to col, 0.45f to col, 1f to Color.Transparent, center = c, radius = u)
-                drawPath(p, fade, alpha = if (layer == 0) 0.45f else if (layer == 3) 0.95f else 0.8f)
             }
         }
     }
@@ -618,6 +648,61 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
         drawCircle(Brush.sweepGradient(listOf(Color.White, h.mid, deep, h.mid, Color.White), center = c), r * 1.05f, c, style = Stroke(r * 0.12f))
     }
     sparkle4(c.x - r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.7f + 0.3f * k.flicker, Color.White, k.lw)
+}
+
+// ---- Un-mended stars ------------------------------------------------------------------------------------------------
+
+/**
+ * A sparkle with a tall vertical spike and shorter side spikes, sides drawn in so it stays sharp: the shape in a row of black
+ * star glints. [up] and [down] are the spike lengths either way, [side] the side spikes, [turn] the lean in radians.
+ */
+internal fun glintPath(cx: Float, cy: Float, up: Float, down: Float, side: Float, turn: Float): Path {
+    val ct = cos(turn)
+    val st = sin(turn)
+    fun pt(x: Float, y: Float) = Offset(cx + x * ct - y * st, cy + x * st + y * ct)
+    val top = pt(0f, -up)
+    val right = pt(side, 0f)
+    val bottom = pt(0f, down)
+    val left = pt(-side, 0f)
+    val pull = 0.09f
+    val c1 = pt(side * pull, -up * pull)
+    val c2 = pt(side * pull, down * pull)
+    val c3 = pt(-side * pull, down * pull)
+    val c4 = pt(-side * pull, -up * pull)
+    return Path().apply {
+        moveTo(top.x, top.y)
+        quadraticBezierTo(c1.x, c1.y, right.x, right.y)
+        quadraticBezierTo(c2.x, c2.y, bottom.x, bottom.y)
+        quadraticBezierTo(c3.x, c3.y, left.x, left.y)
+        quadraticBezierTo(c4.x, c4.y, top.x, top.y)
+        close()
+    }
+}
+
+/**
+ * The light of a black hole earned with no Mender at all: one small white star shining at the very middle of the shadow, as if the
+ * hole were being born. It twinkles gently. All white; gold stays the colour of mending.
+ */
+private fun DrawScope.unmendedBlackHole(k: K) {
+    val c = k.c
+    val s = k.r * (0.27f + 0.05f * k.flicker)
+    glow(c, s * 2.4f, Color.White, 0.12f + 0.10f * k.flicker)
+    drawPath(sparklePath(c.x, c.y, s, s * 0.30f), Color.White)
+    drawCircle(Color.White, s * 0.18f, c)
+}
+
+/** The other stars, earned with no Mender: a clean pale ring with a few glints circling it. Quiet, and clearly not the gold thread. */
+private fun DrawScope.unmendedStar(k: K) {
+    val c = k.c
+    val rad = k.u * 0.90f
+    drawCircle(Color.White.copy(alpha = 0.30f), rad, c, style = Stroke(k.lw * 0.9f))
+    for (i in 0 until 4) {
+        val a = TAU * (k.spin * 1f + i / 4f)
+        val p = Offset(c.x + cos(a) * rad, c.y + sin(a) * rad)
+        val tw = if (i % 2 == 0) k.flicker else 1f - k.flicker
+        val s = k.u * (0.045f + 0.025f * tw)
+        drawPath(sparklePath(p.x, p.y, s, s * 0.22f), Color.White.copy(alpha = 0.65f + 0.3f * tw))
+    }
 }
 
 /** [form] 0..3, all the same size, each built differently. */
@@ -650,8 +735,7 @@ internal fun DrawScope.drawStar(
     val u = min(size.width, size.height) / 2f
     if (u <= 0f) return
     val c = Offset(size.width / 2f, size.height / 2f)
-    val grow = 0.90f + 0.10f * st.heat
-    val r = u * RADII[st.star] * grow
+    val r = starRadius(st.star, st.heat, u)
     val lw = max(1.dp.toPx(), u * 0.012f)
     val k = K(c, u, r, pal, lw, sway, dance, flicker, rise, spin)
 
@@ -671,6 +755,10 @@ internal fun DrawScope.drawStar(
         8 -> pulsar(k)
         9 -> collapse(k)
         else -> holeForm(k, (st.star - 10).coerceIn(0, 3))
+    }
+
+    if (info.pure) {
+        if (st.star >= FlameEngine.FIRST_FORM) unmendedBlackHole(k) else unmendedStar(k)
     }
 
     // A mended streak: a thin dashed gold thread circling the star.

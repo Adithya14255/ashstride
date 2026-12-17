@@ -18,6 +18,11 @@ data class FlameInfo(
     val total: Int,
     /** Index of the star being shown, 0..[FlameEngine.STAR_COUNT] - 1. */
     val star: Int,
+    /**
+     * The star is shown in its un-mended form: earned with a run that never needed a Mender. It has no gold mend thread
+     * (so [hasMendSeam] is always false for it) and the black holes carry a special light of their own.
+     */
+    val pure: Boolean = false,
 )
 
 object FlameEngine {
@@ -44,6 +49,17 @@ object FlameEngine {
         if (star < FIRST_FORM) star * TIER_DAYS else FORM_UNLOCK_DAYS[star - FIRST_FORM]
 
     fun isUnlocked(star: Int, total: Int): Boolean = star in 0 until STAR_COUNT && total >= starUnlockDay(star)
+
+    /**
+     * The un-mended form of a star unlocks on the same day as the star itself, but counted on the natural (pure) streak.
+     * It is an achievement: once a pure run has reached it, the form stays yours. The Protostar's form needs one natural day.
+     */
+    fun pureUnlockDay(star: Int): Int = maxOf(1, starUnlockDay(star))
+
+    fun isPureUnlocked(star: Int, bestPure: Int): Boolean = star in 0 until STAR_COUNT && bestPure >= pureUnlockDay(star)
+
+    /** Every star whose un-mended form a best pure streak has unlocked, oldest first. */
+    fun pureStars(bestPure: Int): List<Int> = (0 until STAR_COUNT).filter { isPureUnlocked(it, bestPure) }
 
     /** The newest star a streak has reached. */
     fun autoStar(total: Int): Int {
@@ -76,23 +92,55 @@ object FlameEngine {
     }
 
     /**
-     * [choice] is the star the player picked as their indicator, or -1 for "always the newest". A pick that is not
-     * unlocked (yet, or any more after a broken streak) falls back to the newest star.
+     * Which star to show and in which form. [choice] is the star the player picked, or -1 for "always the newest";
+     * [pureChoice] says they picked its un-mended form. A pick that is not available (yet, or any more after a broken
+     * streak) falls back to the newest star. On the newest star the un-mended form is shown by itself while the current
+     * pure streak ([pureStreak]) has reached it; an un-mended form you picked needs only [bestPure] (it is an achievement).
      */
-    fun info(totalStreak: Int, runHasMend: Boolean, choice: Int = -1): FlameInfo {
+    fun resolve(total: Int, pureStreak: Int, bestPure: Int, choice: Int, pureChoice: Boolean): Pair<Int, Boolean> {
+        if (choice >= 0) {
+            if (pureChoice && isPureUnlocked(choice, bestPure)) return choice to true
+            if (isUnlocked(choice, total)) return choice to false
+        }
+        val star = autoStar(total)
+        return star to (pureStreak >= pureUnlockDay(star))
+    }
+
+    fun info(
+        totalStreak: Int,
+        runHasMend: Boolean,
+        choice: Int = -1,
+        pureChoice: Boolean = false,
+        pureStreak: Int = 0,
+        bestPure: Int = 0,
+    ): FlameInfo {
         val total = if (totalStreak < 0) 0 else totalStreak
         val dayInStage = total % DAYS_PER_STAGE
+        val (star, pure) = resolve(total, pureStreak, bestPure, choice, pureChoice)
         return FlameInfo(
             stage = total / DAYS_PER_STAGE,
             dayInStage = dayInStage,
             growth = dayInStage / (DAYS_PER_STAGE - 1).toFloat(),
-            hasMendSeam = runHasMend,
+            hasMendSeam = runHasMend && !pure,
             total = total,
-            star = if (choice >= 0 && isUnlocked(choice, total)) choice else autoStar(total),
+            star = star,
+            pure = pure,
         )
     }
 
-    /** The same streak shown with the player's chosen star. */
-    fun withChoice(info: FlameInfo, choice: Int): FlameInfo =
-        info.copy(star = if (choice >= 0 && isUnlocked(choice, info.total)) choice else autoStar(info.total))
+    /**
+     * The same streak shown with the player's chosen star (and its un-mended form, if they picked that). [runHasMend] is
+     * whether the live run contains a mend, so the gold thread comes back when a non-un-mended form is shown.
+     */
+    fun withChoice(
+        info: FlameInfo,
+        choice: Int,
+        pureChoice: Boolean = false,
+        pureStreak: Int = 0,
+        bestPure: Int = 0,
+        runHasMend: Boolean = info.hasMendSeam,
+    ): FlameInfo {
+        val (star, pure) = resolve(info.total, pureStreak, bestPure, choice, pureChoice)
+        return info.copy(star = star, pure = pure, hasMendSeam = runHasMend && !pure)
+    }
 }

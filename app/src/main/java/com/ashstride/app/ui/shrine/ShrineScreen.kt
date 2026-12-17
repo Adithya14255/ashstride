@@ -191,11 +191,11 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 SkyHeading("Mender stash")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TrackedLabel("Shards", size = 11.sp)
-                    TrackedLabel("Menders", size = 11.sp)
+                    TrackedLabel("Menders  ${inventory.menders}", size = 11.sp)
                 }
                 ShardStars(inventory.shards, inventory.menders)
                 Text(
-                    "Hard vigils give 1 shard, Legendary give 2. Great milestones pay shards too: long streaks, lifetime steps and far destinations on the road. Three shards forge a Mender, which fixes one missed day on the Streak page.",
+                    "Hard vigils give 1 shard, Legendary give 2. Great milestones pay shards too: long streaks, lifetime steps and far destinations on the road. Three shards forge a Mender, which fixes one missed day on the Streak page. You can hold as many as you earn, and take one back off a mended day to use it somewhere else.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Sky.Muted,
                 )
@@ -230,6 +230,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             info = chosenFlame ?: flameNow.flame,
             onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
             onDismiss = { showFlame = false },
+            bestPure = flameNow.streak.bestPure,
         )
     }
 

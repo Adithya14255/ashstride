@@ -19,7 +19,7 @@ object Progress {
         val xp = XpEngine.breakdown(days, badges, otherXp)
         return ProgressSnapshot(
             streak = streak,
-            flame = FlameEngine.info(streak.total, streak.runHasMend),
+            flame = FlameEngine.info(streak.total, streak.runHasMend, pureStreak = streak.pure, bestPure = streak.bestPure),
             badges = badges,
             xp = xp,
             level = LevelCurve.infoFor(xp.total),

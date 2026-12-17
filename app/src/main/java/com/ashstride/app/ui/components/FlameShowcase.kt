@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,10 +31,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,9 +70,18 @@ fun FlameShowcase(
     info: FlameInfo,
     onOpenTierMap: () -> Unit,
     onDismiss: () -> Unit,
-    onUse: ((Int) -> Unit)? = null,
-    inUse: Boolean = false,
+    onUse: ((star: Int, pure: Boolean) -> Unit)? = null,
+    /** The star and form the player wears now (gallery only). */
+    wearing: Pair<Int, Boolean>? = null,
+    /** The longest run without a Mender, which decides whether this star's un-mended form is theirs. */
+    bestPure: Int = 0,
 ) {
+    val pureOwned = FlameEngine.isPureUnlocked(info.star, bestPure)
+    var showPure by remember(info.star) { mutableStateOf(info.pure && pureOwned) }
+    val shownPure = showPure && pureOwned
+    val seam = info.hasMendSeam && !shownPure
+    val form = info.copy(pure = shownPure, hasMendSeam = seam)
+    val inUse = wearing != null && wearing == (info.star to shownPure)
     val pal = crystalPalette(info)
     val style = flameStyle(info)
     val total = flameTotalDays(info)
@@ -152,7 +165,7 @@ fun FlameShowcase(
             ) {
                 Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
                     FlameView(
-                        info,
+                        form,
                         Modifier
                             .fillMaxWidth(0.86f)
                             .aspectRatio(1f)
@@ -160,7 +173,7 @@ fun FlameShowcase(
                         halo = true,
                     )
                 }
-                TrackedLabel(flameTierLabel(info), color = Ui.Gold, size = 12.sp, spacing = 2.4.sp, textAlign = TextAlign.Center)
+                TrackedLabel(flameTierLabel(info) + if (shownPure) "  ·  UNMENDED" else "", color = if (shownPure) Color.White else Ui.Gold, size = 12.sp, spacing = 2.4.sp, textAlign = TextAlign.Center)
                 Text(
                     flameName(info),
                     style = MaterialTheme.typography.headlineLarge.copy(fontFamily = DisplaySerif),
@@ -178,6 +191,34 @@ fun FlameShowcase(
                     color = pal.rim,
                     textAlign = TextAlign.Center,
                 )
+                if (unlocked || pureOwned) {
+                    Spacer(Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FormChip("Standard", selected = !shownPure, enabled = true, tint = tint) { showPure = false }
+                        FormChip("Unmended", selected = shownPure, enabled = pureOwned, tint = Color.White) { showPure = true }
+                    }
+                    if (pureOwned) {
+                        if (shownPure) {
+                            Text(
+                                "Earned without a single Mender. " + if (style.isBlackHole) {
+                                    "Its photon ring splits into the colours of the spectrum, four lensed images of one far star sit round the hole, and a pulse of pure light leaves it."
+                                } else {
+                                    "A clean pale ring circles it, with four glints keeping watch."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.9f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    } else {
+                        Text(
+                            "Unmended form: reach day ${Fmt.n(FlameEngine.pureUnlockDay(info.star))} without a Mender. Your best unmended run is ${Fmt.n(bestPure)} day(s).",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = pal.light,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
                 val next = FlameEngine.nextUnlock(total)
                 if (next != null) {
                     val from = FlameEngine.starUnlockDay(maxOf(0, next.first - 1))
@@ -189,9 +230,9 @@ fun FlameShowcase(
                 }
                 if (style.isBlackHole || total >= FlameEngine.starUnlockDay(FlameEngine.FIRST_FORM)) {
                     Spacer(Modifier.height(4.dp))
-                    BlackHoleStrip(total, info.star, onPick = if (onUse != null) { s -> onUse(s) } else null)
+                    BlackHoleStrip(total, info.star, onPick = if (onUse != null) { s -> onUse(s, false) } else null)
                 }
-                if (info.hasMendSeam) {
+                if (seam) {
                     Text(
                         "The thin gold ring round the star is a Mender stitch: this streak was repaired once.",
                         style = MaterialTheme.typography.bodySmall,
@@ -200,9 +241,9 @@ fun FlameShowcase(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                if (onUse != null && unlocked) {
-                    if (inUse) Text("This is your star", style = MaterialTheme.typography.titleSmall, color = tint)
-                    else AshButton("Wear this star", onClick = { onUse(info.star) }, color = tint)
+                if (onUse != null && (if (shownPure) pureOwned else unlocked)) {
+                    if (inUse) Text(if (shownPure) "This is your star, unmended" else "This is your star", style = MaterialTheme.typography.titleSmall, color = tint)
+                    else AshButton(if (shownPure) "Wear the unmended form" else "Wear this star", onClick = { onUse(info.star, shownPure) }, color = tint)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AshGhostButton("Star gallery", onOpenTierMap)
@@ -212,5 +253,26 @@ fun FlameShowcase(
                 Spacer(Modifier.height(48.dp))
             }
         }
+    }
+}
+
+/** One of the two forms of a star, as a small pill: lit when picked, dimmed (and not tappable) when the form is not yours yet. */
+@Composable
+private fun FormChip(label: String, selected: Boolean, enabled: Boolean, tint: Color, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(if (selected) tint.copy(alpha = 0.20f) else Color.Transparent)
+            .border(1.dp, tint.copy(alpha = if (selected) 0.9f else if (enabled) 0.45f else 0.2f), shape)
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            if (enabled) label else "$label  (locked)",
+            style = MaterialTheme.typography.labelMedium,
+            color = tint.copy(alpha = if (selected) 1f else if (enabled) 0.8f else 0.4f),
+        )
     }
 }

@@ -104,4 +104,56 @@ class FlameEngineTest {
         assertTrue(FlameEngine.info(251, true).hasMendSeam)
         assertFalse(FlameEngine.info(118, false).hasMendSeam)
     }
+
+    @Test
+    fun unmendedFormsUnlockOnTheSameDaysButOnThePureStreak() {
+        assertEquals(1, FlameEngine.pureUnlockDay(0))
+        assertEquals(90, FlameEngine.pureUnlockDay(9))
+        assertEquals(365, FlameEngine.pureUnlockDay(13))
+        assertFalse(FlameEngine.isPureUnlocked(10, 99))
+        assertTrue(FlameEngine.isPureUnlocked(10, 100))
+        assertEquals(listOf(0, 1, 2), FlameEngine.pureStars(25))
+        assertEquals("a best pure run of 132 earns the Collapse and V723 Mon forms", 11, FlameEngine.pureStars(132).size)
+        assertTrue(FlameEngine.pureStars(0).isEmpty())
+    }
+
+    @Test
+    fun theNewestStarShowsUnmendedWhileThePureRunHasReachedIt() {
+        val clean = FlameEngine.info(118, false, pureStreak = 118, bestPure = 132)
+        assertEquals(10, clean.star)
+        assertTrue(clean.pure)
+        assertFalse(clean.hasMendSeam)
+        val mended = FlameEngine.info(251, true, pureStreak = 118, bestPure = 132)
+        assertEquals(12, mended.star)
+        assertFalse("pure run of 118 has not reached M87* (day 250)", mended.pure)
+        assertTrue(mended.hasMendSeam)
+    }
+
+    @Test
+    fun anUnmendedPickIsAnAchievementAndNeedsOnlyTheBestPureRun() {
+        // Streak is mended up to 251 with a pure run of 5 now, but a pure run of 132 was once reached.
+        val live = FlameEngine.info(251, true, pureStreak = 5, bestPure = 132)
+        val pick = FlameEngine.withChoice(live, 10, pureChoice = true, pureStreak = 5, bestPure = 132, runHasMend = true)
+        assertEquals(10, pick.star)
+        assertTrue(pick.pure)
+        assertFalse("an un-mended form never carries the mend thread", pick.hasMendSeam)
+        // The same star in its ordinary form still shows the thread.
+        val plain = FlameEngine.withChoice(live, 10, pureChoice = false, pureStreak = 5, bestPure = 132, runHasMend = true)
+        assertFalse(plain.pure)
+        assertTrue(plain.hasMendSeam)
+        // A form that was never earned falls back to the newest star.
+        val locked = FlameEngine.withChoice(live, 12, pureChoice = true, pureStreak = 5, bestPure = 132, runHasMend = true)
+        assertEquals(12, locked.star)
+        assertFalse("M87* itself is unlocked by the 251 streak, but its un-mended form is not", locked.pure)
+    }
+
+    @Test
+    fun anUnmendedPickStaysWearableAfterTheStreakBreaks() {
+        val broken = FlameEngine.info(3, false, pureStreak = 3, bestPure = 132)
+        val pick = FlameEngine.withChoice(broken, 10, pureChoice = true, pureStreak = 3, bestPure = 132, runHasMend = false)
+        assertEquals(10, pick.star)
+        assertTrue(pick.pure)
+        // The ordinary form of V723 Mon is locked at a streak of 3, and falls back to the newest star.
+        assertEquals(0, FlameEngine.withChoice(broken, 10, pureChoice = false, pureStreak = 3, bestPure = 132).star)
+    }
 }

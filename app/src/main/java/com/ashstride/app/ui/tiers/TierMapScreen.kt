@@ -86,7 +86,8 @@ fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: 
             Text("Loading...", color = Sky.Muted)
         } else if (tab == 0) {
             val chosen by app.model.indicator.collectAsStateWithLifecycle()
-            FlameGallery(s, chosen, { star -> scope.launch { app.model.setIndicator(star) } }, Modifier.weight(1f))
+            val chosenPure by app.model.indicatorPure.collectAsStateWithLifecycle()
+            FlameGallery(s, chosen, chosenPure, { star, pure -> scope.launch { app.model.setIndicator(star, pure) } }, Modifier.weight(1f))
         } else {
             RankMap(s.level, Modifier.weight(1f))
         }

@@ -29,6 +29,7 @@ import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.MenderStash
 import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.ProgressSnapshot
+import com.ashstride.app.domain.RetrieveCheck
 import com.ashstride.app.domain.RewardRules
 import com.ashstride.app.domain.ShardReward
 import com.ashstride.app.domain.ShrineEngine
@@ -102,12 +103,21 @@ class AppModel(private val app: AshstrideApp) {
     /** The star the player picked as their indicator, or -1 for "always the newest unlocked". */
     val indicator: StateFlow<Int> = uiPrefs.indicatorFlow.stateIn(scope, SharingStarted.Eagerly, UiPrefs.AUTO_STAR)
 
-    /** The streak star as the player wants to see it: their chosen star if it is unlocked, else the newest one. */
-    val flame: StateFlow<FlameInfo?> =
-        combine(snapshot, indicator) { s, pick -> s?.let { FlameEngine.withChoice(it.flame, pick) } }
-            .stateIn(scope, SharingStarted.Eagerly, null)
+    /** Whether the picked star is worn in its un-mended form. */
+    val indicatorPure: StateFlow<Boolean> = uiPrefs.indicatorPureFlow.stateIn(scope, SharingStarted.Eagerly, false)
 
-    suspend fun setIndicator(star: Int) = uiPrefs.setIndicator(star)
+    /**
+     * The streak star as the player wants to see it: their chosen star (in the form they chose) if it is available, else the
+     * newest one, shown un-mended by itself while the current pure streak has reached it.
+     */
+    val flame: StateFlow<FlameInfo?> =
+        combine(snapshot, indicator, indicatorPure) { s, pick, pure ->
+            s?.let {
+                FlameEngine.withChoice(it.flame, pick, pure, it.streak.pure, it.streak.bestPure, it.streak.runHasMend)
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun setIndicator(star: Int, pure: Boolean = false) = uiPrefs.setIndicator(star, pure)
 
     val stats: StateFlow<StatsSummary?> =
         combine(ledger, _today) { l, t -> if (l.isEmpty()) null else StatsEngine.summarize(l, t) }
@@ -305,6 +315,28 @@ class AppModel(private val app: AshstrideApp) {
         }
     }
 
+    /**
+     * Takes the Mender off a mended day and puts it back in the stash, so it can be used on another day. The day stops
+     * counting for the streak (so the mended streak gets shorter) unless its steps reach the goal anyway. Re-checks
+     * against fresh data inside one transaction. Returns true if a Mender was taken back.
+     */
+    suspend fun retrieveMender(date: LocalDate): Boolean = withContext(Dispatchers.IO) {
+        db.withTransaction {
+            val ledgerNow = db.dayDao().getAll().toLedger()
+            if (StreakEngine.checkRetrieve(ledgerNow, date) != RetrieveCheck.OK) {
+                false
+            } else {
+                db.inventoryDao().insertIfAbsent(Inventory())
+                val inv = db.inventoryDao().get() ?: Inventory()
+                val stash = MenderRules.giveBack(MenderStash(inv.shards, inv.menders))
+                db.dayDao().clearMended(date.toString())
+                db.mendDao().delete(date.toString())
+                db.inventoryDao().set(stash.shards, stash.menders)
+                true
+            }
+        }
+    }
+
     // ---- Shrine actions ------------------------------------------------------------------------
 
     /**
@@ -345,6 +377,10 @@ class AppModel(private val app: AshstrideApp) {
                 val goalNow = prefs.goal()
                 db.withTransaction {
                     db.inventoryDao().insertIfAbsent(Inventory())
+                    // Shards that waited behind the old limit of two Menders become Menders now.
+                    val held = db.inventoryDao().get() ?: Inventory()
+                    val settled = MenderRules.addShards(MenderStash(held.shards, held.menders), 0)
+                    if (settled != MenderStash(held.shards, held.menders)) db.inventoryDao().set(settled.shards, settled.menders)
                     for (row in db.challengeDao().getAll()) {
                         if (WeekStatus.isSettled(row.status)) continue
                         val offers = ChallengeCodec.decode(row.offersJson)
@@ -378,7 +414,7 @@ class AppModel(private val app: AshstrideApp) {
         }
     }
 
-    /** Pays a won challenge: XP event (once per challenge id) and Mender Shards (3 shards = 1 Mender, cap 2). */
+    /** Pays a won challenge: XP event (once per challenge id) and Mender Shards (3 shards = 1 Mender, no limit). */
     private suspend fun award(c: Challenge, now: Long) {
         if (db.xpDao().countFor(XP_TYPE_CHALLENGE, c.id) > 0) return
         db.xpDao().insert(XpEvent(epochMs = now, type = XP_TYPE_CHALLENGE, amount = c.xp, ref = c.id))

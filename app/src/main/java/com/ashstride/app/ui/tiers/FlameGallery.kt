@@ -54,11 +54,13 @@ data class FlameGalleryEntry(
     val unlockDay: Int,
     val info: FlameInfo,
     val reached: Boolean,
+    /** The un-mended form of this star is the player's (a run of this many days without a Mender has been reached). */
+    val pureOwned: Boolean,
     val newest: Boolean,
     val accent: Color,
 )
 
-fun flameGalleryEntries(total: Int, hasMend: Boolean): List<FlameGalleryEntry> {
+fun flameGalleryEntries(total: Int, hasMend: Boolean, bestPure: Int = 0): List<FlameGalleryEntry> {
     val newest = FlameEngine.autoStar(total)
     return (0 until FlameEngine.STAR_COUNT).map { star ->
         val form = star - FlameEngine.FIRST_FORM
@@ -70,6 +72,7 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean): List<FlameGalleryEntry> {
             unlockDay = FlameEngine.starUnlockDay(star),
             info = starPreviewInfo(star, hasMend && star == newest),
             reached = FlameEngine.isUnlocked(star, total),
+            pureOwned = FlameEngine.isPureUnlocked(star, bestPure),
             newest = star == newest,
             accent = starPalette(star).glow,
         )
@@ -81,11 +84,12 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean): List<FlameGalleryEntry> {
  * and worn as your indicator ([chosen] is the star picked, or -1 for the newest).
  */
 @Composable
-fun FlameGallery(s: ProgressSnapshot, chosen: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun FlameGallery(s: ProgressSnapshot, chosen: Int, chosenPure: Boolean, onPick: (star: Int, pure: Boolean) -> Unit, modifier: Modifier = Modifier) {
     val total = s.flame.total
-    val entries = remember(total, s.streak.runHasMend) { flameGalleryEntries(total, s.streak.runHasMend) }
+    val bestPure = s.streak.bestPure
+    val entries = remember(total, s.streak.runHasMend, bestPure) { flameGalleryEntries(total, s.streak.runHasMend, bestPure) }
     val newest = FlameEngine.autoStar(total)
-    val wearing = if (chosen >= 0 && FlameEngine.isUnlocked(chosen, total)) chosen else newest
+    val (wearing, wearingPure) = FlameEngine.resolve(total, s.streak.pure, bestPure, chosen, chosenPure)
     val state = rememberLazyListState()
     LaunchedEffect(newest) { state.scrollToItem((newest - 1).coerceAtLeast(0) + 1) }
     var showcase by remember { mutableStateOf<FlameGalleryEntry?>(null) }
@@ -108,21 +112,21 @@ fun FlameGallery(s: ProgressSnapshot, chosen: Int, onPick: (Int) -> Unit, modifi
             ) {
                 TrackedLabel("Your star", color = Ui.Text3)
                 Text(
-                    STAR_NAMES[wearing] + if (chosen < 0 || chosen == newest) "  ·  newest" else "",
+                    STAR_NAMES[wearing] + (if (wearingPure) "  ·  unmended" else "") + (if (chosen < 0 || chosen == newest) "  ·  newest" else ""),
                     style = MaterialTheme.typography.titleLarge,
                     color = starPalette(wearing).glow,
                 )
                 Text(
                     "Every ten days a new star lights, up to the black hole on day 90, which has five forms of its own. " +
-                        "Tap any unlocked star to wear it as your indicator.",
+                        "Tap any unlocked star to wear it as your indicator. A star reached on a run with no Mender in it also unlocks its unmended form: pick it inside the star's page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Ui.Text2,
                 )
-                if (chosen >= 0 && chosen != newest) AshGhostButton("Always show the newest", onClick = { onPick(-1) })
+                if (chosen >= 0 && (chosen != newest || chosenPure)) AshGhostButton("Always show the newest", onClick = { onPick(-1, false) })
             }
         }
         items(entries, key = { it.star }) { e ->
-            GalleryRow(e, wearing = e.star == wearing) { showcase = e }
+            GalleryRow(e, wearing = e.star == wearing, wearingPure = wearingPure) { showcase = e }
         }
     }
 
@@ -132,14 +136,15 @@ fun FlameGallery(s: ProgressSnapshot, chosen: Int, onPick: (Int) -> Unit, modifi
             picked.info,
             onOpenTierMap = { showcase = null },
             onDismiss = { showcase = null },
-            onUse = { star -> onPick(star); showcase = null },
-            inUse = picked.star == wearing,
+            onUse = { star, pure -> onPick(star, pure); showcase = null },
+            wearing = wearing to wearingPure,
+            bestPure = bestPure,
         )
     }
 }
 
 @Composable
-private fun GalleryRow(e: FlameGalleryEntry, wearing: Boolean, onTap: () -> Unit) {
+private fun GalleryRow(e: FlameGalleryEntry, wearing: Boolean, wearingPure: Boolean, onTap: () -> Unit) {
     val shape = RoundedCornerShape(Ui.Radius)
     Row(
         Modifier
@@ -152,8 +157,8 @@ private fun GalleryRow(e: FlameGalleryEntry, wearing: Boolean, onTap: () -> Unit
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(76.dp).alpha(if (e.reached) 1f else 0.30f)) {
-            FlameView(e.info, Modifier.size(76.dp), halo = e.reached)
+        Box(Modifier.size(76.dp).alpha(if (e.reached || e.pureOwned) 1f else 0.30f)) {
+            FlameView(if (wearing && wearingPure) e.info.copy(pure = true, hasMendSeam = false) else e.info, Modifier.size(76.dp), halo = e.reached || e.pureOwned)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
@@ -165,9 +170,10 @@ private fun GalleryRow(e: FlameGalleryEntry, wearing: Boolean, onTap: () -> Unit
             )
             Text(e.subtitle, style = MaterialTheme.typography.bodySmall, color = Ui.Text3, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
-                wearing -> TrackedLabel("Wearing", color = e.accent, size = 10.5.sp)
+                wearing -> TrackedLabel(if (wearingPure) "Wearing  ·  unmended" else "Wearing", color = e.accent, size = 10.5.sp)
                 e.newest -> TrackedLabel("Newest", color = Ui.Gold, size = 10.5.sp)
-                e.reached -> Text("Unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
+                e.reached -> Text(if (e.pureOwned) "Unlocked  ·  unmended form too" else "Unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
+                e.pureOwned -> Text("Unmended form unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
                 else -> Text("Unlocks on day ${Fmt.n(e.unlockDay)}", style = MaterialTheme.typography.labelSmall, color = Ui.Text3)
             }
         }

@@ -6,6 +6,9 @@ enum class DayStatus { MET, MENDED, MISSED }
 
 enum class MendCheck { OK, FUTURE, ALREADY_MET, ALREADY_MENDED, BELOW_FLOOR }
 
+/** Whether a Mender can be taken back off a day. */
+enum class RetrieveCheck { OK, NOT_MENDED }
+
 /** Streak counters as they stood at the end of [day]. */
 data class DayStreakState(val day: LedgerDay, val pure: Int, val total: Int)
 
@@ -28,6 +31,21 @@ data class MendPreview(
     val totalAfter: Int,
 ) {
     val allowed: Boolean get() = check == MendCheck.OK
+}
+
+/**
+ * What taking the Mender off a day would do. [totalBefore] -> [totalAfter] is the current total streak, [bestBefore] ->
+ * [bestAfter] the best one. A day that was mended but has since been walked past its goal costs nothing to take back.
+ */
+data class RetrievePreview(
+    val check: RetrieveCheck,
+    val totalBefore: Int,
+    val totalAfter: Int,
+    val bestBefore: Int,
+    val bestAfter: Int,
+) {
+    val allowed: Boolean get() = check == RetrieveCheck.OK
+    val costsStreak: Boolean get() = allowed && (totalAfter < totalBefore || bestAfter < bestBefore)
 }
 
 object StreakEngine {
@@ -136,31 +154,46 @@ object StreakEngine {
         val after = if (check == MendCheck.OK) summary(withMend(days, date), today).total else before
         return MendPreview(check, before, after)
     }
+
+    fun checkRetrieve(days: List<LedgerDay>, date: LocalDate): RetrieveCheck {
+        val day = days.firstOrNull { it.date == date } ?: return RetrieveCheck.NOT_MENDED
+        return if (day.mended) RetrieveCheck.OK else RetrieveCheck.NOT_MENDED
+    }
+
+    /** The ledger as it would look with the Mender taken back off [date]. */
+    fun withoutMend(days: List<LedgerDay>, date: LocalDate): List<LedgerDay> =
+        days.map { if (it.date == date) it.copy(mended = false) else it }
+
+    /**
+     * "Total streak 251 -> 118": what the app shows before a Mender is taken back. The day stops counting unless it was
+     * walked past its goal anyway, so the streak shortens by exactly what that mend was holding together.
+     */
+    fun previewRetrieve(days: List<LedgerDay>, date: LocalDate, today: LocalDate): RetrievePreview {
+        val before = summary(days, today)
+        val check = checkRetrieve(days, date)
+        val after = if (check == RetrieveCheck.OK) summary(withoutMend(days, date), today) else before
+        return RetrievePreview(check, before.total, after.total, before.bestTotal, after.bestTotal)
+    }
 }
 
-/** Resource chain: 3 Mender Shards make 1 Mender, and at most 2 Menders can be held. */
+/** Resource chain: 3 Mender Shards make 1 Mender. There is no limit on how many Menders can be held. */
 data class MenderStash(val shards: Int, val menders: Int)
 
 object MenderRules {
     const val SHARDS_PER_MENDER = 3
-    const val MAX_MENDERS = 2
 
-    /** Shards from Hard (1) and Legendary (2) weekly challenges. */
+    /** Shards from Hard (1) and Legendary (2) weekly challenges, and from milestones. Every full set of three becomes a Mender. */
     fun addShards(stash: MenderStash, count: Int): MenderStash {
-        var shards = stash.shards + count
-        var menders = stash.menders
-        while (shards >= SHARDS_PER_MENDER && menders < MAX_MENDERS) {
-            shards -= SHARDS_PER_MENDER
-            menders += 1
-        }
-        return MenderStash(shards, menders)
+        val shards = stash.shards + count
+        return MenderStash(shards % SHARDS_PER_MENDER, stash.menders + shards / SHARDS_PER_MENDER)
     }
 
     fun canUse(stash: MenderStash): Boolean = stash.menders > 0
 
-    /** Spends one Mender; shards waiting behind the cap convert straight away. */
-    fun use(stash: MenderStash): MenderStash {
-        if (stash.menders <= 0) return stash
-        return addShards(MenderStash(stash.shards, stash.menders - 1), 0)
-    }
+    /** Spends one Mender. */
+    fun use(stash: MenderStash): MenderStash =
+        if (stash.menders <= 0) stash else MenderStash(stash.shards, stash.menders - 1)
+
+    /** Takes a Mender back off a mended day: it returns to the stash, ready to be used on another day. */
+    fun giveBack(stash: MenderStash): MenderStash = MenderStash(stash.shards, stash.menders + 1)
 }

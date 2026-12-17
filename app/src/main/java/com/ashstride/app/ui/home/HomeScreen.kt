@@ -43,7 +43,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.ui.components.RingWaveform
+import com.ashstride.app.ui.components.glintPath
+import com.ashstride.app.ui.components.rippleStrength
+import com.ashstride.app.ui.components.starRadius
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,9 +87,13 @@ import com.ashstride.app.ui.theme.Sky
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.exp
+import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
@@ -253,6 +265,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 info = chosenFlame ?: flameNow.flame,
                 onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
                 onDismiss = { showFlame = false },
+                bestPure = flameNow.streak.bestPure,
             )
         }
 
@@ -312,38 +325,67 @@ private fun WeekStar(state: StarState, isToday: Boolean) {
 // --- The orbit ring --------------------------------------------------------------------------------------------
 
 private const val ORBIT_STEPS = 120f
+private const val GLINTS = 44
+/** How far back along the ring a moon's trail reaches (a fraction of the ring), how much of its orbit it winds through, and how smooth it is. */
+private const val TRAIL_LENGTH = 0.34f
+private const val TRAIL_SPAN = 0.55f
+private const val TRAIL_SEGMENTS = 64
 private val HALF_TURN: Float = PI.toFloat()
 private val FULL_TURN: Float = (2.0 * PI).toFloat()
 
-/** A point of an ellipse centred on ([cx], [cy]), tilted by [tilt] radians, at the angle [theta]. */
-private fun orbitPoint(cx: Float, cy: Float, rx: Float, ry: Float, tilt: Float, theta: Float): Offset {
-    val x = rx * cos(theta)
-    val y = ry * sin(theta)
-    val ct = cos(tilt)
-    val st = sin(tilt)
-    return Offset(cx + x * ct - y * st, cy + x * st + y * ct)
+/**
+ * The steps ring: an ellipse centred on ([cx], [cy]) and leaning by [tilt] radians.
+ */
+private class Ring(val cx: Float, val cy: Float, val rx: Float, val ry: Float, val tilt: Float) {
+    private fun flatAt(theta: Float): Offset {
+        val x = rx * cos(theta)
+        val y = ry * sin(theta)
+        val ct = cos(tilt)
+        val st = sin(tilt)
+        return Offset(cx + x * ct - y * st, cy + x * st + y * ct)
+    }
+
+    /** Where the ring is seen at [theta] (radians, 0 = the right end, going clockwise on screen). */
+    fun point(theta: Float): Offset = flatAt(theta)
+
+    /** The unit vector along the ring at [theta], and the one across it pointing away from the middle. */
+    fun frame(theta: Float): Pair<Offset, Offset> {
+        val a = flatAt(theta - 0.01f)
+        val b = flatAt(theta + 0.01f)
+        var tx = b.x - a.x
+        var ty = b.y - a.y
+        val len = sqrt(tx * tx + ty * ty).coerceAtLeast(1e-4f)
+        tx /= len
+        ty /= len
+        var nx = ty
+        var ny = -tx
+        val p = flatAt(theta)
+        if (nx * (p.x - cx) + ny * (p.y - cy) < 0f) { nx = -nx; ny = -ny }
+        return Offset(tx, ty) to Offset(nx, ny)
+    }
 }
 
+/** True when [turn] (0 = left end, 1 = once round) is on the near half of the ring. */
+private fun isFront(turn: Float): Boolean = sin(HALF_TURN + FULL_TURN * turn) > 0f
+
 /**
- * The part of the orbit between [from] and [to] (0 = the left end, 1 = once round, clockwise on screen) that lies on
- * the near half ([front] = true) or the far half. The far half is drawn behind the flame and the near half in front
- * of it, so the ring really circles the flame.
+ * The part of the ring between [from] and [to] that lies on the near half ([front] = true) or the far half. The far half is
+ * drawn behind the star and the near half in front of it, so the ring really circles the star.
  */
-private fun orbitPath(cx: Float, cy: Float, rx: Float, ry: Float, tilt: Float, from: Float, to: Float, front: Boolean): Path {
+private fun orbitPath(ring: Ring, from: Float, to: Float, front: Boolean): Path {
     val path = Path()
     val n = max(2, ceil((to - from) * ORBIT_STEPS).toInt())
     var pen = false
     for (i in 0 until n) {
         val a = from + (to - from) * i / n
         val b = from + (to - from) * (i + 1) / n
-        val mid = HALF_TURN + FULL_TURN * (a + b) / 2f
-        if ((sin(mid) > 0f) == front) {
+        if (isFront((a + b) / 2f) == front) {
             if (!pen) {
-                val pa = orbitPoint(cx, cy, rx, ry, tilt, HALF_TURN + FULL_TURN * a)
+                val pa = ring.point(HALF_TURN + FULL_TURN * a)
                 path.moveTo(pa.x, pa.y)
                 pen = true
             }
-            val pb = orbitPoint(cx, cy, rx, ry, tilt, HALF_TURN + FULL_TURN * b)
+            val pb = ring.point(HALF_TURN + FULL_TURN * b)
             path.lineTo(pb.x, pb.y)
         } else {
             pen = false
@@ -352,8 +394,83 @@ private fun orbitPath(cx: Float, cy: Float, rx: Float, ry: Float, tilt: Float, f
     return path
 }
 
+/**
+ * TON 618's ring drawn like a line with glints on it, as in a sound-wave sketch: along a thin line sit slim, sharp glints
+ * standing across it with wide bodies, tall where the ring is loud (more so near the hole) and small or just dots between. Each one rises and falls on its own beat, like the bars of a music track. Bright over the part
+ * of the ring already walked, faint over the rest.
+ */
+private fun DrawScope.glintTrack(ring: Ring, fraction: Float, amp: Float, phase: Float, front: Boolean) {
+    val walked = minOf(fraction, 1f)
+    val unit = density
+    for (i in 0 until GLINTS) {
+        val turn = (i + 0.5f) / GLINTS
+        if (isFront(turn) != front) continue
+        val theta = HALF_TURN + FULL_TURN * turn
+        val p = ring.point(theta)
+        val n = ring.frame(theta).second
+        // Taller over the middle of the ring, where it passes the hole; the far ends stay calm.
+        val near = exp(-(((p.x - ring.cx) / (ring.rx * 0.55f)).let { it * it }).toDouble()).toFloat()
+        val h = RingWaveform.height(turn, phase, i, amp * (0.50f + 0.50f * near))
+        val lit = turn <= walked
+        val col = Sky.Fire.copy(alpha = if (lit) 0.95f else 0.25f)
+        if (h < 2.2f * unit) {
+            drawCircle(col, 1.1f * unit, p)
+        } else {
+            // The glint's long spikes run across the ring, so it stands on the line like the glints in the picture.
+            drawPath(glintPath(p.x, p.y, h, h, h * 0.42f, atan2(n.x, -n.y)), col)
+        }
+    }
+}
+
+/**
+ * The small stars that circle the head of the ring, one per goal met. Each leaves a long, smooth, glowing trail like the paths
+ * of planets in a moving solar system: it streams back along the ring behind the head while the star winds round it, so the
+ * trail is a loose spiral.
+ */
+private fun DrawScope.moon(ring: Ring, headTurn: Float, index: Int, phase: Float, front: Boolean) {
+    val dir = if (index % 2 == 0) 1f else -1f
+    val laps = (2 + index % 3) * dir
+    val rad = (7f + 2.4f * index) * density
+    val size = (6.4f - 0.3f * index).coerceAtLeast(4.2f) * density
+
+    // Where the star is at [age] (0 = now, 1 = the far end of its trail).
+    fun at(age: Float): Offset {
+        val t = headTurn - TRAIL_LENGTH * age
+        val turn = t - floor(t)
+        val theta = HALF_TURN + FULL_TURN * turn
+        val base = ring.point(theta)
+        val (along, across) = ring.frame(theta)
+        val ph = phase - TRAIL_SPAN * age
+        val a = FULL_TURN * (ph * laps + index * 0.37f)
+        // The star weaves across the ring line (mostly sideways, only a little back and forth), so its trail stays on the ring.
+        val x = cos(a) * rad * 0.3f
+        val y = sin(a) * rad
+        return Offset(base.x + along.x * x + across.x * y, base.y + along.y * x + across.y * y)
+    }
+    fun frontAt(age: Float): Boolean { val t = headTurn - TRAIL_LENGTH * age; return isFront(t - floor(t)) }
+
+    var prev = at(0f)
+    for (k in 1..TRAIL_SEGMENTS) {
+        val age = k / TRAIL_SEGMENTS.toFloat()
+        val p = at(age)
+        if (frontAt(age - 0.5f / TRAIL_SEGMENTS) == front) {
+            val fade = (1f - age)
+            val col = lerp(Accent.mid, Color.White, 0.35f * fade)
+            drawLine(Accent.mid.copy(alpha = 0.24f * fade), prev, p, strokeWidth = (2f + 5f * fade) * density)
+            drawLine(col.copy(alpha = fade.pow(0.9f)), prev, p, strokeWidth = (0.9f + 2.0f * fade) * density)
+        }
+        prev = p
+    }
+    if (frontAt(0f) == front) {
+        val m = at(0f)
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Accent.hot.copy(alpha = 0.22f), Color.Transparent), center = m, radius = size * 2.6f), radius = size * 2.6f, center = m)
+        drawPath(sparklePath(m.x, m.y, size, size * 0.34f), Color.White)
+        drawCircle(Color.White, size * 0.28f, m)
+    }
+}
+
 @Composable
-private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: Boolean, modifier: Modifier, phase: Float) {
+private fun OrbitRings(fraction: Float, openness: Float, shadow: Float, front: Boolean, modifier: Modifier, phase: Float) {
     Canvas(modifier) {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -361,30 +478,28 @@ private fun OrbitRings(fraction: Float, openness: Float, seam: Boolean, front: B
         // The steps ring lies in the plane of the black hole's accretion disk: same lean, same openness (see StarArt.kt).
         val ry = rx * openness
         val tilt = Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
+        val ring = Ring(cx, cy, rx, ry, tilt)
+        val faint = Ring(cx, cy, rx * 0.8f, rx * 0.42f, 0.42f)
 
         // A second faint ring tilted the other way. The mend ring is drawn with the star.
-        drawPath(orbitPath(cx, cy, rx * 0.8f, rx * 0.42f, 0.42f, 0f, 1f, front), Accent.deep.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
-        // Today's steps: the star (Earth) keeps moving round as usual; every goal met adds a small moon circling it.
-        drawPath(orbitPath(cx, cy, rx, ry, tilt, 0f, 1f, front), Sky.Fire.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
+        drawPath(orbitPath(faint, 0f, 1f, front), Accent.deep.copy(alpha = 0.5f), style = Stroke(1.dp.toPx()))
+        // Today's steps: the star (Earth) keeps moving round as usual; every goal met adds a small star circling it.
+        drawPath(orbitPath(ring, 0f, 1f, front), Sky.Fire.copy(alpha = 0.22f), style = Stroke(1.dp.toPx()))
+        if (shadow > 0f) glintTrack(ring, fraction, shadow * 0.85f, phase, front)
         if (fraction > 0f) {
-            val arc = orbitPath(cx, cy, rx, ry, tilt, 0f, minOf(fraction, 1f), front)
-            drawPath(arc, Sky.Fire.copy(alpha = 0.26f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(arc, Sky.Fire, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            val arc = orbitPath(ring, 0f, minOf(fraction, 1f), front)
+            // TON 618's ring is a thin drawn line with glints on it; every other star keeps the soft glowing line.
+            if (shadow <= 0f) drawPath(arc, Sky.Fire.copy(alpha = 0.26f), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(arc, Sky.Fire, style = Stroke((if (shadow > 0f) 1.3f else 2.2f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             val lap = floor(fraction).toInt()
             val head = if (fraction > 1f) fraction - lap else fraction
+            for (i in 0 until minOf(lap, 8)) moon(ring, head, i, phase, front)
             val e = HALF_TURN + FULL_TURN * head
             if ((sin(e) > 0f) == front) {
-                val o = orbitPoint(cx, cy, rx, ry, tilt, e)
+                val o = ring.point(e)
                 val size = 11.dp.toPx()
                 drawCircle(Brush.radialGradient(listOf(Accent.hot.copy(alpha = 0.9f), Color.Transparent), center = o, radius = size * 1.6f), radius = size * 1.6f, center = o)
                 drawPath(sparklePath(o.x, o.y, size, size * 0.3f), Accent.hot)
-                for (i in 0 until minOf(lap, 8)) {
-                    val turn = 2f * PI.toFloat() * (phase * (2 + i % 3) * (if (i % 2 == 0) 1f else -1f) + i * 0.37f)
-                    val rad = (15f + 5f * i).dp.toPx()
-                    val m = Offset(o.x + cos(turn) * rad, o.y + sin(turn) * rad * 0.6f)
-                    drawCircle(Color.White.copy(alpha = 0.18f), 4.5.dp.toPx(), m)
-                    drawCircle(Color.White.copy(alpha = 0.95f), (2.6f - 0.15f * i).dp.toPx(), m)
-                }
             }
         }
     }
@@ -395,6 +510,9 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
     val target = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 10f)
     val fraction by animateFloatAsState(target, tween(1100, easing = FastOutSlowInEasing), label = "orbit")
     val phase by rememberInfiniteTransition(label = "moons").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "moons")
+    val star = flameStyle(info).star
+    // TON 618 has room to spread: the hero is wider than the star's usual box, so the king is drawn larger here.
+    val starSize = if (rippleStrength(star) > 0f) TON_HERO_SIZE else 224.dp
     Box(
         Modifier
             .fillMaxWidth()
@@ -402,12 +520,16 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        val openness = diskOpenness(flameStyle(info).star)
-        OrbitRings(fraction, openness, info.hasMendSeam, front = false, modifier = Modifier.fillMaxSize(), phase = phase)
-        FlameView(info, Modifier.size(224.dp), halo = true)
-        OrbitRings(fraction, openness, info.hasMendSeam, front = true, modifier = Modifier.fillMaxSize(), phase = phase)
+        val openness = diskOpenness(star)
+        // The waveform is sized from the black hole's own shadow, so it fits at any size.
+        val shadow = rippleStrength(star) * starRadius(star, FlameEngine.heatFor(info.total, star), with(LocalDensity.current) { starSize.toPx() } / 2f)
+        OrbitRings(fraction, openness, shadow, front = false, modifier = Modifier.fillMaxSize(), phase = phase)
+        FlameView(info, Modifier.size(starSize), halo = true)
+        OrbitRings(fraction, openness, shadow, front = true, modifier = Modifier.fillMaxSize(), phase = phase)
     }
 }
+
+private val TON_HERO_SIZE = 300.dp
 
 /** "Synced 3 min ago": how fresh the step count is, so a stalled sync is noticed on the first screen. */
 private fun syncLine(at: Long?, now: Long): String {

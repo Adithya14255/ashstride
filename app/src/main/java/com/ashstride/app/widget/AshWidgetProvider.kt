@@ -73,8 +73,13 @@ class AshWidgetProvider : AppWidgetProvider() {
             val row = ledger.firstOrNull { it.date == today }
             val steps = row?.steps ?: 0
             val goal = row?.goal ?: SyncPrefs(app).goal()
-            val pick = com.ashstride.app.data.UiPrefs(app).indicator()
-            val bmp = renderArt(steps, goal, com.ashstride.app.domain.FlameEngine.withChoice(snap.flame, pick))
+            val uiPrefs = com.ashstride.app.data.UiPrefs(app)
+            val pick = uiPrefs.indicator()
+            val pure = uiPrefs.indicatorPure()
+            val shown = com.ashstride.app.domain.FlameEngine.withChoice(
+                snap.flame, pick, pure, snap.streak.pure, snap.streak.bestPure, snap.streak.runHasMend,
+            )
+            val bmp = renderArt(steps, goal, shown)
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,

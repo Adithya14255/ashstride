@@ -103,7 +103,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     fontSize = 14.sp,
                 )
                 TrackedLabel(
-                    "Menders ${inventory.menders} / ${MenderRules.MAX_MENDERS}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
+                    "Menders ${inventory.menders}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
                     size = 10.sp,
                     spacing = 1.4.sp,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -154,7 +154,8 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
 
             val stars = remember(month, byDate, today) { StarChart.stars(month, byDate, today) }
             Text(
-                "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} stars lit",
+                if (mode == 1) "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} days kept"
+                else "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} stars lit",
                 color = Sky.Silver,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -162,7 +163,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             )
             if (mode != 1) Legend()
             Text(
-                if (mode == 1) "Tap a day to see it or mend it. A dashed gold ring marks a missed day a Mender can still repair."
+                if (mode == 1) "Tap a day to see it, mend it, or take a Mender back off it. A bright number on a band is a goal met, gold is mended, and a dashed gold line under a number marks a missed day a Mender can still repair."
                 else "Tap a star to see the day or mend it. Bigger stars mean more steps.",
                 color = Sky.Muted,
                 fontSize = 13.sp,
@@ -286,6 +287,7 @@ private fun DayDialog(
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     val preview = StreakEngine.previewMend(ledger, date, today)
+    val retrieve = StreakEngine.previewRetrieve(ledger, date, today)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -295,6 +297,7 @@ private fun DayDialog(
                 if (day != null) {
                     Text("${Fmt.n(day.steps)} of ${Fmt.n(day.goal)} steps  |  ${Fmt.km(day.distanceKm)}")
                     val status = when {
+                        day.met && day.mended -> "Goal met, and also mended."
                         day.met -> "Goal met."
                         day.mended -> "Mended: counts for the streak, no steps or XP."
                         else -> "Goal missed."
@@ -308,7 +311,7 @@ private fun DayDialog(
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     Text(
-                        "Using a Mender is permanent. A mended day counts for streak and badges only.",
+                        "A mended day counts for streak and badges only. You can take the Mender back later to use it on another day, but this day then stops counting.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -319,6 +322,28 @@ private fun DayDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                } else if (retrieve.allowed) {
+                    Text(
+                        "Take the Mender back? Total streak ${Fmt.n(retrieve.totalBefore)} -> ${Fmt.n(retrieve.totalAfter)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    if (retrieve.bestAfter < retrieve.bestBefore) {
+                        Text(
+                            "Best streak ${Fmt.n(retrieve.bestBefore)} -> ${Fmt.n(retrieve.bestAfter)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        if (retrieve.costsStreak) {
+                            "The Mender goes back to your stash, ready for another missed day. This day stops counting, so the mended streak gets shorter."
+                        } else {
+                            "This day counts either way, so taking the Mender back costs nothing. It goes back to your stash."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 } else if (day != null && !day.met && !day.mended) {
                     val reason = when (preview.check) {
                         MendCheck.BELOW_FLOOR -> "Too few steps to mend: needs at least ${Fmt.n(StreakEngine.mendFloor(day.goal))} (25% of that day's goal)."
@@ -341,12 +366,24 @@ private fun DayDialog(
                         }
                     },
                 ) { Text("Use Mender") }
+            } else if (retrieve.allowed) {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            app.model.retrieveMender(date)
+                            busy = false
+                            onDismiss()
+                        }
+                    },
+                ) { Text("Take Mender back") }
             } else {
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
         },
         dismissButton = {
-            if (preview.allowed && menders > 0) TextButton(onClick = onDismiss) { Text("Cancel") }
+            if ((preview.allowed && menders > 0) || retrieve.allowed) TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }

@@ -26,6 +26,10 @@ interface DayDao {
     @Query("UPDATE day_entry SET mended = 1, mendedAtEpochMs = :epochMs WHERE date = :date")
     suspend fun markMended(date: String, epochMs: Long)
 
+    /** Takes a Mender back off a day: it stops counting for the streak unless its steps reach the goal. */
+    @Query("UPDATE day_entry SET mended = 0, mendedAtEpochMs = NULL WHERE date = :date")
+    suspend fun clearMended(date: String)
+
     /** Goal changes apply from [fromDate] on; earlier rows keep the goal they had. */
     @Query("UPDATE day_entry SET goal = :goal WHERE date >= :fromDate")
     suspend fun updateGoalFrom(fromDate: String, goal: Int)
@@ -97,6 +101,9 @@ interface MendDao {
 
     @Query("SELECT * FROM mend_log")
     suspend fun getAll(): List<MendLog>
+
+    @Query("DELETE FROM mend_log WHERE date = :date")
+    suspend fun delete(date: String)
 
     @Query("DELETE FROM mend_log")
     suspend fun deleteAll()

@@ -157,11 +157,72 @@ class StreakEngineTest {
         stash = MenderRules.addShards(stash, 1)
         assertEquals(MenderStash(0, 1), stash)
         stash = MenderRules.addShards(stash, 6)
-        assertEquals("cap is 2 Menders; extra shards wait", MenderStash(3, 2), stash)
+        assertEquals("there is no limit on Menders: every three shards forge one", MenderStash(0, 3), stash)
+        stash = MenderRules.addShards(stash, 14)
+        assertEquals(MenderStash(2, 7), stash)
         stash = MenderRules.use(stash)
-        assertEquals("waiting shards convert once there is room", MenderStash(0, 2), stash)
+        assertEquals(MenderStash(2, 6), stash)
         assertTrue(MenderRules.canUse(stash))
         assertFalse(MenderRules.canUse(MenderStash(2, 0)))
         assertEquals(MenderStash(2, 0), MenderRules.use(MenderStash(2, 0)))
+    }
+
+    @Test
+    fun shardsThatWaitedBehindTheOldCapConvertAtOnce() {
+        // The old rule held at most two Menders and left the rest as shards; adding nothing now settles them.
+        assertEquals(MenderStash(0, 3), MenderRules.addShards(MenderStash(3, 2), 0))
+        assertEquals(MenderStash(1, 4), MenderRules.addShards(MenderStash(7, 2), 0))
+    }
+
+    @Test
+    fun aTakenBackMenderReturnsToTheStash() {
+        assertEquals(MenderStash(1, 1), MenderRules.giveBack(MenderStash(1, 0)))
+        assertEquals(MenderStash(0, 12), MenderRules.giveBack(MenderStash(0, 11)))
+    }
+
+    @Test
+    fun takingTheJul25MenderBackSplitsTheStreakAgain() {
+        val mended = TestData.mend(TestData.seed(), "2026-07-25")
+        val p = StreakEngine.previewRetrieve(mended, LocalDate.parse("2026-07-25"), TODAY)
+        assertEquals(RetrieveCheck.OK, p.check)
+        assertTrue(p.allowed)
+        assertEquals(251, p.totalBefore)
+        assertEquals("the mended streak drops back to the natural run", 118, p.totalAfter)
+        assertEquals(251, p.bestBefore)
+        assertEquals(132, p.bestAfter)
+        assertTrue(p.costsStreak)
+    }
+
+    @Test
+    fun movingAMenderLosesTheOldJoinAndMakesANewOne() {
+        val seed = TestData.seed()
+        val mended = TestData.mend(seed, "2026-07-25")
+        val back = StreakEngine.withoutMend(mended, LocalDate.parse("2026-07-25"))
+        assertEquals("taking it back restores the ledger exactly", seed, back)
+        assertEquals(118, StreakEngine.summary(back, TODAY).total)
+        // ...and it can be spent on a different missed day.
+        val elsewhere = StreakEngine.previewMend(back, LocalDate.parse("2026-07-25"), TODAY)
+        assertTrue(elsewhere.allowed)
+    }
+
+    @Test
+    fun onlyAMendedDayCanGiveItsMenderBack() {
+        val seed = TestData.seed()
+        assertEquals(RetrieveCheck.NOT_MENDED, StreakEngine.checkRetrieve(seed, LocalDate.parse("2026-07-25")))
+        assertEquals(RetrieveCheck.NOT_MENDED, StreakEngine.checkRetrieve(seed, LocalDate.parse("2020-01-01")))
+        val p = StreakEngine.previewRetrieve(seed, LocalDate.parse("2026-07-25"), TODAY)
+        assertFalse(p.allowed)
+        assertFalse(p.costsStreak)
+    }
+
+    @Test
+    fun aMendedDayThatWasWalkedPastTheGoalCostsNothingToTakeBack() {
+        val today = LocalDate.parse("2026-01-03")
+        val days = listOf(d("2026-01-01", 10_000), d("2026-01-02", 10_000), d("2026-01-03", 10_400, mended = true))
+        val p = StreakEngine.previewRetrieve(days, today, today)
+        assertTrue(p.allowed)
+        assertEquals(3, p.totalBefore)
+        assertEquals(3, p.totalAfter)
+        assertFalse("the Mender was not needed, so taking it back is free", p.costsStreak)
     }
 }

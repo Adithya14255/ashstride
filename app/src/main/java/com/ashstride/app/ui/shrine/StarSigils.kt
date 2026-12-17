@@ -191,7 +191,7 @@ internal fun LadderStar(rim: BadgeRim, lit: Boolean, lineLeftLit: Boolean, lineR
 
 // ---- Mender shards ---------------------------------------------------------------------------------------------
 
-/** Three shard stars lead to a lantern spark that forges a Mender; Menders are the small flames on the right. */
+/** Three shard stars lead to a lantern spark that forges a Mender; Menders are the small flames on the right (the heading counts them all). */
 @Composable
 internal fun ShardStars(shards: Int, menders: Int, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(40.dp)) {
@@ -214,8 +214,10 @@ internal fun ShardStars(shards: Int, menders: Int, modifier: Modifier = Modifier
         drawGlint(spark, 5f * d, Sky.Fire, alpha = if (shards >= need) 1f else 0.45f)
         val fw = 20f * d
         val fh = 26f * d
-        for (i in 0 until MenderRules.MAX_MENDERS) {
-            val left = size.width - (MenderRules.MAX_MENDERS - i) * (fw + 12f * d)
+        // Menders have no limit: up to four small flames are drawn (two empty ones when you hold none), the number is in the heading.
+        val slots = maxOf(2, minOf(menders, 4))
+        for (i in 0 until slots) {
+            val left = size.width - (slots - i) * (fw + 12f * d)
             val path = FlameShapes.silhouetteIn(left, cy - fh / 2f, fw, fh)
             if (i < menders) drawPath(path, Sky.Dust) else drawPath(path, Sky.Muted.copy(alpha = 0.5f), style = Stroke(width = 1.2f * d))
         }
