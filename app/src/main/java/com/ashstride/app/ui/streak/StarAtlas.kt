@@ -44,6 +44,8 @@ import com.ashstride.app.domain.StarMagnitude
 import com.ashstride.app.domain.StarState
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.components.NewArt
+import com.ashstride.app.ui.components.rememberArt
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
@@ -97,7 +99,7 @@ private fun beastDrawable(key: String, small: Boolean = false): Int = if (small)
  * The animal as a faded drawing made of starlight, in the box of the chart. Its own baked-in stars are dim on purpose:
  * the bright stars are the days you lit. Months not yet reached are fainter still.
  */
-private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean) {
+private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean, painted: Boolean) {
     drawImage(
         art,
         srcOffset = IntOffset.Zero,
@@ -105,7 +107,8 @@ private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w:
         dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
         dstSize = IntSize(w.roundToInt(), h.roundToInt()),
         alpha = if (reached) 0.95f else 0.45f,
-        colorFilter = ColorFilter.tint(Accent.ink(Color(0xFFDDE7FF), 0.35f)),
+        // A painted beast keeps its own colours; a plain white drawing takes the tint of the star.
+        colorFilter = if (painted) null else ColorFilter.tint(Accent.ink(Color(0xFFDDE7FF), 0.35f)),
         filterQuality = FilterQuality.High,
     )
 }
@@ -133,7 +136,8 @@ fun BeastChart(
     val gaps = remember(stars) { StarChart.nearestGaps(stars) }
     val finished = StarChart.isFinished(month, today)
     val beast = Constellations.forMonth(month.monthValue)
-    val art = ImageBitmap.imageResource(beastDrawable(beast.key))
+    val painted = rememberArt(NewArt.beast(beast.key), 1024)
+    val art = painted ?: ImageBitmap.imageResource(beastDrawable(beast.key))
     val frame = beast.frame
     val context = LocalContext.current
     val reduce = rememberReduceMotion()
@@ -148,6 +152,7 @@ fun BeastChart(
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Dust.toArgb()
+            fontFeatureSettings = "lnum" // figures as tall as capitals, like every other number in the app
             typeface = AppFonts.displayItalic(context) ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
         }
     }
@@ -205,7 +210,7 @@ fun BeastChart(
             drawLine(Sky.Muted.copy(alpha = 0.4f), Offset(pad - 12.dp.toPx(), pad + h * t), Offset(pad - 12.dp.toPx() + len, pad + h * t), strokeWidth = 1.dp.toPx())
         }
 
-        drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit })
+        drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit }, painted = painted != null)
 
         // Lines joining consecutive lit days; a mend makes the thread gold.
         for (l in links) {
@@ -296,13 +301,15 @@ fun Planisphere(
     onMonth: (YearMonth) -> Unit,
 ) {
     val months = remember(year, byDate, today) { (1..12).map { StarChart.stars(YearMonth.of(year, it), byDate, today) } }
-    val arts = (1..12).map { ImageBitmap.imageResource(beastDrawable(Constellations.forMonth(it).key, small = true)) }
+    val painted = (1..12).map { rememberArt(NewArt.beast(Constellations.forMonth(it).key), 384) }
+    val arts = (1..12).map { painted[it - 1] ?: ImageBitmap.imageResource(beastDrawable(Constellations.forMonth(it).key, small = true)) }
     val context = LocalContext.current
     val yearPaint = remember(context) {
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Bright.toArgb()
             textAlign = android.graphics.Paint.Align.CENTER
+            fontFeatureSettings = "lnum" // figures as tall as capitals, like every other number in the app
             typeface = AppFonts.display(context) ?: Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
     }
@@ -365,7 +372,7 @@ fun Planisphere(
 
             if (reached) {
                 val litAny = stars.any { it.lit }
-                drawBeastArt(arts[m - 1], fit.ox, fit.oy, fit.s, fit.s, reached = finished || litAny)
+                drawBeastArt(arts[m - 1], fit.ox, fit.oy, fit.s, fit.s, reached = finished || litAny, painted = painted[m - 1] != null)
             }
 
             if (reached) {

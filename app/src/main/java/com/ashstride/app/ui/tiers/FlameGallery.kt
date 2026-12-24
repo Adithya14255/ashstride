@@ -68,8 +68,8 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean, bestPure: Int = 0): List<F
         FlameGalleryEntry(
             star = star,
             title = STAR_NAMES[star],
-            subtitle = if (star < FlameEngine.FIRST_FORM) "Tier ${star + 1} · ${FLAME_TIER_NAMES[star]}"
-            else "Tier 10 · ${FLAME_TIER_NAMES.last()}, form ${form + 1} of ${com.ashstride.app.domain.FlameEngine.FORM_COUNT}",
+            subtitle = if (star < FlameEngine.FIRST_FORM) "Tier ${star + 1} of ${FLAME_TIER_NAMES.size}"
+            else "${FLAME_TIER_NAMES.last()} ${form + 1} of ${FlameEngine.FORM_COUNT}",
             unlockDay = FlameEngine.starUnlockDay(star),
             info = starPreviewInfo(star, hasMend && star == newest),
             reached = FlameEngine.isUnlocked(star, total),

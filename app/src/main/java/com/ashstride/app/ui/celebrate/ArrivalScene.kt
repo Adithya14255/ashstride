@@ -105,12 +105,12 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
             if (here > 0f) drawYou(you, (seconds.value * 0.45f) % 1f, here)
             drawEmbers(size, Sky.Dust, 0.7f * here, seconds.value)
         }
-        // The kilometres, counting up while the light walks.
+        // The kilometres, counting up while the light walks. They stand on the right, where the road never goes.
         val gone = 1f - stage.part(ARRIVE - 150f, ARRIVE + 250f)
         if (gone > 0f) {
             val walked = easeInOut(stage.part(150f, ARRIVE - 100f))
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = maxHeight * 0.20f).graphicsLayer { alpha = gone * stage.part(0f, 350f) },
+                Modifier.align(Alignment.BottomEnd).padding(end = 28.dp, bottom = maxHeight * 0.17f).graphicsLayer { alpha = gone * stage.part(0f, 350f) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -155,7 +155,7 @@ private fun DrawScope.drawRoad(you: Offset, stage: StageClock, seconds: Float) {
     val fade = 1f - stage.part(ARRIVE, ARRIVE + 900f)
     if (fade <= 0f) return
     val a = Offset(-0.05f * size.width, size.height * 0.98f)
-    val b = Offset(size.width * 1.15f, size.height * 0.86f)
+    val b = Offset(size.width * 0.92f, size.height * 0.86f)
     val d = Offset(size.width * 0.05f, size.height * 0.66f)
     fun road(u: Float): Offset {
         val v = 1f - u

@@ -181,6 +181,7 @@ private fun DrawScope.txt(
             else -> Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, style)
         }
         p.typeface = base
+        p.fontFeatureSettings = "lnum"
         p.textSize = size
         p.letterSpacing = spacing
         p.color = color.toArgb()

@@ -28,6 +28,7 @@ object NewArt {
     const val ON = false
 
     fun place(index: Int): String = "art/places/%02d.webp".format(java.util.Locale.ROOT, index)
+    fun beast(key: String): String = "art/beasts/$key.webp"
     fun badge(name: String): String = "art/badges/$name.webp"
 
     // Pictures already decoded, by path and size, up to 48 MB.

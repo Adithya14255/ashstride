@@ -432,3 +432,11 @@ What is left is tuning from real use (see below), not new layouts: tell the assi
 - v5: Earth-and-moons goal laps; TON diagonal with thick inner bands; M87* flares both halves + beams, shortened to avoid clipping; tiers 2-6 reworked, pulsar tweaked.
 - v6: tiers 2-6 redrawn realistically (limb darkening, granulation, sunspots, spikes, Betelgeuse-style cells).
 - v8: photo textures removed (owner disliked); tiers 2-6 back to the designed drawn versions. M87* recentred and flares close inside the halo; TON arms taper at the hole.
+
+## Session: art and motion overhaul (0.12.0, versionCode 50)
+**Checked:** 207 unit tests pass; every changed screen was compiled and rendered on desktop Compose. **Not checked:** a Gradle/APK build, CI, a phone, and the speed of the shaders on a phone.
+- **`NewArt.ON` (`ui/components/NewArt.kt`) is false.** The new pictures wait for the owner's approval in `design/proposals/`. To turn them on: copy `design/proposals/art` to `app/src/main/assets/art` and set it to true. A missing picture, a phone below Android 13 or a shader that does not compile falls back to the old drawing.
+- Stars, black holes and the progress ring are AGSL shaders (`ShaderStar.kt`, `StarShaders.kt`). No large nested loops, and `pow` of a negative number is NaN: use `sq()`.
+- "Unmended" and "Pure" read **Flawless** everywhere (`domain/Words.kt`). Stored ids and code names (`PURE`, `bestPure`) are unchanged.
+- Always on: the new celebrations (`Stage.kt`, `MedalScene.kt`, `ArrivalScene.kt`), the "where you are" view of Journey, one kind of button and dialog, lining figures (`lnum`) in every serif number, one label size in the navigation.
+- Journey is told by `WaypointReached(waypoint, chapterTitle, index, fromKm)`; the lantern's place in each picture is the `LANTERNS` table in `PlaceArt.kt`.
