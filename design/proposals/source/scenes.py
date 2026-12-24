@@ -235,7 +235,7 @@ def bellfall():
 @scene(16)
 def library():
     BK={}
-    s=bpy.context.scene; sky((.005,.03,.04),(.01,.06,.07),0,(.1,.4,.4),0); wd=mat((.12,.085,.06),.85,bump=.7,bscale=4); fl=mat((.10,.14,.14),.6,bump=.7,bscale=2); rs=random.Random(17); terrain(lambda X,Y:(fbm(X*.4,Y*.4,5,4)-.5)*.16,fl,(-14,14),(-6,50)); pal=[(.32,.07,.06),(.08,.18,.22),(.30,.20,.07),(.10,.12,.26),(.22,.10,.18),(.34,.28,.18)]; ms=[mat(p,.7) for p in pal]; gm=mat((.4,.3,.12),.5,0,GOLD,.55)
+    s=bpy.context.scene; sky((.005,.03,.04),(.01,.06,.07),0,(.1,.4,.4),0); wd=mat((.12,.085,.06),.85,bump=.7,bscale=4); fl=mat((.10,.14,.14),.6,bump=.7,bscale=2); rs=random.Random(17); terrain(lambda X,Y:(fbm(X*.4,Y*.4,5,4)-.5)*.16,fl,(-14,14),(-6,50)); pal=[(.32,.07,.06),(.08,.18,.22),(.30,.20,.07),(.10,.12,.26),(.22,.10,.18),(.34,.28,.18)]; ms=[mat(p,.7) for p in pal]; gm=mat((.4,.3,.12),.5,0,GOLD,.85)
     for sd in (-1,1):
         for b in range(6):
             y0=6.5+b*4.6; x0=sd*3.5
@@ -246,7 +246,10 @@ def library():
                 y=y0-1.9
                 while y<y0+1.85:
                     t=rs.uniform(.07,.17); h=rs.uniform(.62,.92)
-                    if rs.random()>.12: BK.setdefault(6 if rs.random()<.05 else rs.randrange(6),[]).append(((x0+sd*.22+rs.uniform(-.05,.05),y+t/2,.16+z*1.08+h/2),(.62,t*.93,h),(rs.uniform(-.05,.05),0,0)))
+                    if rs.random()>.12:
+                        lit=rs.random()<.05; k=0 if lit else rs.randrange(6); p=(x0+sd*.22+rs.uniform(-.05,.05),y+t/2,.16+z*1.08+h/2); a=(0 if lit else rs.uniform(-.05,.05),0,0); BK.setdefault(k,[]).append((p,(.62,t*.93,h),a))
+                        # a glowing title down the spine: the sides of the book stay dark, so it never shows as a sliver between its neighbours
+                        if lit: [BK.setdefault(6,[]).append(((p[0]-sd*.312,p[1],p[2]+h*q),(.012,t*.26,h*l),a)) for q,l in ((.04,.56),)]
                     y+=t+.004
     for q,it in BK.items(): boxes(it,(ms+[gm])[q])
     for k in range(9): x,y,z=rs.uniform(-2.1,2.1),rs.uniform(11,28),rs.uniform(2.3,6); a=(rs.uniform(-.5,.5),rs.uniform(-.5,.5),rs.uniform(0,6)); box((x,y,z),(.62,.9,.10),rs.choice(ms),a,.01)
