@@ -39,9 +39,10 @@ fun ConstellationNav(selected: Tab, onSelect: (Tab) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Sky.Zenith.copy(alpha = 0.92f))))
+            // The page fades out above the stars, so nothing scrolls through the labels.
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.26f to Sky.Zenith.copy(alpha = 0.98f), 1f to Sky.Zenith))
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(top = 6.dp, bottom = 6.dp),
+            .padding(top = 16.dp, bottom = 6.dp),
     ) {
         Row(
             Modifier

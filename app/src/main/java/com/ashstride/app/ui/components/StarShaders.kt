@@ -184,15 +184,16 @@ float4 main(float2 xy) {
   float ga = (gi + .5) / 260. * TAU - 3.14159265; float2 gp = float2(rx * cos(ga), ry * sin(ga)); float2 gn = normalize(float2(cos(ga) / rx, sin(ga) / ry)); float gd = length((q - gp) / px - gn * (gh - .5) * 8. * zoom); c += uTint * exp(-sq(gd / (.55 + .5 * gh))) * (.30 + .75 * tw) * (1. - .8 * lit);
   c += uTint * exp(-sq(dist / .9)) * .13 * (1. - lit);
   if (lit > .01) {
-    float grow = smoothstep(0., .05, behind); float amp = (uTon > .5 ? 5.2 : 3.2) * zoom * (.35 + .65 * grow) * (.75 + .25 * sin(t * .5 + th * 2.));
+    float2 round_ = float2(cos(th), sin(th)); float start = laps > .5 ? 1. : smoothstep(0., .055, turn);   // the first lap draws itself out of nothing
+    float grow = smoothstep(0., .05, behind) * (.15 + .85 * start); float amp = (uTon > .5 ? 5.2 : 3.2) * zoom * (.35 + .65 * grow) * (.75 + .25 * sin(t * .5 + th * 2.));
     float n = uTon > .5 ? 5. : 3.; float s = 0.; float core = 0.; float3 sc = float3(0.);
     for (int i = 0; i < 6; i++) {
       float k = float(i); if (k < n + min(laps, 1.)) {
         float o = amp * (sin(th * (5. + k) + k * 2.4 - t * (.9 + .17 * k)) * .62 + sin(th * (11. + 2. * k) - t * 1.6 + k * 4.1) * .30);
-        float d = abs(dist - o); float wd = (.42 + .16 * h11(k + 2.)) * zoom; float fl = .40 + 1.05 * sq(n3(float3(th * 9. - t * (2.4 + .4 * k), k * 7.3, 1.)));
+        float d = abs(dist - o); float wd = (.42 + .16 * h11(k + 2.)) * zoom; float fl = .40 + 1.05 * sq(n3(float3(rot(round_, -t * (.27 + .045 * k)) * 9. + 20., k * 7.3)));
         float ln = exp(-sq(d / wd)) + .16 * exp(-d / (2.4 * zoom)); float3 tint = mix(uTint, hot, .25 + .65 * h11(k * 5.7)); sc += tint * ln * fl; } }
     float breath = exp(-abs(dist) / (9. * zoom)) * .20 + exp(-abs(dist) / (24. * zoom)) * .05;
-    c += (sc * (.55 + 1.9 * tail) + uTint * breath * (.6 + 1.8 * tail) * smoothstep(0., .035, behind)) * lit * mix(.55, 1.15, depth);
+    c += (sc * (.55 + 1.9 * tail) + uTint * breath * (.6 + 1.8 * tail) * smoothstep(0., .035, behind)) * lit * start * mix(.55, 1.15, depth);
     // Light running along the cord to the head
     for (int i = 0; i < 3; i++) { float f = fract(t * .16 + float(i) / 3.); float at = w * f; float da = (turn - at) * TAU * rx / px * mix(.35, 1., abs(sin(th))) ; c += hot * exp(-sq(dist / (1.5 * zoom))) * (da < 0. ? exp(da / 26.) : exp(-da / 2.)) * 1.25 * sin(f * 3.14159); }
     if (uTon > .5) for (int i = 0; i < 9; i++) { float k = float(i); float f = fract(h11(k + 3.) + t * .012); float at = (f * w - .5) * TAU; float2 sp = float2(rx * cos(at), ry * sin(at)); float2 nn = normalize(float2(cos(at) / rx, sin(at) / ry)); float off = sin(at * 5. + k * 2.1 - t) * 4.; float tk = pow(.5 + .5 * sin(t * (.9 + h11(k)) + k * 3.), 4.); c += hot * glint((q - sp - nn * off * px) / px, 9. * tk + .5) * tk * 1.1; }
@@ -313,7 +314,7 @@ float4 main(float2 xy) {
 float4 main(float2 xy) {
   float2 p = toUnit(xy); float t = uTime; float d = length(p); float2 u = p / max(d, .001);
   // Swollen past roundness: the edge heaves
-  float R = .62 * (1. + .10 * (fbm3(float3(u * 1.6, t * .05)) - .5) + .05 * (n3(float3(u * 4., t * .08)) - .5));
+  float R = .62 * (1. + .10 * (fbm3(float3(u * 1.6, t * .05)) - .5) + .05 * (n3(float3(u * 2.1 + 3.4, t * .08)) - .5));
   float4 s = burn(p * (.62 / R), t * .8, .62, 2.4, .25, .0, float3(.30, .012, .005), float3(.90, .12, .02), float3(1.4, .56, .12), float3(1., .24, .06)); float3 c = s.rgb;
   // Gas it has shed, still lit from within
   float2 w = rot(u, t * .02); float n = fbm(float3(w * 1.9, d * 2.6 - t * .05) + .8 * fbm3(float3(p * 2.4, t * .04))); float sh = exp(-max(d - R, 0.) * 5.) * smoothstep(.34, .80, n); c += float3(1., .24, .07) * sh * 1.5 * (1. - s.a) + float3(.8, .14, .05) * .35 * exp(-max(d - R, 0.) * 6.) * (1. - s.a);
