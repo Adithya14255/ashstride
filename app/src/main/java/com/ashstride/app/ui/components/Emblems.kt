@@ -142,7 +142,7 @@ private fun tierShape(tier: Tier, cx: Float, cy: Float, r: Float): Path = when (
     Tier.IMMORTAL -> star(cx, cy, r * 1.15f, r * 0.84f, 12, -90.0)
 }
 
-/** The rank medal: the level on the enamel, gems underneath. An Immortal wears more light round the medal with every rank. */
+/** The rank medal: the level in the middle, gems underneath. An Immortal wears more light round the medal with every rank. */
 @Composable
 private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modifier: Modifier, emblemSize: Dp, bare: Boolean) {
     val sz = emblemSize.value

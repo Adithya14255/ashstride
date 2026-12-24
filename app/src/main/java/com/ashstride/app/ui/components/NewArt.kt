@@ -18,7 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The second generation of the art: pictures of the places, metal badges and shader-drawn stars.
+ * The second generation of the art: pictures of the places, badges and shader-drawn stars.
  *
  * A picture is used as soon as its file is in `app/src/main/assets/art`; only approved ones are copied there from
  * `design/proposals/art`. The shader stars have no files, so [STARS] turns them on once they are approved. Anything missing

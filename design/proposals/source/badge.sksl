@@ -1,0 +1,81 @@
+uniform float uKind;
+uniform float uRim;
+uniform float uLock;
+// Real badges in the hand of the stars: flat layers, clean edges, one soft light from the upper left. A rim, a piece of night
+// sky, one emblem, a ribbon for the number. Kinds: 0 streak, 1 steps, 2 vigil, 3 feat, 10 to 17 the ranks.
+float3 pick(float i, float3 a, float3 b, float3 c, float3 d) { return i < .5 ? a : i < 1.5 ? b : i < 2.5 ? c : d; }
+float cov(float s) { return 1. - smoothstep(-px(), px(), s); }
+float poly(float2 p, float n, float r, float rd) { float an = TAU / n; r -= rd; float a = atan(p.x, -p.y); a = mod(a, an) - an * .5; float2 q = length(p) * float2(cos(a), abs(sin(a))); float h = r * cos(an * .5); float e = r * sin(an * .5); float2 v = q - float2(h, min(q.y, e)); return length(v) * (q.x > h ? 1. : -1.) - rd; }
+float starry(float2 p, float n, float r, float m, float rd) { r -= rd; float an = 3.14159 / n; float en = 3.14159 / m; float2 acs = float2(cos(an), sin(an)); float2 ecs = float2(cos(en), sin(en)); float bn = mod(atan(p.x, -p.y), 2. * an) - an; float2 q = length(p) * float2(cos(bn), abs(sin(bn))); q -= r * acs; q += ecs * clamp(-dot(q, ecs), 0., r * acs.y / ecs.y); return length(q) * sign(q.x) - rd; }
+float shield(float2 p, float s) { p /= s; float x = abs(p.x); float side = p.y < -.30 ? x - .80 : length(float2(x + .50, p.y + .30)) - 1.30; float top = -p.y - .84 + .10 * (1. - smoothstep(0., .80, x)) * 0. - .07 * cos(x * 3.9); float k = .14; float h = max(k - abs(side - top), 0.) / k; return (max(side, top) + h * h * k * .25) * s; }
+float spark(float2 p, float R, float w) { float2 q = abs(p) / R; return 1. - smoothstep(1. - 4. * px() / R, 1. + 2. * px() / R, pow(q.x, w) + pow(q.y, w)); }
+float flame(float2 p, float s) { p /= s; float u = clamp((p.y + 1.) / 1.22, 0., 1.); float w = p.y < .22 ? .52 * pow(sin(1.5708 * u), 1.45) : .52 * sqrt(max(0., 1. - sq((p.y - .22) / .52))); float x = p.x - .17 * sin(p.y * 3.1 + .5) * (1. - u); float g = (w - abs(x)) * s; return step(-1., p.y) * step(p.y, .74) * smoothstep(-px(), px(), g); }
+float body(float2 p, float k) {
+  if (k < .5) { float a = angle(p); return length(p) - .815 - .035 * cos(a * 18.); }
+  if (k < 1.5) return poly(p, 6., .90, .12);
+  if (k < 2.5) return shield(p + float2(0., .03), 1.);
+  if (k < 3.5) return starry(p, 8., .93, 2.75, .05);
+  if (k < 10.5) return length(p) - .74;
+  if (k < 11.5) return poly(p, 4., .90, .12);
+  if (k < 12.5) return poly(p - float2(0., .03), 5., .88, .12);
+  if (k < 13.5) return poly(p, 6., .86, .10);
+  if (k < 14.5) return poly(rot(p, .3927), 8., .82, .07);
+  if (k < 15.5) return shield(p + float2(0., .02), .84);
+  if (k < 16.5) return starry(p, 8., .86, 2.6, .04);
+  return starry(p, 12., .86, 2.5, .04);
+}
+float4 main(float2 xy) {
+  float2 p = toUnit(xy) * 1.05; float d = length(p); float an = angle(p); float4 b = float4(0.); float k = uKind; float on = 1. - uLock; bool rank = k > 9.;
+  float3 L; float3 B; float3 D; float3 N;
+  if (!rank) { L = pick(uRim, float3(1., .84, .66), float3(.97, .99, 1.), float3(1., .95, .68), float3(1., .90, 1.)); B = pick(uRim, float3(.90, .53, .30), float3(.67, .77, .94), float3(1., .77, .25), float3(.76, .56, 1.)); D = pick(uRim, float3(.52, .23, .13), float3(.32, .41, .64), float3(.80, .43, .08), float3(.40, .22, .78)); }
+  else { float i = k - 10.;
+    if (i < .5) { B = float3(.62, .68, .80); D = float3(.30, .35, .48); } else if (i < 1.5) { B = float3(.46, .80, .54); D = float3(.13, .44, .32); }
+    else if (i < 2.5) { B = float3(.36, .70, 1.); D = float3(.10, .31, .74); } else if (i < 3.5) { B = float3(.68, .54, 1.); D = float3(.33, .19, .72); }
+    else if (i < 4.5) { B = float3(1., .58, .32); D = float3(.70, .25, .10); } else if (i < 5.5) { B = float3(.78, .87, 1.); D = float3(.38, .48, .74); }
+    else if (i < 6.5) { B = float3(1., .78, .26); D = float3(.80, .43, .08); } else { B = float3(1., .52, .72); D = float3(.60, .16, .46); } L = mix(B, float3(1.), .62); }
+  if (uLock > .5) { L = float3(.36, .41, .56); B = float3(.24, .28, .41); D = float3(.14, .17, .27); }
+  N = mix(float3(.045, .055, .14), D, .26 + .10 * on);
+  float s = body(p, k); b.rgb += B * exp(-max(s, 0.) * 10.) * .22 * on * (1. - smoothstep(.80, 1.03, d));
+  float light = clamp(.5 - .62 * dot(p, float2(.45, .72)), 0., 1.);
+  // Higher ranks carry more behind the plate
+  if (k > 13.5 && k < 14.5) { float g = poly(p, 8., .97, .05); b = over(b, D * .5, cov(g)); b = over(b, mix(D, B, .05 + .40 * light), cov(g + .014)); b = over(b, L, line(g + .024, .004) * light * .7); }
+  if (k > 14.5 && k < 15.5) { for (int i = 0; i < 4; i++) { float j = float(i); float2 q = float2(abs(p.x), p.y) - float2(.40, .30 - .20 * j); q = rot(q, .62 + .13 * j); float len = .56 + .035 * j; float w = .115 * sqrt(max(0., 1. - sq((q.x - len * .45) / (len * .62)))); float g = max(abs(q.y) - w, abs(q.x - len * .45) - len * .60); b = over(b, mix(D, L, .25 + .16 * j), cov(g)); b = over(b, D * .6, line(g, .005) * .6); } }
+  if (k > 15.5 && k < 16.5) { float g = starry(rot(p, .3927), 8., .99, 2.35, .02); b = over(b, D * .5, cov(g)); b = over(b, mix(D, B, .05 + .40 * light), cov(g + .014)); b = over(b, L, line(g + .024, .004) * light * .7); }
+  if (k > 16.5) { float g = starry(rot(p, .2618), 12., .99, 2.35, .02); b = over(b, D * .5, cov(g)); b = over(b, mix(D, B, .05 + .40 * light), cov(g + .014)); b = over(b, L, line(g + .024, .004) * light * .7); }
+  // The rim: a light band and a darker one inside it, then the night
+  float3 rim = mix(mix(D, B, smoothstep(0., .45, light)), L, smoothstep(.50, 1., light)); float3 prism = mix(float3(1.), film(an / TAU + .08), .62);
+  b = over(b, D * .55, cov(s)); b = over(b, rim, cov(s + .014)); float3 low = mix(D, B, .18 + .30 * (1. - light));
+  float in_ = s + .105; b = over(b, low, cov(in_)); b = over(b, L, line(s + .022, .005) * light * .9);
+  if (on > .5 && ((!rank && uRim > 2.5) || k > 16.5)) { b = over(b, prism, line(in_ + .012, .015)); b.rgb += prism * .16 * exp(-abs(in_ + .012) * 30.); }
+  float f = s + .155; float fm = cov(f); float2 c = float2(0., rank ? 0. : -.12); float r = length(p - c);
+  float3 sky = mix(N + mix(D, B, .4) * .55 * on, N, smoothstep(0., .74, r)); b = over(b, sky, fm);
+  // Faint beams and a few far stars in it
+  float beam = smoothstep(-.06, .06, sin(atan(p.x - c.x, c.y - p.y) * 9.)); b.rgb += B * .055 * beam * fm * on * smoothstep(.10, .4, r); b = over(b, N * .55, cov(f) * (1. - smoothstep(0., .035, -f)) * .7);
+  for (int i = 0; i < 7; i++) { float j = float(i); float2 q = float2(h11(j + 3.7 + k) - .5, h11(j * 1.7 + 9.1 + k) - .5) * 1.15; b = over(b, L, disc(length(p - q), .007 + .006 * h11(j + 20.)) * fm * .65); }
+  if (k < .5) {
+    float2 q = p - float2(0., -.10); b.rgb += B * .30 * exp(-length(q) * 4.) * on * fm;
+    b = over(b, mix(B, D, .45), flame(q, .47)); b = over(b, B, flame(q - float2(-.012, .062), .385)); b = over(b, L, flame(q - float2(.008, .150), .245));
+    if (uRim > .5 && uRim < 1.5 && on > .5) b = over(b, float3(1., .80, .36), line(d - .605, .010) * smoothstep(-.15, .15, sin(an * 24.) + .25));
+  } else if (k < 1.5) {
+    float g1 = max(abs(p.x - .23) * 1.12 - (p.y + .30), p.y - .60); float g2 = max(abs(p.x + .14) * 1.22 - (p.y + .50), p.y - .60);
+    float2 m = p - float2(.27, -.47); b.rgb += L * .20 * exp(-length(m) * 9.) * on; b = over(b, L, spark(m, .115, .62));
+    b = over(b, mix(D, B, .28), cov(g1 * .66) * fm); b = over(b, mix(D, N, .3), cov(g1 * .66) * fm * smoothstep(-px(), px(), p.x - .23 - .05 * sin(p.y * 17.)));
+    b = over(b, B, cov(g2 * .63) * fm); float sh = smoothstep(-px(), px(), p.x + .14 - .05 * sin(p.y * 15. + 1.)); b = over(b, mix(D, B, .35), cov(g2 * .63) * fm * sh);
+    float cap = cov(g2 * .63) * cov(p.y + .235 - .045 * abs(fract(p.x * 5.2 + .2) * 2. - 1.)); b = over(b, mix(L, mix(L, B, .55), sh), cap * fm);
+  } else if (k < 2.5) {
+    float2 q = p - float2(-.035, -.07); float m = max(length(q) - .43, .335 - length(q - float2(.185, -.095))); b.rgb += B * .24 * exp(-length(q) * 3.6) * on * fm;
+    float3 mc = mix(L, B, smoothstep(-.35, .30, q.x * .45 + q.y * .72)); b = over(b, mix(mc, D, .55), cov(m)); b = over(b, mc, cov(m + .022)); float2 w = p - float2(.175, -.175); b.rgb += L * .22 * exp(-length(w) * 8.) * on; b = over(b, L, spark(w, .20, .62));
+    for (int i = 0; i < 3; i++) { float j = float(i) - 1.; b = over(b, L, spark(p - float2(j * .15, .52 - abs(j) * .035), .062, .62) * .95); }
+  } else if (k < 3.5) {
+    float2 q = p - float2(0., -.13); b.rgb += B * .34 * exp(-length(q) * 4.2) * on * fm; b = over(b, mix(D, B, .5), spark(rot(q, .7854), .30, .66)); float st = spark(q, .52, .70); float side = step(0., q.x * q.y); float up = smoothstep(.45, -.45, q.x * .4 + q.y); b = over(b, mix(mix(B, L, up), mix(D, B, .30 + .35 * up), side), st); b = over(b, L, spark(q, .15, .8) * .9);
+  }
+  if (rank) { b = over(b, B, line(f + .045, .005) * .65); if (k < 14.5 || k > 15.5) { float2 q = p - float2(0., -(k < 10.5 ? .635 : k < 11.5 ? .73 : k < 12.5 ? .72 : k < 13.5 ? .715 : k < 14.5 ? .665 : .73)); if (k > 10.5) { b = over(b, D * .5, spark(q, .175, .62)); b = over(b, float3(1.), spark(q, .135, .62)); } } }
+  // The ribbon across the front, folded back at both ends
+  if (!rank && (k < 1.5 || k > 2.5)) {
+    float bow = .10 * sq(p.x / .8); float y = p.y - .43 + bow; float x = abs(p.x); float h = .135;
+    float2 q = float2(x, y - .075); float tail = max(max(abs(q.y) - h * .94, .62 - x), x - .955 + .10 * (1. - smoothstep(0., h, abs(q.y)))); b = over(b, D * .62, cov(tail)); b = over(b, mix(D, B, .42), cov(tail + .014));
+    float fold = max(max(x - .735, .62 - x), max(y - h - .070 * (.735 - x) / .115, h - .01 - y)); b = over(b, D * .40, cov(fold));
+    float band = max(x - .735, abs(y) - h); b = over(b, D * .62, cov(band)); float3 rc = mix(mix(L, B, .35), B, smoothstep(-h, h, y)); rc = mix(rc, mix(D, B, .75), smoothstep(.45, .74, x) * .55); if (uLock > .5) rc = B; b = over(b, rc, cov(band + .014)); b = over(b, L, line(y + h - .032, .004) * cov(x - .70) * .9);
+  }
+  b.rgb = min(b.rgb, 1.); b.a = clamp(max(b.a, max(b.r, max(b.g, b.b))), 0., 1.); return b;
+}

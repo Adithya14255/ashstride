@@ -12,5 +12,5 @@ To turn them on, copy `art/` to `app/src/main/assets/art/` and set `NewArt.STARS
 Run from inside `source/`:
 
 - `python scenes.py 1600x1000x12 1 2 3` renders places by number to `out/`; `python post.py 01 02 03` grades them to WebP. The ten redone places are in `scenes2.py` (same commands, `python scenes2.py`).
-- `python medals2.py med2f@<pixels>x<samples> 0 1 2` renders badges and rank medals by number (see `JOBS`) at the size and quality you give; `python mpost2.py` cuts them out to WebP.
+- `badge.sksl` draws the badges and rank medals. It goes after `COMMON` and `SURFACE` of `StarShaders.kt` (one runtime shader). Inputs: `uSize`, `uKind` (0 streak, 1 steps, 2 vigil, 3 feat, 10 to 17 the ranks), `uRim` (0 bronze, 1 silver, 2 gold, 3 prismatic) and `uLock` (0 or 1). Each was drawn at 768 px with a clear background and saved as WebP at 384 px.
 - `python beasts.py` repairs and colours the month animals from `app/src/main/res/drawable-nodpi/beast_*.png`.

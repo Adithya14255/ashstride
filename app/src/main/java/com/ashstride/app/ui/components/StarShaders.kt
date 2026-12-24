@@ -313,15 +313,17 @@ float4 main(float2 xy) {
 
     private const val S05 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .58; float4 b = float4(0.); b.rgb += glow(float3(1., .26, .08), d, R, 5.) * .42;
-  // Gas it can no longer hold, coming away in broad petals
-  b = layer(b, d, R + .055 + .27 * petals(an + t * .03, 7., t * .32, .8), float3(.52, .12, .05), float3(.34, .06, .04), .62);
-  b = layer(b, d, R + .040 + .17 * petals(an - t * .04, 9., t * .45, 2.2), float3(.86, .26, .08), float3(.58, .13, .05), .72);
-  b = layer(b, d, R + .020 + .075 * petals(an + t * .05, 13., t * .6, .3), float3(1., .50, .18), float3(.94, .32, .10), .85);
-  b = ball(b, p, R, float3(1., .86, .58), float3(1., .47, .15), float3(.62, .12, .04)); float body = disc(d, R);
-  // Slow, enormous cells under the surface
-  for (int i = 0; i < 4; i++) { float k = float(i); float2 c = R * float2(cos(k * 2.2 + t * .07), sin(k * 1.7 + .5 + t * .05)) * (.30 + .12 * k); float s = .16 + .05 * sin(t * .4 + k * 2.); b.rgb += float3(1., .56, .20) * .13 * exp(-sq(length(p - c) / s)) * body; }
-  b = over(b, float3(1., .82, .58), arc(p, R - .06, -2.2, .46, .012) * .45);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .57; float4 b = float4(0.); b.rgb += glow(float3(1., .14, .05), d, R, 4.6) * .36;
+  // Air so thin and wide that it trails off in veils, one inside the other
+  for (int i = 0; i < 3; i++) { float k = float(i); float r = R + .270 - .090 * k + .010 * sin(t * (.35 + .08 * k) + k * 2.1); float2 q = p - .018 * float2(cos(t * .13 + k * 2.), sin(t * .17 + k * 2.));
+    float e = length(q); b = over(b, mix(float3(.42, .03, .06), float3(.95, .16, .06), k * .5), disc(e, r) * (.10 + .16 * smoothstep(R * .9, r, e)) * (1. + .35 * k)); }
+  b = ball(b, p, R, float3(1., .58, .36), float3(.90, .17, .08), float3(.36, .02, .07)); float body = disc(d, R - .004);
+  // A handful of enormous cells: hot gas welling up in broad flat pools with dark lanes between them
+  float3 s = onBall(p, R, t * .045); float3 w = s * 1.25 + float3(4.2, 1.7 + t * .018, 2.4); w += .55 * float3(n3(w * 1.3 + 7.), n3(w * 1.3 + 19.), n3(w * 1.3 + 31.)); float h = n3(w * 1.25) * .72 + n3(w * 2.7 + 5.) * .28;
+  float3 c = b.rgb; c = mix(c, c * float3(.72, .42, .55) + float3(.02, 0., .02), (1. - smoothstep(.37, .43, h)) * .75); c = mix(c, c * 1.04 + float3(.10, .060, .015), smoothstep(.50, .56, h) * .85); c = mix(c, c * 1.02 + float3(.06, .080, .030), smoothstep(.60, .66, h) * .80); b.rgb = mix(b.rgb, c, body);
+  b = over(b, float3(1., .62, .42), arc(p, R - .035, -2.2, .50, .009) * .55);
+  // Dust drifting away from it
+  for (int i = 0; i < 9; i++) { float k = float(i); float u = fract(h11(k + 2.) + t * .012); float a = k * 2.4 + t * .02; b.rgb += float3(1., .46, .24) * disc(length(p - (R + .05 + .33 * u) * float2(cos(a), sin(a))), .0055 + .006 * h11(k + 9.)) * sin(3.1416 * u) * .9; }
   b = flawless(b, p, R, t); return shine(b, p);
 }
 """

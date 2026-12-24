@@ -89,24 +89,32 @@ private fun medalName(kind: BadgeKind, rim: BadgeRim, locked: Boolean): String {
     }
 }
 
-/** A metal badge with its number on the dark plaque in its lower half. */
+/** Ink for a number on the ribbon of a badge: the darkest shade of its own metal. */
+private fun inkOf(rim: BadgeRim): Color = when (rim) {
+    BadgeRim.BRONZE -> Color(0xFF3A140A)
+    BadgeRim.SILVER -> Color(0xFF17213F)
+    BadgeRim.GOLD -> Color(0xFF472203)
+    BadgeRim.PRISMATIC -> Color(0xFF260F58)
+}
+
+/** A badge drawn with the flat layers and soft light of the stars, its number on the ribbon across it. */
 @Composable
-private fun Medal(picture: ImageBitmap, glyph: String, locked: Boolean, modifier: Modifier, badgeSize: Dp) {
+private fun Medal(picture: ImageBitmap, glyph: String, ink: Color, modifier: Modifier, badgeSize: Dp) {
     val sz = badgeSize.value
     Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
         Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.Medium)
         if (glyph.isNotEmpty()) {
-            // The size follows the badge, not the phone's text size, so the number always fits its plaque.
-            val textSize = with(LocalDensity.current) { (sz * (if (glyph.length > 4) 0.105f else 0.135f)).dp.toSp() }
+            // The size follows the badge, not the phone's text size, so the number always fits its ribbon.
+            val textSize = with(LocalDensity.current) { (sz * minOf(0.118f, 0.56f / (0.62f * glyph.length))).dp.toSp() }
             Text(
                 glyph,
-                color = if (locked) Smoke else Parchment,
+                color = ink,
                 fontFamily = LabelSans,
                 fontWeight = FontWeight.Bold,
                 fontSize = textSize,
                 lineHeight = textSize,
                 maxLines = 1,
-                modifier = Modifier.offset(y = (sz * 0.173f).dp),
+                modifier = Modifier.offset(y = (sz * 0.205f).dp),
             )
         }
     }
@@ -130,7 +138,7 @@ fun BadgeArt(
     val sz = badgeSize.value
     val medal = rememberArt(NewArt.badge(medalName(kind, rim, locked)), 384)
     if (medal != null) {
-        Medal(medal, if (kind == BadgeKind.CHALLENGE) "" else glyph, locked, modifier, badgeSize)
+        Medal(medal, if (kind == BadgeKind.CHALLENGE) "" else glyph, if (locked) Smoke else inkOf(rim), modifier, badgeSize)
         return
     }
     Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
