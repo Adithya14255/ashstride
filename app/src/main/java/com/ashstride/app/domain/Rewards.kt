@@ -48,7 +48,7 @@ object RewardRules {
                 val m = b.badgeId.removePrefix("streak_").toIntOrNull() ?: continue
                 val n = streakShards(m, b.variant)
                 if (n > 0) {
-                    val kind = if (b.variant == BadgeVariant.MENDED) "mended" else "pure"
+                    val kind = if (b.variant == BadgeVariant.MENDED) "mended" else Words.FLAWLESS.lowercase()
                     out.add(ShardReward(BadgeCatalog.keyOf(b.badgeId, b.variant), n, "$m-day streak", "A $kind $m-day streak."))
                 }
             } else if (b.badgeId.startsWith("steps_")) {

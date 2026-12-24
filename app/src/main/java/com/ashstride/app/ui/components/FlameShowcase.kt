@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.components
 
+import com.ashstride.app.domain.Words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -73,7 +74,7 @@ fun FlameShowcase(
     onUse: ((star: Int, pure: Boolean) -> Unit)? = null,
     /** The star and form the player wears now (gallery only). */
     wearing: Pair<Int, Boolean>? = null,
-    /** The longest run without a Mender, which decides whether this star's un-mended form is theirs. */
+    /** The longest run without a Mender, which decides whether this star's flawless form is theirs. */
     bestPure: Int = 0,
 ) {
     val pureOwned = FlameEngine.isPureUnlocked(info.star, bestPure)
@@ -173,7 +174,7 @@ fun FlameShowcase(
                         halo = true,
                     )
                 }
-                TrackedLabel(flameTierLabel(info) + if (shownPure) "  ·  UNMENDED" else "", color = if (shownPure) Color.White else Ui.Gold, size = 12.sp, spacing = 2.4.sp, textAlign = TextAlign.Center)
+                TrackedLabel(flameTierLabel(info) + if (shownPure) " · ${Words.FLAWLESS.uppercase()}" else "", color = if (shownPure) Color.White else Ui.Gold, size = 12.sp, spacing = 2.4.sp, textAlign = TextAlign.Center)
                 Text(
                     flameName(info),
                     style = MaterialTheme.typography.headlineLarge.copy(fontFamily = DisplaySerif),
@@ -195,13 +196,13 @@ fun FlameShowcase(
                     Spacer(Modifier.height(2.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FormChip("Standard", selected = !shownPure, enabled = true, tint = tint) { showPure = false }
-                        FormChip("Unmended", selected = shownPure, enabled = pureOwned, tint = Color.White) { showPure = true }
+                        FormChip(Words.FLAWLESS, selected = shownPure, enabled = pureOwned, tint = Color.White) { showPure = true }
                     }
                     if (pureOwned) {
                         if (shownPure) {
                             Text(
                                 "Earned without a single Mender. " + if (style.isBlackHole) {
-                                    "Its photon ring splits into the colours of the spectrum, four lensed images of one far star sit round the hole, and a pulse of pure light leaves it."
+                                    "One small white star burns in the middle of its shadow."
                                 } else {
                                     "A clean pale ring circles it, with four glints keeping watch."
                                 },
@@ -212,7 +213,7 @@ fun FlameShowcase(
                         }
                     } else {
                         Text(
-                            "Unmended form: reach day ${Fmt.n(FlameEngine.pureUnlockDay(info.star))} without a Mender. Your best unmended run is ${Fmt.n(bestPure)} day(s).",
+                            "${Words.FLAWLESS} form: reach day ${Fmt.n(FlameEngine.pureUnlockDay(info.star))} without a Mender. Your best ${Words.FLAWLESS.lowercase()} run is ${Words.count(bestPure, "day")}.",
                             style = MaterialTheme.typography.bodySmall,
                             color = pal.light,
                             textAlign = TextAlign.Center,
@@ -224,7 +225,7 @@ fun FlameShowcase(
                     val from = FlameEngine.starUnlockDay(maxOf(0, next.first - 1))
                     val to = FlameEngine.starUnlockDay(next.first)
                     SoftBar(((total - from).toFloat() / (to - from).toFloat()).coerceIn(0f, 1f), color = tint)
-                    Text("${next.second} day(s) to ${STAR_NAMES[next.first]}", style = MaterialTheme.typography.bodySmall, color = pal.light)
+                    Text("${Words.count(next.second, "day")} to ${STAR_NAMES[next.first]}", style = MaterialTheme.typography.bodySmall, color = pal.light)
                 } else {
                     Text("Every star is unlocked. The cycle goes round again.", style = MaterialTheme.typography.bodySmall, color = pal.light)
                 }
@@ -242,8 +243,8 @@ fun FlameShowcase(
                 }
                 Spacer(Modifier.height(8.dp))
                 if (onUse != null && (if (shownPure) pureOwned else unlocked)) {
-                    if (inUse) Text(if (shownPure) "This is your star, unmended" else "This is your star", style = MaterialTheme.typography.titleSmall, color = tint)
-                    else AshButton(if (shownPure) "Wear the unmended form" else "Wear this star", onClick = { onUse(info.star, shownPure) }, color = tint)
+                    if (inUse) Text(if (shownPure) "This is your star, ${Words.FLAWLESS.lowercase()}" else "This is your star", style = MaterialTheme.typography.titleSmall, color = tint)
+                    else AshButton(if (shownPure) "Wear the ${Words.FLAWLESS.lowercase()} form" else "Wear this star", onClick = { onUse(info.star, shownPure) }, color = tint)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AshGhostButton("Star gallery", onOpenTierMap)

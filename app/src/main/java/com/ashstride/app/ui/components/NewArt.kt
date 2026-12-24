@@ -1,0 +1,83 @@
+package com.ashstride.app.ui.components
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.RuntimeShader
+import android.os.Build
+import android.util.LruCache
+import androidx.annotation.RequiresApi
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The second generation of the art: pictures of the places, metal badges and shader-drawn stars.
+ *
+ * It is off until the pictures in `design/proposals` are approved. To turn it on, copy `design/proposals/art` to
+ * `app/src/main/assets/art` and set [ON] to true. Anything missing (no picture, an older phone, a shader that will not
+ * compile) falls back to the drawing the app already had.
+ */
+object NewArt {
+    const val ON = false
+
+    fun place(index: Int): String = "art/places/%02d.webp".format(java.util.Locale.ROOT, index)
+    fun badge(name: String): String = "art/badges/$name.webp"
+
+    // Pictures already decoded, by path and size, up to 48 MB.
+    private val cache = object : LruCache<String, ImageBitmap>(48 * 1024) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height / 256
+    }
+
+    fun cached(path: String, width: Int): ImageBitmap? = cache.get("$path@$width")
+
+    /** Reads a picture from the assets at the smallest whole-number reduction that is still at least [width] pixels wide. */
+    fun load(context: Context, path: String, width: Int): ImageBitmap? = cached(path, width) ?: try {
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.assets.open(path).use { BitmapFactory.decodeStream(it, null, size) }
+        val o = BitmapFactory.Options()
+        while (size.outWidth / (o.inSampleSize.coerceAtLeast(1) * 2) >= width) o.inSampleSize = o.inSampleSize.coerceAtLeast(1) * 2
+        context.assets.open(path).use { BitmapFactory.decodeStream(it, null, o) }?.asImageBitmap()?.also { cache.put("$path@$width", it) }
+    } catch (e: java.io.IOException) {
+        null
+    }
+}
+
+/** A picture from the assets about [width] pixels wide, or null while it loads, if it is missing, or while [NewArt] is off. */
+@Composable
+fun rememberArt(path: String, width: Int): ImageBitmap? {
+    if (!NewArt.ON) return null
+    val context = LocalContext.current.applicationContext
+    val picture by produceState(NewArt.cached(path, width), path, width) {
+        value = NewArt.cached(path, width) ?: withContext(Dispatchers.IO) { NewArt.load(context, path, width) }
+    }
+    return picture
+}
+
+/** A shader program with its inputs. Only on Android 13 and newer: [compile] gives null anywhere else. */
+class ShaderPaint private constructor(private val shader: Any) {
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun setValues(name: String, values: FloatArray) {
+        // A program may not use every input the caller knows about.
+        try { (shader as RuntimeShader).setFloatUniform(name, values) } catch (e: IllegalArgumentException) { }
+    }
+
+    fun set(name: String, vararg values: Float) {
+        if (Build.VERSION.SDK_INT >= 33) setValues(name, values)
+    }
+
+    fun brush(): Brush = ShaderBrush(shader as android.graphics.Shader)
+
+    companion object {
+        fun compile(source: String): ShaderPaint? {
+            if (!NewArt.ON || Build.VERSION.SDK_INT < 33) return null
+            return try { ShaderPaint(RuntimeShader(source)) } catch (e: RuntimeException) { null }
+        }
+    }
+}

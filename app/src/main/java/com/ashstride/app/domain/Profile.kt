@@ -32,7 +32,7 @@ object TitleEngine {
         fun add(id: String, name: String, how: String, ok: Boolean) { out.add(Title(id, name, how, ok)) }
         add("ember_initiate", "Starlit Initiate", "Keep a 7-day streak", stats.bestTotalStreak >= 7)
         add("flamekeeper", "Starkeeper", "Keep a 30-day streak", stats.bestTotalStreak >= 30)
-        add("unbroken", "Unbroken", "Keep a pure 100-day streak", stats.bestPureStreak >= 100)
+        add("unbroken", "Unbroken", "Keep a flawless 100-day streak", stats.bestPureStreak >= 100)
         add("sunwalker", "Sunwalker", "Keep a 365-day streak", stats.bestTotalStreak >= 365)
         add("mended_soul", "Mended Soul", "Use a Mender", stats.mendersUsed >= 1)
         add("shrine_pilgrim", "First Vigil", "Win a weekly challenge", stats.challengesWon >= 1)

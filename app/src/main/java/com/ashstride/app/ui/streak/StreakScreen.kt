@@ -1,5 +1,8 @@
 package com.ashstride.app.ui.streak
 
+import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.AshDialog
+import com.ashstride.app.domain.Words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,7 +94,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
         if (s != null) {
             Row(Modifier.fillMaxWidth()) {
                 Headline("Total", Fmt.n(s.streak.total), Modifier.weight(1f))
-                Headline("Pure", Fmt.n(s.streak.pure), Modifier.weight(1f))
+                Headline(Words.FLAWLESS, Fmt.n(s.streak.pure), Modifier.weight(1f))
                 Headline("Best", Fmt.n(s.streak.bestTotal), Modifier.weight(1f))
             }
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -103,7 +104,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     fontSize = 14.sp,
                 )
                 TrackedLabel(
-                    "Menders ${inventory.menders}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
+                    "Menders ${inventory.menders} · ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
                     size = 10.sp,
                     spacing = 1.4.sp,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -135,7 +136,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                     )
-                    SkyLore("${beast.latin}  ·  ${beast.name}", color = Sky.Dust, textAlign = TextAlign.Center, maxLines = 2)
+                    SkyLore("${beast.latin} · ${beast.name}", color = Sky.Dust, textAlign = TextAlign.Center, maxLines = 2)
                 }
                 Arrow(">", enabled = month.isBefore(YearMonth.from(today))) { month = month.plusMonths(1) }
             }
@@ -289,13 +290,13 @@ private fun DayDialog(
     val preview = StreakEngine.previewMend(ledger, date, today)
     val retrieve = StreakEngine.previewRetrieve(ledger, date, today)
 
-    AlertDialog(
+    AshDialog(
         onDismissRequest = onDismiss,
-        title = { Text(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()).format(date)) },
+        title = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()).format(date),
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (day != null) {
-                    Text("${Fmt.n(day.steps)} of ${Fmt.n(day.goal)} steps  |  ${Fmt.km(day.distanceKm)}")
+                    Text("${Fmt.n(day.steps)} of ${Fmt.n(day.goal)} steps · ${Fmt.km(day.distanceKm)}")
                     val status = when {
                         day.met && day.mended -> "Goal met, and also mended."
                         day.met -> "Goal met."
@@ -306,7 +307,7 @@ private fun DayDialog(
                 }
                 if (preview.allowed) {
                     Text(
-                        "Mend this day? Total streak ${Fmt.n(preview.totalBefore)} -> ${Fmt.n(preview.totalAfter)}",
+                        "Mend this day? Total streak ${Fmt.n(preview.totalBefore)} → ${Fmt.n(preview.totalAfter)}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.secondary,
                     )
@@ -324,13 +325,13 @@ private fun DayDialog(
                     }
                 } else if (retrieve.allowed) {
                     Text(
-                        "Take the Mender back? Total streak ${Fmt.n(retrieve.totalBefore)} -> ${Fmt.n(retrieve.totalAfter)}",
+                        "Take the Mender back? Total streak ${Fmt.n(retrieve.totalBefore)} → ${Fmt.n(retrieve.totalAfter)}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     if (retrieve.bestAfter < retrieve.bestBefore) {
                         Text(
-                            "Best streak ${Fmt.n(retrieve.bestBefore)} -> ${Fmt.n(retrieve.bestAfter)}",
+                            "Best streak ${Fmt.n(retrieve.bestBefore)} → ${Fmt.n(retrieve.bestAfter)}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -355,7 +356,8 @@ private fun DayDialog(
         },
         confirmButton = {
             if (preview.allowed && menders > 0) {
-                TextButton(
+                DialogButton(
+                    "Use Mender",
                     enabled = !busy,
                     onClick = {
                         busy = true
@@ -365,9 +367,10 @@ private fun DayDialog(
                             onDismiss()
                         }
                     },
-                ) { Text("Use Mender") }
+                )
             } else if (retrieve.allowed) {
-                TextButton(
+                DialogButton(
+                    "Take Mender back",
                     enabled = !busy,
                     onClick = {
                         busy = true
@@ -377,13 +380,13 @@ private fun DayDialog(
                             onDismiss()
                         }
                     },
-                ) { Text("Take Mender back") }
+                )
             } else {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                DialogButton("Close", onClick = onDismiss, quiet = true)
             }
         },
         dismissButton = {
-            if ((preview.allowed && menders > 0) || retrieve.allowed) TextButton(onClick = onDismiss) { Text("Cancel") }
+            if ((preview.allowed && menders > 0) || retrieve.allowed) DialogButton("Cancel", onClick = onDismiss, quiet = true)
         },
     )
 }

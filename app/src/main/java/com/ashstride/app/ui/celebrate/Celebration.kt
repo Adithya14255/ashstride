@@ -11,7 +11,8 @@ import com.ashstride.app.domain.Waypoint
 sealed interface Celebration {
     data class LevelUp(val level: LevelInfo, val tierChanged: Boolean) : Celebration
     data class FlameStage(val info: FlameInfo, val streak: Int) : Celebration
-    data class WaypointReached(val waypoint: Waypoint, val chapterTitle: String) : Celebration
+    /** [index] is the place's number on the road, and [fromKm] where the place before it lies. */
+    data class WaypointReached(val waypoint: Waypoint, val chapterTitle: String, val index: Int, val fromKm: Double) : Celebration
     data class ChallengeWon(val challenge: Challenge) : Celebration
     data class ShardsEarned(val reward: ShardReward) : Celebration
     data class FeatEarned(val record: FeatRecord) : Celebration

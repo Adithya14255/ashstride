@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.components
 
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -422,14 +423,42 @@ fun TileRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> U
 
 // ---- Dialogs ------------------------------------------------------------------------------------------------
 
+/** Every dialog in the app: the card colour, a serif title and light text. */
+@Composable
+fun AshDialog(
+    title: String,
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    text: @Composable () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        containerColor = Ui.Card,
+        titleContentColor = Ui.Text,
+        textContentColor = Ui.Text,
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 26.sp)) },
+        text = text,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+    )
+}
+
+/** A button in a dialog's bottom row. [quiet] is for the way out. */
+@Composable
+fun DialogButton(text: String, onClick: () -> Unit, enabled: Boolean = true, quiet: Boolean = false) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Text(text, fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = if (!enabled) Ui.Text3 else if (quiet) Ui.Text2 else Ui.EmberHot)
+    }
+}
+
 private val GOAL_CHOICES = listOf(5_000, 7_500, 10_000, 12_500, 15_000, 20_000)
 
 @Composable
 fun GoalDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    AshDialog(
+        title = "Daily goal",
         onDismissRequest = onDismiss,
-        containerColor = Ui.Card,
-        title = { Text("Daily goal", fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, color = Ui.Text) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -469,7 +498,7 @@ fun GoalDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { AshGhostButton("Done", onDismiss) },
+        confirmButton = { DialogButton("Done", onDismiss) },
     )
 }
 

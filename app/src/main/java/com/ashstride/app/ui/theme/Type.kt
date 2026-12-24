@@ -36,6 +36,13 @@ private fun workSans(w: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(w)),
 )
 
+/**
+ * Cormorant's own figures are old-style: 1 is drawn like a small capital I, and 3, 4, 5, 7 and 9 hang below the line, so
+ * "119" reads as "II9". Lining figures stand level and read as numbers. Every style below asks for them,
+ * so text that only swaps in [DisplaySerif] gets them too.
+ */
+const val LINING = "lnum"
+
 /** Editorial display serif: big numbers, titles, lore. */
 val DisplaySerif = FontFamily(
     cormorant(300), cormorant(400), cormorant(500), cormorant(600), cormorant(700),
@@ -48,19 +55,19 @@ val LabelSans = FontFamily(
 )
 
 val AshTypography = Typography(
-    displayLarge = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Light, fontSize = 84.sp, lineHeight = 86.sp, letterSpacing = (-1).sp),
-    displayMedium = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Light, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-0.5).sp),
-    displaySmall = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Normal, fontSize = 38.sp, lineHeight = 42.sp),
-    headlineLarge = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp),
-    headlineMedium = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 31.sp),
-    headlineSmall = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp),
-    titleLarge = TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
-    titleSmall = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.1.sp),
-    bodyLarge = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.1.sp),
-    bodyMedium = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.sp, letterSpacing = 0.1.sp),
-    bodySmall = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
-    labelLarge = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.4.sp),
-    labelMedium = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
-    labelSmall = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
+    displayLarge = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.Light, fontSize = 84.sp, lineHeight = 86.sp, letterSpacing = (-1).sp),
+    displayMedium = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.Light, fontSize = 52.sp, lineHeight = 56.sp, letterSpacing = (-0.5).sp),
+    displaySmall = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.Normal, fontSize = 38.sp, lineHeight = 42.sp),
+    headlineLarge = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp),
+    headlineMedium = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.Medium, fontSize = 26.sp, lineHeight = 31.sp),
+    headlineSmall = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 27.sp),
+    titleLarge = TextStyle(fontFamily = DisplaySerif, fontFeatureSettings = LINING, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
+    titleSmall = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp, letterSpacing = 0.1.sp),
+    bodyLarge = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.1.sp),
+    bodyMedium = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.Normal, fontSize = 14.5.sp, lineHeight = 21.sp, letterSpacing = 0.1.sp),
+    bodySmall = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
+    labelLarge = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.4.sp),
+    labelMedium = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp),
+    labelSmall = TextStyle(fontFamily = LabelSans, fontFeatureSettings = LINING, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.8.sp),
 )

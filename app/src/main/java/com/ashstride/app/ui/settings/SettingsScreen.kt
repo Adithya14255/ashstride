@@ -1,5 +1,9 @@
 package com.ashstride.app.ui.settings
 
+import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.AshDialog
+import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.components.AshButton
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -22,14 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,20 +142,20 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
 
         SkySection("Daily goal") {
             SkyBody("Currently ${Fmt.n(goal)} steps. It applies from today; past days keep the goal they had.")
-            OutlinedButton(onClick = onGoalClick) { Text("Change goal") }
+            AshGhostButton("Change goal", onClick = onGoalClick)
         }
 
         SkySection("Alerts") {
             if (!notifOk) {
                 SkyBody("Notifications are off for Astride, so no alert can appear.")
-                Button(onClick = {
+                AshButton("Allow notifications", onClick = {
                     if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else tryStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                }) { Text("Allow notifications") }
+                })
             } else {
-                OutlinedButton(onClick = {
+                AshGhostButton("Send a test alert", onClick = {
                     toast(context, if (NotificationEngine.sendTest(context)) "Test alert sent" else "Notifications are blocked")
-                }) { Text("Send a test alert") }
+                })
             }
             ToggleRow("Streak at risk", "One evening nudge if today is still below goal.", settings.atRiskEnabled) { save(settings.copy(atRiskEnabled = it)) }
             if (settings.atRiskEnabled) TimeRow("Send after", settings.atRiskMinutes) { save(settings.copy(atRiskMinutes = it)) }
@@ -181,19 +181,19 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
 
         SkySection("Backup and export") {
             SkyBody("Everything stays on this phone. A backup file holds your steps, XP, vigils, Menders and badges, so you can move to a new phone or recover from a bad day.")
-            Button(onClick = {
+            AshButton("Save backup file", onClick = {
                 scope.launch {
                     pendingText = withContext(Dispatchers.IO) { repo.exportJson() }
                     saveJson.launch("ashstride-backup-" + LocalDate.now() + ".json")
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Save backup file") }
-            OutlinedButton(onClick = {
+            }, modifier = Modifier.fillMaxWidth())
+            AshGhostButton("Export steps as CSV", onClick = {
                 scope.launch {
                     pendingText = withContext(Dispatchers.IO) { repo.exportCsv() }
                     saveCsv.launch("ashstride-steps-" + LocalDate.now() + ".csv")
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Export steps as CSV") }
-            OutlinedButton(onClick = { openFile.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth()) { Text("Restore or import a file") }
+            }, modifier = Modifier.fillMaxWidth())
+            AshGhostButton("Restore or import a file", onClick = { openFile.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth())
             SkyBody("Restoring a backup replaces everything. Importing a CSV only adds or replaces the days it lists. Either way a safety copy is kept inside the app first.", maxLines = 5)
         }
 
@@ -212,7 +212,8 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 if (lastResult == null) "No sync has run yet." else "Last sync $whenText: $lastResult",
                 maxLines = 5,
             )
-            Button(
+            AshButton(
+                if (syncing) "Syncing..." else "Sync now",
                 enabled = !syncing,
                 onClick = {
                     syncing = true
@@ -221,7 +222,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (syncing) "Syncing..." else "Sync now") }
+            )
             SkyBody("OxygenOS and ColorOS stop background apps aggressively, and a system update can switch your settings back. If your steps only appear when you open Astride, or alerts arrive late, work through these (wording differs between versions):", maxLines = 7)
             val steps = listOf(
                 "Tap Open app info below, then Battery usage, and choose Allow background activity (Unrestricted).",
@@ -232,14 +233,14 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
             for ((i, s) in steps.withIndex()) {
                 SkyBody("${i + 1}.  $s", maxLines = 4)
             }
-            Button(onClick = {
+            AshButton("Open app info", onClick = {
                 tryStart(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-            }, modifier = Modifier.fillMaxWidth()) { Text("Open app info") }
-            OutlinedButton(onClick = {
+            }, modifier = Modifier.fillMaxWidth())
+            AshGhostButton("Open battery optimisation list", onClick = {
                 tryStart(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                 unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
-            }, modifier = Modifier.fillMaxWidth()) { Text("Open battery optimisation list") }
-            TextButton(onClick = { unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true }) { Text("Check again") }
+            }, modifier = Modifier.fillMaxWidth())
+            AshGhostButton("Check again", onClick = { unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true })
         }
 
         SkySection("Health Connect") {
@@ -265,16 +266,16 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 },
                 maxLines = 3,
             )
-            OutlinedButton(onClick = {
+            AshGhostButton("Choose primary source", onClick = {
                 scope.launch {
                     sourceList = app.healthSync.listSources()
                     showSources = true
                 }
-            }, modifier = Modifier.fillMaxWidth()) { Text("Choose primary source") }
+            }, modifier = Modifier.fillMaxWidth())
             SkyBody("Write-back of imported history is off and stays off: writing old steps back would be counted twice by other apps.", maxLines = 3)
         }
 
-        SkyBody("Astride $version  |  no account, no ads, no cloud", color = Sky.Muted)
+        SkyBody("Astride $version · no account, no ads, no cloud", color = Sky.Muted)
         Spacer(Modifier.height(8.dp))
     }
 
@@ -289,9 +290,9 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 toast(context, "Primary source updated")
             }
         }
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { showSources = false },
-            title = { Text("Primary step source") },
+            title = "Primary step source",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -325,15 +326,15 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showSources = false }) { Text("Close") } },
+            confirmButton = { DialogButton("Close", onClick = { showSources = false }, quiet = true) },
         )
     }
 
     val rj = restoreJson
     if (rj != null) {
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { restoreJson = null },
-            title = { Text("Replace everything?") },
+            title = "Replace everything?",
             text = {
                 Text(
                     "This backup holds ${Fmt.n(rj.days.size)} days, ${rj.xp.size} XP events and ${rj.weeks.size} observatory weeks. " +
@@ -341,22 +342,22 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton("Restore", onClick = {
                     restoreJson = null
                     scope.launch {
                         val n = withContext(Dispatchers.IO) { repo.restore(rj) }
                         toast(context, "Restored $n days")
                     }
-                }) { Text("Restore") }
+                })
             },
-            dismissButton = { TextButton(onClick = { restoreJson = null }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { restoreJson = null }, quiet = true) },
         )
     }
     val ic = importCsv
     if (ic != null) {
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { importCsv = null },
-            title = { Text("Import steps?") },
+            title = "Import steps?",
             text = {
                 Text(
                     "${Fmt.n(ic.days.size)} days found" + (if (ic.skipped > 0) ", ${ic.skipped} unreadable rows skipped" else "") +
@@ -364,15 +365,15 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick
                 )
             },
             confirmButton = {
-                TextButton(enabled = ic.days.isNotEmpty(), onClick = {
+                DialogButton("Import", enabled = ic.days.isNotEmpty(), onClick = {
                     importCsv = null
                     scope.launch {
                         val n = withContext(Dispatchers.IO) { repo.importCsv(ic) }
                         toast(context, "Imported $n days")
                     }
-                }) { Text("Import") }
+                })
             },
-            dismissButton = { TextButton(onClick = { importCsv = null }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { importCsv = null }, quiet = true) },
         )
     }
 }
@@ -392,8 +393,8 @@ private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (B
 private fun TimeRow(label: String, minutes: Int, onChange: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { onChange(NotificationRules.shift(minutes, -30)) }) { Text("-30") }
+        AshGhostButton("-30", onClick = { onChange(NotificationRules.shift(minutes, -30)) })
         Text(NotificationRules.clockText(minutes), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp))
-        OutlinedButton(onClick = { onChange(NotificationRules.shift(minutes, 30)) }) { Text("+30") }
+        AshGhostButton("+30", onClick = { onChange(NotificationRules.shift(minutes, 30)) })
     }
 }

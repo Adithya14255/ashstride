@@ -1,5 +1,9 @@
 package com.ashstride.app.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -138,6 +142,36 @@ private fun tierShape(tier: Tier, cx: Float, cy: Float, r: Float): Path = when (
     Tier.IMMORTAL -> star(cx, cy, r * 1.15f, r * 0.84f, 12, -90.0)
 }
 
+/** The rank medal: the level on the enamel, gems underneath. An Immortal wears more light round the medal with every rank. */
+@Composable
+private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modifier: Modifier, emblemSize: Dp) {
+    val sz = emblemSize.value
+    Box(modifier.size(emblemSize), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val glow = size.minDimension * (0.50f + 0.04f * minOf(level.immortalRank, 4))
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent), center, glow), glow, center)
+        }
+        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.Medium)
+        val label = "${level.level}"
+        val textSize = with(LocalDensity.current) { (sz * (if (label.length > 2) 0.17f else 0.23f)).dp.toSp() }
+        Text(
+            label,
+            color = com.ashstride.app.ui.theme.Sky.Bright,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = textSize, lineHeight = textSize, fontWeight = FontWeight.SemiBold),
+            maxLines = 1,
+        )
+        if (level.immortalRank == 0) {
+            Canvas(Modifier.fillMaxSize()) {
+                val gap = size.width * 0.13f
+                for (g in 0 until 4) {
+                    val c = Offset(size.width / 2f + (g - 1.5f) * gap, size.height * 0.96f)
+                    drawPath(sparklePath(c.x, c.y, size.width * 0.052f, size.width * 0.020f), if (g < level.gems) color else Cinder)
+                }
+            }
+        }
+    }
+}
+
 /**
  * Tier emblem: a shape per tier, the level in the middle, gems underneath that fill as you climb
  * through the tier, and aura rings around an Immortal.
@@ -146,6 +180,11 @@ private fun tierShape(tier: Tier, cx: Float, cy: Float, r: Float): Path = when (
 fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp = 80.dp) {
     val color = tierColor(level.tier)
     val sz = emblemSize.value
+    val medal = rememberArt(NewArt.badge("rank_${level.tier.ordinal}"), 384)
+    if (medal != null) {
+        RankMedal(medal, level, color, modifier, emblemSize)
+        return
+    }
     Box(modifier.size(emblemSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val cx = size.width / 2f

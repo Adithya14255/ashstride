@@ -103,12 +103,12 @@ class AppModel(private val app: AshstrideApp) {
     /** The star the player picked as their indicator, or -1 for "always the newest unlocked". */
     val indicator: StateFlow<Int> = uiPrefs.indicatorFlow.stateIn(scope, SharingStarted.Eagerly, UiPrefs.AUTO_STAR)
 
-    /** Whether the picked star is worn in its un-mended form. */
+    /** Whether the picked star is worn in its flawless form. */
     val indicatorPure: StateFlow<Boolean> = uiPrefs.indicatorPureFlow.stateIn(scope, SharingStarted.Eagerly, false)
 
     /**
      * The streak star as the player wants to see it: their chosen star (in the form they chose) if it is available, else the
-     * newest one, shown un-mended by itself while the current pure streak has reached it.
+     * newest one, shown flawless by itself while the current pure streak has reached it.
      */
     val flame: StateFlow<FlameInfo?> =
         combine(snapshot, indicator, indicatorPure) { s, pick, pure ->
@@ -537,7 +537,7 @@ class AppModel(private val app: AshstrideApp) {
         } else if (reached > seenWaypoints) {
             val wp = j.reached.last()
             val chapter = story.chapters.firstOrNull { it.id == wp.chapterId }
-            out.add(Celebration.WaypointReached(wp, chapter?.title ?: ""))
+            out.add(Celebration.WaypointReached(wp, chapter?.title ?: "", reached - 1, j.reached.getOrNull(reached - 2)?.km ?: 0.0))
             uiPrefs.setSeenWaypoints(reached)
         }
 

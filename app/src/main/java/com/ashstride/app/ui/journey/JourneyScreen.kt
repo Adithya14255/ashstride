@@ -1,5 +1,27 @@
 package com.ashstride.app.ui.journey
 
+import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.theme.LabelSans
+import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.components.SkyLore
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.NewArt
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.AshDialog
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,10 +39,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +63,6 @@ import com.ashstride.app.domain.JourneyPosition
 import com.ashstride.app.domain.Story
 import com.ashstride.app.domain.Waypoint
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.FlameShapes
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyHair
 import com.ashstride.app.ui.components.TrackedLabel
@@ -75,13 +94,11 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             Text("Loading the road...", color = Sky.Muted)
         } else {
             JourneyHeader(story, j)
-            Canvas(Modifier.fillMaxWidth().height(168.dp)) {
-                drawChapterPanorama(j.chapter.id, fogged = false)
-            }
+            WhereYouAre(story, j) { lore = it }
             Text(
                 j.chapter.intro,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DisplaySerif, fontStyle = FontStyle.Italic),
-                color = Sky.Muted,
+                color = Ui.Text2,
             )
             SkyHair()
             TrackedLabel("The road", color = Sky.Dust)
@@ -94,94 +111,153 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
 
     val w = lore
     if (w != null) {
-        AlertDialog(
+        val index = story.waypoints.indexOf(w)
+        AshDialog(
+            title = w.name,
             onDismissRequest = { lore = null },
-            title = { Text(w.name, fontFamily = DisplaySerif) },
-            text = { Text(w.text, fontFamily = DisplaySerif, fontStyle = FontStyle.Italic) },
-            confirmButton = { TextButton(onClick = { lore = null }) { Text("Close") } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PlacePicture(index, w.chapterId, Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(Ui.RadiusSmall)), large = true)
+                    TrackedLabel("${Fmt.n(Math.round(w.km))} km", color = Sky.Dust)
+                    SkyLore(w.text, maxLines = 12)
+                }
+            },
+            confirmButton = { DialogButton("Close", onClick = { lore = null }, quiet = true) },
         )
     }
 }
 
 @Composable
 private fun JourneyHeader(story: Story, j: JourneyPosition) {
-    Text(story.title, style = MaterialTheme.typography.labelLarge, color = Sky.Dust, letterSpacing = 2.sp)
-    SerifNumber("${Fmt.n(Math.round(j.km))} km", 38.sp, color = Sky.Bright)
-    Text(
-        "${(j.fraction * 100f).toInt()}% of ${Fmt.n(Math.round(j.routeKm))} km",
-        style = MaterialTheme.typography.bodySmall,
-        color = Sky.Muted,
-    )
-    TrackedLabel(j.chapter.title.uppercase(), color = Sky.Fire)
-    val next = j.next
-    Text(
-        if (next != null) "You are here — ${Fmt.n(Math.round(j.kmToNext))} km to ${next.name}"
-        else "You have reached the end of the road.",
-        style = MaterialTheme.typography.titleSmall,
-        color = Sky.Silver,
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TrackedLabel(story.title, color = Sky.Dust)
+        SerifNumber("${Fmt.n(Math.round(j.km))} km", 40.sp)
+        SkyBody("${(j.fraction * 100f).toInt()}% of ${Fmt.n(Math.round(j.routeKm))} km · ${j.chapter.title}")
+    }
 }
 
+/**
+ * The place you are at, or the last one you passed, as a picture with a light on the spot where you stand. Under it, the stretch
+ * of road to the next place with your light on it.
+ */
+@Composable
+private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Waypoint) -> Unit) {
+    val index = (j.reached.size - 1).coerceAtLeast(0)
+    val here = story.waypoints[index]
+    val next = j.next
+    val time = rememberShaderTime()
+    val beyond = Math.round(j.km - here.km)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(1.32f)
+                .clip(RoundedCornerShape(Ui.Radius))
+                .border(1.dp, Ui.Stroke, RoundedCornerShape(Ui.Radius))
+                .clickable { onPlace(here) },
+        ) {
+            PlacePicture(index, here.chapterId, Modifier.fillMaxSize(), large = true)
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Brush.verticalGradient(0.52f to Color.Transparent, 1f to Sky.Zenith.copy(alpha = 0.92f)))
+                drawYou(PlaceFrame(size, index).you, (time.value * 0.45f) % 1f)
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                TrackedLabel(if (beyond < 1) "You are here" else "You are here · ${Fmt.n(beyond)} km past", color = Sky.Dust, size = 10.5.sp)
+                Text(here.name, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = DisplaySerif), color = Ui.Text)
+            }
+        }
+        if (next != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TrackedLabel("Next", size = 10.5.sp)
+                    Text(next.name, style = MaterialTheme.typography.titleMedium, color = Ui.Text)
+                    LegBar(j.legFraction)
+                    SkyBody("${Fmt.n(Math.round(j.kmToNext).coerceAtLeast(1))} km to go")
+                }
+                PlacePicture(
+                    index + 1, next.chapterId,
+                    Modifier.size(112.dp, 84.dp).clip(RoundedCornerShape(Ui.RadiusSmall)).border(1.dp, Ui.Stroke, RoundedCornerShape(Ui.RadiusSmall)),
+                    unseen = true,
+                )
+            }
+        } else {
+            SkyBody("You have reached the end of the road.")
+        }
+    }
+}
+
+/** The stretch between two places, with your light at the point you have walked to. */
+@Composable
+private fun LegBar(fraction: Float) {
+    Canvas(Modifier.fillMaxWidth().height(18.dp)) {
+        val r = 8.dp.toPx()
+        val y = size.height / 2f
+        val x = r + (size.width - 2f * r) * fraction.coerceIn(0f, 1f)
+        drawLine(Ui.StrokeHi, Offset(r, y), Offset(size.width - r, y), 2.dp.toPx(), StrokeCap.Round)
+        drawLine(Sky.Dust, Offset(r, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
+        drawCircle(Sky.Dust, 3.dp.toPx(), Offset(r, y))
+        drawCircle(Ui.Text3, 3.dp.toPx(), Offset(size.width - r, y), style = Stroke(1.2.dp.toPx()))
+        drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.6f), Color.Transparent), Offset(x, y), r * 1.1f), r * 1.1f, Offset(x, y))
+        drawPath(sparklePath(x, y, r, r * 0.3f), Color.White)
+    }
+}
+
+/** Dp of road for every kilometre on the strip, and the space at each end. */
+private const val STRIP_DP_PER_KM = 0.125f
+private const val STRIP_PAD = 28f
+
+/** The whole road drawn to scale. It opens scrolled to where you are. */
 @Composable
 private fun RoadStrip(story: Story, j: JourneyPosition) {
     val scroll = rememberScrollState()
-    val roadW = (24 * 28).dp
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val you = with(density) { (STRIP_PAD + STRIP_DP_PER_KM * j.km.toFloat()).dp.toPx() }
+    val still = rememberReduceMotion()
+    LaunchedEffect(scroll.maxValue, scroll.viewportSize) {
+        if (scroll.maxValue == Int.MAX_VALUE || scroll.viewportSize == 0) return@LaunchedEffect
+        val target = (you - scroll.viewportSize / 2f).toInt().coerceIn(0, scroll.maxValue)
+        if (still) scroll.scrollTo(target) else scroll.animateScrollTo(target, tween(1200, easing = FastOutSlowInEasing))
+    }
+    val time = rememberShaderTime(everyFrame = false)
+    val label = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.2.sp)
     Canvas(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(scroll)
-            .width(roadW)
-            .height(72.dp),
+            .width((STRIP_PAD * 2 + STRIP_DP_PER_KM * story.routeKm.toFloat()).dp)
+            .height(92.dp),
     ) {
-        val n = story.waypoints.size
-        val step = size.width / (n + 1)
-        val y = size.height * 0.55f
-        val pathDone = androidx.compose.ui.graphics.Path()
-        val pathAhead = androidx.compose.ui.graphics.Path()
-        var startedDone = false
-        var startedAhead = false
-        var lastReachedX = step * 0.5f
-        for (i in 0 until n) {
-            val x = step * (i + 1)
-            val reached = story.waypoints[i].km <= j.km
-            if (reached) {
-                if (!startedDone) {
-                    pathDone.moveTo(step * 0.5f, y)
-                    startedDone = true
+        fun at(km: Double) = (STRIP_PAD + STRIP_DP_PER_KM * km.toFloat()).dp.toPx()
+        val y = size.height * 0.52f
+        drawLine(
+            Ui.Text3.copy(alpha = 0.5f), Offset(you, y), Offset(at(story.routeKm), y), 1.5.dp.toPx(), StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())),
+        )
+        drawLine(Sky.Dust.copy(alpha = 0.22f), Offset(at(0.0), y), Offset(you, y), 7.dp.toPx(), StrokeCap.Round)
+        drawLine(Sky.Dust, Offset(at(0.0), y), Offset(you, y), 2.dp.toPx(), StrokeCap.Round)
+        for (w in story.waypoints) {
+            val p = Offset(at(w.km), y)
+            when {
+                w.km <= j.km -> drawCircle(Sky.Dust, 4.5.dp.toPx(), p)
+                w.km == j.next?.km -> {
+                    drawCircle(Sky.Zenith, 6.dp.toPx(), p)
+                    drawCircle(Sky.Dust, 6.dp.toPx(), p, style = Stroke(1.6.dp.toPx()))
                 }
-                pathDone.lineTo(x, y)
-                lastReachedX = x
-            } else {
-                if (!startedAhead) {
-                    pathAhead.moveTo(if (startedDone) lastReachedX else step * 0.5f, y)
-                    startedAhead = true
+                else -> {
+                    drawCircle(Sky.Zenith, 4.dp.toPx(), p)
+                    drawCircle(Ui.Text3, 4.dp.toPx(), p, style = Stroke(1.2.dp.toPx()))
                 }
-                pathAhead.lineTo(x, y)
-            }
-            val fill = when {
-                reached -> Sky.Dust
-                j.next?.km == story.waypoints[i].km -> Color.Transparent
-                else -> Sky.Muted.copy(alpha = 0.35f)
-            }
-            if (j.next?.km == story.waypoints[i].km) {
-                drawCircle(Sky.Dust, 7.dp.toPx(), Offset(x, y), style = Stroke(2.dp.toPx()))
-            } else {
-                drawCircle(fill, if (reached) 5.dp.toPx() else 3.dp.toPx(), Offset(x, y))
-            }
-            if (j.next?.km == story.waypoints[i].km) {
-                val lh = 16.dp.toPx()
-                drawPath(
-                    FlameShapes.silhouetteIn(x - lh * 0.35f, y - lh * 1.1f, lh * 0.7f, lh),
-                    Sky.Fire.copy(alpha = 0.9f),
-                )
             }
         }
-        drawPath(pathDone, Sky.Dust, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-        drawPath(
-            pathAhead,
-            Sky.Muted.copy(alpha = 0.5f),
-            style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))),
-        )
+        // The chapter names stand under the road where each chapter starts.
+        for (ch in story.chapters) {
+            val t = measurer.measure(ch.title.uppercase(), label)
+            drawText(t, if (ch.startKm <= j.km) Ui.Text2 else Ui.Text3, Offset(at(ch.startKm) - 4.dp.toPx(), y + 18.dp.toPx()))
+        }
+        drawYou(Offset(you, y), (time.value * 0.45f) % 1f)
+        val t = measurer.measure("YOU", label)
+        drawText(t, Sky.Dust, Offset(you - t.size.width / 2f, y - 34.dp.toPx()))
     }
 }
 
@@ -201,8 +277,9 @@ private fun Trail(story: Story, j: JourneyPosition, onPlace: (Waypoint) -> Unit)
                 val ch = story.chapters.firstOrNull { it.id == w.chapterId }
                 if (ch != null) {
                     TrackedLabel(ch.title.uppercase(), color = if (ch.startKm <= j.km) Sky.Dust else Sky.Muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-                    Canvas(Modifier.fillMaxWidth().height(64.dp)) {
-                        drawChapterPanorama(ch.id, fogged = ch.startKm > j.km)
+                    // With the pictures on, every place has its own view and the chapter needs none.
+                    if (!NewArt.ON) {
+                        Canvas(Modifier.fillMaxWidth().height(64.dp)) { drawChapterPanorama(ch.id, fogged = ch.startKm > j.km) }
                     }
                 }
             }
@@ -222,10 +299,10 @@ private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Waypo
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(52.dp, 40.dp)) {
-            Canvas(Modifier.fillMaxSize()) {
-                drawWaypointGlyph(index, unseen = state == WpState.FAR)
-            }
+        if (NewArt.ON) {
+            PlacePicture(index, w.chapterId, Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.Stroke, RoundedCornerShape(12.dp)), unseen = state != WpState.REACHED)
+        } else {
+            Canvas(Modifier.size(52.dp, 40.dp)) { drawWaypointGlyph(index, unseen = state == WpState.FAR) }
         }
         Column(Modifier.weight(1f)) {
             Text(

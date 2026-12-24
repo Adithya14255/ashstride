@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.components
 
+import com.ashstride.app.domain.Words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -83,7 +84,7 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
         val note = buildString {
             if (unlocked == 0) append("The black hole cycle begins on day 90.")
             else append("$unlocked of 5 forms unlocked.")
-            if (next != null && next.first >= FlameEngine.FIRST_FORM) append(" Next: ${STAR_NAMES[next.first]} in ${next.second} day(s).")
+            if (next != null && next.first >= FlameEngine.FIRST_FORM) append(" Next: ${STAR_NAMES[next.first]} in ${Words.count(next.second, "day")}.")
             if (onPick != null && unlocked > 0) append(" Tap a lit form to wear it.")
         }
         Text(note, style = MaterialTheme.typography.bodySmall, color = starPalette(shownStar).rim)

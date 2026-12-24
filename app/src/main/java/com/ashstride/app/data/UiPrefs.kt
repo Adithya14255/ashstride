@@ -48,7 +48,7 @@ class UiPrefs(private val context: Context) {
         }
     }
 
-    /** True when the picked star is worn in its un-mended form. */
+    /** True when the picked star is worn in its flawless form. */
     val indicatorPureFlow: Flow<Boolean> = context.uiStore.data.map { it[indicatorPureKey] ?: false }
     suspend fun indicatorPure(): Boolean = context.uiStore.data.first()[indicatorPureKey] ?: false
 

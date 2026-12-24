@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.tiers
 
+import com.ashstride.app.domain.Words
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +55,7 @@ data class FlameGalleryEntry(
     val unlockDay: Int,
     val info: FlameInfo,
     val reached: Boolean,
-    /** The un-mended form of this star is the player's (a run of this many days without a Mender has been reached). */
+    /** The flawless form of this star is the player's (a run of this many days without a Mender has been reached). */
     val pureOwned: Boolean,
     val newest: Boolean,
     val accent: Color,
@@ -67,8 +68,8 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean, bestPure: Int = 0): List<F
         FlameGalleryEntry(
             star = star,
             title = STAR_NAMES[star],
-            subtitle = if (star < FlameEngine.FIRST_FORM) "Tier ${star + 1}  ·  ${FLAME_TIER_NAMES[star]}"
-            else "Tier 10  ·  ${FLAME_TIER_NAMES.last()}, form ${form + 1} of ${com.ashstride.app.domain.FlameEngine.FORM_COUNT}",
+            subtitle = if (star < FlameEngine.FIRST_FORM) "Tier ${star + 1} · ${FLAME_TIER_NAMES[star]}"
+            else "Tier 10 · ${FLAME_TIER_NAMES.last()}, form ${form + 1} of ${com.ashstride.app.domain.FlameEngine.FORM_COUNT}",
             unlockDay = FlameEngine.starUnlockDay(star),
             info = starPreviewInfo(star, hasMend && star == newest),
             reached = FlameEngine.isUnlocked(star, total),
@@ -112,13 +113,13 @@ fun FlameGallery(s: ProgressSnapshot, chosen: Int, chosenPure: Boolean, onPick: 
             ) {
                 TrackedLabel("Your star", color = Ui.Text3)
                 Text(
-                    STAR_NAMES[wearing] + (if (wearingPure) "  ·  unmended" else "") + (if (chosen < 0 || chosen == newest) "  ·  newest" else ""),
+                    STAR_NAMES[wearing] + (if (wearingPure) " · ${Words.FLAWLESS.lowercase()}" else "") + (if (chosen < 0 || chosen == newest) " · newest" else ""),
                     style = MaterialTheme.typography.titleLarge,
                     color = starPalette(wearing).glow,
                 )
                 Text(
                     "Every ten days a new star lights, up to the black hole on day 90, which has five forms of its own. " +
-                        "Tap any unlocked star to wear it as your indicator. A star reached on a run with no Mender in it also unlocks its unmended form: pick it inside the star's page.",
+                        "Tap any unlocked star to wear it as your indicator. A star reached on a run with no Mender in it also unlocks its ${Words.FLAWLESS.lowercase()} form: pick it inside the star's page.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Ui.Text2,
                 )
@@ -170,10 +171,10 @@ private fun GalleryRow(e: FlameGalleryEntry, wearing: Boolean, wearingPure: Bool
             )
             Text(e.subtitle, style = MaterialTheme.typography.bodySmall, color = Ui.Text3, maxLines = 2, overflow = TextOverflow.Ellipsis)
             when {
-                wearing -> TrackedLabel(if (wearingPure) "Wearing  ·  unmended" else "Wearing", color = e.accent, size = 10.5.sp)
+                wearing -> TrackedLabel(if (wearingPure) "Wearing · ${Words.FLAWLESS.lowercase()}" else "Wearing", color = e.accent, size = 10.5.sp)
                 e.newest -> TrackedLabel("Newest", color = Ui.Gold, size = 10.5.sp)
-                e.reached -> Text(if (e.pureOwned) "Unlocked  ·  unmended form too" else "Unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
-                e.pureOwned -> Text("Unmended form unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
+                e.reached -> Text(if (e.pureOwned) "Unlocked · ${Words.FLAWLESS.lowercase()} form too" else "Unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
+                e.pureOwned -> Text("${Words.FLAWLESS} form unlocked", style = MaterialTheme.typography.labelSmall, color = e.accent)
                 else -> Text("Unlocks on day ${Fmt.n(e.unlockDay)}", style = MaterialTheme.typography.labelSmall, color = Ui.Text3)
             }
         }

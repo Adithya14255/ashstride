@@ -16,7 +16,7 @@ data class BadgeEntry(
     val rim: BadgeRim,
     /** Mended streak badges are silver with a stitched ring. */
     val stitched: Boolean,
-    /** "Pure", "Mended", "Lifetime" or the challenge tier. */
+    /** "Flawless", "Mended", "Lifetime" or the challenge tier. */
     val variantLabel: String,
     val date: LocalDate,
     val xp: Int,
@@ -69,7 +69,7 @@ object BadgeCatalog {
             },
             stitched = a.variant == BadgeVariant.MENDED,
             variantLabel = when (a.variant) {
-                BadgeVariant.PURE -> "Pure"
+                BadgeVariant.PURE -> Words.FLAWLESS
                 BadgeVariant.MENDED -> "Mended"
                 BadgeVariant.STANDARD -> "Lifetime"
             },

@@ -197,7 +197,7 @@ private fun RankRow(n: RankNode, level: LevelInfo, current: Boolean, first: Bool
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TrackedLabel(
-                        if (n.endLevel == null) "Lv ${n.startLevel}+" else "Lv ${n.startLevel}-${n.endLevel}",
+                        if (n.endLevel == null) "Lv ${n.startLevel}+" else "Lv ${n.startLevel}–${n.endLevel}",
                         color = if (reached) accent else Sky.Muted,
                         size = 10.sp,
                         maxLines = 1,
@@ -219,7 +219,7 @@ private fun RankRow(n: RankNode, level: LevelInfo, current: Boolean, first: Bool
                 )
                 when {
                     current -> {
-                        SkyBody("Level ${level.level}  |  ${Fmt.n(level.xpIntoLevel)} / ${Fmt.n(level.xpForLevel)} XP", maxLines = 2)
+                        SkyBody("Level ${level.level} · ${Fmt.n(level.xpIntoLevel)} / ${Fmt.n(level.xpForLevel)} XP", maxLines = 2)
                         HairBar(level.fractionIntoLevel, color = accent)
                     }
                     reached -> TrackedLabel("Reached", color = accent, size = 10.sp)

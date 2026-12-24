@@ -88,7 +88,7 @@ class AshWidgetProvider : AppWidgetProvider() {
                 val rv = RemoteViews(context.packageName, R.layout.widget_ash)
                 rv.setImageViewBitmap(R.id.widget_art, bmp)
                 rv.setTextViewText(R.id.widget_steps, Fmt.n(steps))
-                rv.setTextViewText(R.id.widget_sub, "of ${Fmt.n(goal)}  |  ${Fmt.n(snap.streak.total)} day streak")
+                rv.setTextViewText(R.id.widget_sub, "of ${Fmt.n(goal)} · ${Fmt.n(snap.streak.total)} day streak")
                 rv.setOnClickPendingIntent(R.id.widget_root, open)
                 mgr.updateAppWidget(id, rv)
             }

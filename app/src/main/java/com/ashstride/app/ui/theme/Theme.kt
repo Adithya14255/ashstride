@@ -1,5 +1,7 @@
 package com.ashstride.app.ui.theme
 
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -47,5 +49,8 @@ private val AshShapes = Shapes(
 fun AshstrideTheme(content: @Composable () -> Unit) {
     // Every colour of the scheme is read live from the tokens, so it follows the star being shown.
     val scheme = ashColors()
-    MaterialTheme(colorScheme = scheme, typography = AshTypography, shapes = AshShapes, content = content)
+    MaterialTheme(colorScheme = scheme, typography = AshTypography, shapes = AshShapes) {
+        // Dialogs open outside the screen's Scaffold, so the light text colour is set here for them too.
+        CompositionLocalProvider(LocalContentColor provides Ui.Text, content = content)
+    }
 }

@@ -650,7 +650,7 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
     sparkle4(c.x - r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.7f + 0.3f * k.flicker, Color.White, k.lw)
 }
 
-// ---- Un-mended stars ------------------------------------------------------------------------------------------------
+// ---- Flawless stars ------------------------------------------------------------------------------------------------
 
 /**
  * A sparkle with a tall vertical spike and shorter side spikes, sides drawn in so it stays sharp: the shape in a row of black

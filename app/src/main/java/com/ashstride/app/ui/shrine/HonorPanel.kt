@@ -1,15 +1,15 @@
 package com.ashstride.app.ui.shrine
 
+import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.components.AshButton
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,7 +56,8 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
             }
         }
         HairBar(honor.balance.coerceAtMost(HonorRules.SHARD_COST) / HonorRules.SHARD_COST.toFloat(), color = Sky.Dust)
-        Button(
+        AshButton(
+                "Redeem ${HonorRules.SHARD_COST} honor for 1 shard",
             enabled = honor.canRedeem,
             modifier = Modifier.fillMaxWidth(),
             onClick = {
@@ -65,7 +66,7 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
                     Toast.makeText(context, if (ok) "A shard is yours" else "Cannot redeem right now", Toast.LENGTH_SHORT).show()
                 }
             },
-        ) { Text("Redeem ${HonorRules.SHARD_COST} honor for 1 shard") }
+        )
         Text(
             when {
                 honor.redeemedThisWeek >= HonorRules.WEEKLY_LIMIT -> "You have redeemed ${HonorRules.WEEKLY_LIMIT} shards this week. Honor keeps until next Monday."
@@ -109,7 +110,7 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
                     Text("Every rung reached.", color = Sky.Dust, style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text(
-                        "Next: " + next.title + "  |  " + next.description + "  |  +${next.honor} honor",
+                        "Next: " + next.title + " · " + next.description + " · +${next.honor} honor",
                         color = Sky.Silver,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -122,6 +123,6 @@ fun HonorPanel(app: AshstrideApp, onOpenBadges: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = Sky.Muted,
         )
-        TextButton(onClick = onOpenBadges) { Text("See all feats and badges") }
+        AshGhostButton("See all feats and badges", onClick = onOpenBadges)
     }
 }

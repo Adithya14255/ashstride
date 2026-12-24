@@ -1,5 +1,10 @@
 package com.ashstride.app.ui.home
 
+import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.components.ShaderRing
+import com.ashstride.app.ui.components.RingShaders
+import androidx.compose.animation.core.Animatable
+import com.ashstride.app.domain.Words
 import kotlin.math.floor
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
@@ -166,7 +171,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                     textAlign = TextAlign.Center,
                 )
                 TrackedLabel(
-                    "Days  -  ${flameName(fl)}",
+                    (if (s.streak.total == 1) "Day" else "Days") + " · ${flameName(fl)}",
                     color = Sky.Dust,
                     size = 11.sp,
                     textAlign = TextAlign.Center,
@@ -195,7 +200,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
 
             // Three open stats, no cards.
             Row(Modifier.fillMaxWidth()) {
-                OpenStat("Pure", Fmt.n(s.streak.pure), Modifier.weight(1f))
+                OpenStat(Words.FLAWLESS, Fmt.n(s.streak.pure), Modifier.weight(1f))
                 OpenStat("Best", Fmt.n(s.streak.bestTotal), Modifier.weight(1f))
                 OpenStat("Road km", journey?.let { Fmt.n(Math.round(it.km)) } ?: "-", Modifier.weight(1f))
             }
@@ -218,8 +223,8 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             val lv = s.level
             Column(Modifier.fillMaxWidth().clickable { onNavigate(Tab.PROFILE) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    TrackedLabel("${lv.rankTitle} - Lv ${lv.level}", color = Sky.Dust, size = 12.sp, spacing = 1.8.sp)
-                    Text("${Fmt.n(lv.xpIntoLevel)} / ${Fmt.n(lv.xpForLevel)} EXP", color = Sky.Silver, fontSize = 13.sp)
+                    TrackedLabel("${lv.rankTitle} · Lv ${lv.level}", color = Sky.Dust, size = 12.sp, spacing = 1.8.sp)
+                    Text("${Fmt.n(lv.xpIntoLevel)} / ${Fmt.n(lv.xpForLevel)} XP", color = Sky.Silver, fontSize = 13.sp)
                 }
                 HairBar(lv.fractionIntoLevel, color = Sky.Fire)
             }
@@ -235,8 +240,8 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                     p != null && prog != null ->
                         OpenRow(
                             "The Observatory",
-                            ChallengeText.title(p) + "  |  " + ChallengeText.tierName(p.tier) + "\n" +
-                                if (sh.status == WeekStatus.WON) "Complete" else ChallengeText.progress(p, prog) + "  |  ${sh.daysLeft} day(s) left",
+                            ChallengeText.title(p) + " · " + ChallengeText.tierName(p.tier) + "\n" +
+                                if (sh.status == WeekStatus.WON) "Complete" else ChallengeText.progress(p, prog) + " · ${Words.count(sh.daysLeft, "day")} left",
                             prog.fraction.toFloat(),
                         ) { onNavigate(Tab.SHRINE) }
                     else -> OpenRow("The Observatory", "The observatory is quiet.", null) { onNavigate(Tab.SHRINE) }
@@ -248,7 +253,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 OpenRow(
                     "The Road",
                     (if (next == null) "You have arrived." else "${Fmt.n(Math.round(j.kmToNext))} km to ${next.name}") +
-                        "\n${j.chapter.title}  |  ${Fmt.n(Math.round(j.km))} of ${Fmt.n(Math.round(j.routeKm))} km",
+                        "\n${j.chapter.title} · ${Fmt.n(Math.round(j.km))} of ${Fmt.n(Math.round(j.routeKm))} km",
                     j.legFraction,
                 ) { onNavigate(Tab.JOURNEY) }
             }
@@ -513,6 +518,11 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
     val star = flameStyle(info).star
     // TON 618 has room to spread: the hero is wider than the star's usual box, so the king is drawn larger here.
     val starSize = if (rippleStrength(star) > 0f) TON_HERO_SIZE else 224.dp
+    val shaders = remember { RingShaders.compile() }
+    if (shaders != null) {
+        ShaderHero(shaders, info, fraction, onClick)
+        return
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -529,6 +539,35 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
     }
 }
 
+/** The star inside its ring, both drawn by shaders. */
+@Composable
+private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, onClick: () -> Unit) {
+    val time = rememberShaderTime()
+    // A flash of light runs once round the ring at the moment the goal is met, and never on a day that opens already met.
+    val flash = remember { Animatable(1f) }
+    val met = fraction >= 1f
+    val wasMet = remember { mutableStateOf(met) }
+    LaunchedEffect(met) {
+        if (met && !wasMet.value) {
+            flash.snapTo(0f)
+            flash.animateTo(1f, tween(1600, easing = LinearEasing))
+        }
+        wasMet.value = met
+    }
+    val size = if (rippleStrength(info.star) > 0f) TON_HERO_SIZE else 236.dp
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(330.dp)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        ShaderRing(shaders, info.star, fraction, flash.value, front = false, time = time, modifier = Modifier.fillMaxSize())
+        FlameView(info, Modifier.size(size), halo = true)
+        ShaderRing(shaders, info.star, fraction, flash.value, front = true, time = time, modifier = Modifier.fillMaxSize())
+    }
+}
+
 private val TON_HERO_SIZE = 300.dp
 
 /** "Synced 3 min ago": how fresh the step count is, so a stalled sync is noticed on the first screen. */
@@ -538,7 +577,7 @@ private fun syncLine(at: Long?, now: Long): String {
     return when {
         min < 1 -> "Synced just now"
         min < 60 -> "Synced $min min ago"
-        min < 24 * 60 -> "Synced ${min / 60} h ago" + if (min >= 180) "  -  see Settings if this looks old" else ""
-        else -> "Last synced ${min / (24 * 60)} d ago  -  see Settings"
+        min < 24 * 60 -> "Synced ${min / 60} h ago" + if (min >= 180) " · see Settings if this looks old" else ""
+        else -> "Last synced ${min / (24 * 60)} d ago · see Settings"
     }
 }

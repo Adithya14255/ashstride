@@ -1,5 +1,8 @@
 package com.ashstride.app.ui.shrine
 
+import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.AshDialog
+import com.ashstride.app.domain.Words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -24,10 +27,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -143,7 +144,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     Text("The observatory is quiet. Sigils appear once your history has loaded.", color = Sky.Muted)
                 }
                 sh.status == WeekStatus.OPEN -> {
-                    SkyHeading("Choose your vigil  |  $weekLabel")
+                    SkyHeading("Choose your vigil · $weekLabel")
                     Text(
                         "Touch one sigil. It lights the moment you choose, and progress counts from Monday. The other two drift away.",
                         style = MaterialTheme.typography.bodySmall,
@@ -157,7 +158,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     }
                 }
                 else -> {
-                    SkyHeading("This week's vigil  |  $weekLabel")
+                    SkyHeading("This week's vigil · $weekLabel")
                     val picked = sh.picked
                     if (picked != null) {
                         val tint = rimColor(picked.rim)
@@ -176,7 +177,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                             Text(
                                 when (sh.status) {
                                     WeekStatus.WON -> "Complete. Its star now shines in your vigil sky. The next observatory opens ${dayFmt.format(nextShrine)}."
-                                    else -> "${sh.daysLeft} day(s) left. The next observatory opens ${dayFmt.format(nextShrine)}."
+                                    else -> "${Words.count(sh.daysLeft, "day")} left. The next observatory opens ${dayFmt.format(nextShrine)}."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Sky.Muted,
@@ -214,7 +215,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 SkyHeading("Your vigil sky")
                 TrialSky(wins.size)
                 Text(
-                    if (wins.isEmpty()) "No vigil won yet. The first one lights the first star." else "${wins.size} vigil(s) won: one star for each.",
+                    if (wins.isEmpty()) "No vigil won yet. The first one lights the first star." else "${Words.count(wins.size, "vigil")} won, one star for each.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Sky.Muted,
                     modifier = Modifier.padding(top = 2.dp),
@@ -236,9 +237,9 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
 
     val c = confirm
     if (c != null) {
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Light this sigil?") },
+            title = "Light this sigil?",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(ChallengeText.tierName(c.tier) + ": " + ChallengeText.title(c), style = MaterialTheme.typography.titleMedium)
@@ -252,13 +253,13 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton("Light it", onClick = {
                     val ws = shrine?.weekStart
                     confirm = null
                     if (ws != null) scope.launch { model.pickChallenge(ws, c.id) }
-                }) { Text("Light it") }
+                })
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { confirm = null }, quiet = true) },
         )
     }
 }
@@ -393,7 +394,7 @@ private fun PastRow(w: PastWeek, fmt: DateTimeFormatter) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                w.picked?.let { ChallengeText.title(it) + "  |  " + ChallengeText.tierName(it.tier) } ?: "No sigil chosen",
+                w.picked?.let { ChallengeText.title(it) + " · " + ChallengeText.tierName(it.tier) } ?: "No sigil chosen",
                 style = MaterialTheme.typography.bodyLarge,
                 color = Sky.Silver,
             )

@@ -1,5 +1,7 @@
 package com.ashstride.app.sync
 
+import com.ashstride.app.domain.Words
+
 sealed interface SyncResult {
     data class Synced(val daysChecked: Int, val daysWritten: Int, val atEpochMs: Long) : SyncResult
     /** Health Connect missing or needs an update. [updateRequired] distinguishes the two. */
@@ -14,7 +16,7 @@ sealed interface SyncResult {
 fun SyncResult.describe(background: Boolean): String {
     val who = if (background) "Background" else "App"
     return when (this) {
-        is SyncResult.Synced -> "$who sync worked: $daysChecked day(s) checked, $daysWritten updated."
+        is SyncResult.Synced -> "$who sync worked: ${Words.count(daysChecked, "day")} checked, $daysWritten updated."
         is SyncResult.Unavailable ->
             if (updateRequired) "$who sync stopped: Health Connect needs an update." else "$who sync stopped: Health Connect is not available."
         SyncResult.NeedsPermission -> "$who sync stopped: Health Connect access is off. Allow steps and distance for Astride."

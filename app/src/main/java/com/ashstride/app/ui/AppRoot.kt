@@ -1,5 +1,6 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.ui.theme.Ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +61,8 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
         StarfieldBackground(Modifier.fillMaxSize())
         Scaffold(
             containerColor = Color.Transparent,
+            // A clear container has no matching text colour, so without this every plain Text would be black.
+            contentColor = Ui.Text,
             bottomBar = { ConstellationNav(selected = tab, onSelect = go) },
         ) { inner ->
             when (sub) {

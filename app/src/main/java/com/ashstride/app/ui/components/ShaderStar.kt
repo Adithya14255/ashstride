@@ -1,0 +1,156 @@
+package com.ashstride.app.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.ui.theme.Ui
+import kotlin.math.floor
+import kotlin.math.pow
+
+/** What makes one black hole different from the next: how we look at it, how big its shadow is and the colours of its disk. */
+private class HoleLook(
+    val inc: Float, val tilt: Float, val shadow: Float, val out: Float, val beam: Float, val sharp: Float,
+    val hot: Long, val mid: Long, val deep: Long,
+)
+
+private val HOLES = listOf(
+    HoleLook(0.42f, 0.30f, 0.22f, 7.4f, 0.45f, 1.3f, 0xFFF0E0, 0x9A6BFF, 0x3A1A90), // Collapse
+    HoleLook(0.24f, -0.20f, 0.19f, 7.0f, 0.6f, 1.6f, 0xF0FFFF, 0x30D0C0, 0x0A5A78), // V723 Mon
+    HoleLook(0.95f, 0.10f, 0.27f, 6.4f, 0.7f, 1.2f, 0xFFF0D0, 0xFF7A24, 0xB02A08), // Sagittarius A*
+    HoleLook(0.42f, -0.42f, 0.215f, 6.6f, 1.1f, 1.4f, 0xFFFFFF, 0x5AA0FF, 0x1A3AB8), // M87*
+    HoleLook(0.19f, 0.14f, 0.235f, 8.6f, 0.55f, 1.5f, 0xFFF5FF, 0xB070FF, 0x4A18C0), // TON 618
+)
+
+/** The colour each star gives the steps ring. */
+private val RING_TINTS = longArrayOf(
+    0xF0A060, 0xE06050, 0xFF6030, 0xFFC040, 0x50A0FF, 0xFF6A30, 0xE070FF, 0xB0D0FF, 0x50C0FF, 0xA078FF, 0x40E0D0, 0xFF8A34, 0x70B0FF, 0xB070FF,
+)
+
+private fun ShaderPaint.setColor(name: String, rgb: Long) {
+    fun part(shift: Int) = (((rgb shr shift) and 255L) / 255f).pow(1.6f)
+    set(name, part(16), part(8), part(0))
+}
+
+/** Seconds since this first appeared, for the shaders. Stands still when animations are switched off in the system settings. */
+@Composable
+fun rememberShaderTime(everyFrame: Boolean = true): State<Float> {
+    val time = remember { mutableFloatStateOf(3f) }
+    val still = rememberReduceMotion()
+    LaunchedEffect(still, everyFrame) {
+        if (still) return@LaunchedEffect
+        val from = time.floatValue
+        var start = -1L
+        var frame = 0
+        while (true) withInfiniteAnimationFrameNanos { now ->
+            if (start < 0L) start = now
+            // Small stars move at half the frame rate: nobody can tell, and a list of them costs half as much.
+            if (everyFrame || frame++ % 2 == 0) time.floatValue = from + (now - start) / 1e9f
+        }
+    }
+    return time
+}
+
+@Composable
+fun rememberStarShader(star: Int): ShaderPaint? = remember(star) { ShaderPaint.compile(StarShaders.star(star)) }
+
+/** The star drawn by [shader]. The black holes trace light round the hole, so they are drawn smaller and scaled up. */
+@Composable
+fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        val time = rememberShaderTime(everyFrame = side >= 160.dp)
+        val scale = if (info.star >= FlameEngine.FIRST_FORM && side >= 160.dp) 0.62f else 1f
+        val heat = FlameEngine.heatFor(info.total, info.star)
+        val flawless = if (info.pure) 1f else 0f
+        Canvas(
+            Modifier
+                .requiredSize(side * scale)
+                .graphicsLayer {
+                    scaleX = 1f / scale
+                    scaleY = 1f / scale
+                    if (scale < 1f) compositingStrategy = CompositingStrategy.Offscreen
+                },
+        ) {
+            shader.set("uSize", size.width, size.height)
+            shader.set("uTime", time.value)
+            shader.set("uFlaw", flawless)
+            shader.set("uHeat", heat)
+            HOLES.getOrNull(info.star - FlameEngine.FIRST_FORM)?.let { h ->
+                shader.set("uInc", h.inc)
+                shader.set("uTilt", h.tilt)
+                shader.set("uShadow", h.shadow)
+                shader.set("uOut", h.out)
+                shader.set("uBeam", h.beam)
+                shader.set("uSharp", h.sharp)
+                shader.setColor("uHot", if (info.pure) 0xFFFFFF else h.hot)
+                shader.setColor("uMid", h.mid)
+                shader.setColor("uDeep", h.deep)
+            }
+            drawRect(shader.brush())
+        }
+        if (info.hasMendSeam) {
+            Canvas(Modifier.requiredSize(side)) {
+                val r = size.minDimension * 0.46f
+                drawCircle(Ui.Gold.copy(alpha = 0.20f), r, center, style = Stroke(size.minDimension * 0.012f))
+                val stitch = size.minDimension * 0.034f
+                drawCircle(Ui.Gold.copy(alpha = 0.85f), r, center, style = Stroke(size.minDimension * 0.006f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(stitch, stitch * 0.6f))))
+            }
+        }
+    }
+}
+
+/** The two programs of the steps ring, compiled once. */
+class RingShaders private constructor(internal val ring: ShaderPaint, internal val comet: ShaderPaint) {
+    companion object {
+        fun compile(): RingShaders? {
+            val ring = ShaderPaint.compile(StarShaders.ring()) ?: return null
+            val comet = ShaderPaint.compile(StarShaders.comet()) ?: return null
+            return RingShaders(ring, comet)
+        }
+    }
+}
+
+/**
+ * One half of the steps ring: the far half goes behind the star and the near half ([front]) in front of it.
+ * [fraction] is today's steps over the goal and [goalFlash] runs 0 to 1 once when the goal is met.
+ */
+@Composable
+fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, time: State<Float>, modifier: Modifier = Modifier) {
+    // Wider than the box it stands in, right to the edges of the screen, so its glow is never cut off.
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) { Canvas(Modifier.requiredSize(maxWidth + 40.dp, maxHeight)) {
+        val ton = star == FlameEngine.STAR_COUNT - 1
+        val rx = minOf(size.width / 2f - 26.dp.toPx(), 172.dp.toPx())
+        val laps = floor(fraction)
+        val head = if (fraction > 1f) fraction - laps else fraction
+        for (paint in listOf(shaders.ring, shaders.comet)) {
+            paint.set("uSize", size.width, size.height)
+            paint.set("uTime", time.value)
+            paint.set("uFlaw", 0f)
+            paint.set("uHeat", 0.6f)
+            paint.set("uRing", rx, rx * (if (ton) 0.30f else 0.34f), Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat())
+            paint.set("uWalk", head, if (fraction > 1f) laps else 0f)
+            paint.set("uFront", if (front) 1f else 0f)
+            paint.set("uGoal", goalFlash)
+            paint.set("uTon", if (ton) 1f else 0f)
+            paint.setColor("uTint", RING_TINTS[star.coerceIn(0, RING_TINTS.size - 1)])
+        }
+        drawRect(shaders.ring.brush())
+        drawRect(shaders.comet.brush(), blendMode = BlendMode.Plus)
+    } }
+}

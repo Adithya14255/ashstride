@@ -107,6 +107,11 @@ fun starTierLabel(star: Int): String =
  */
 @Composable
 fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true) {
+    val shader = rememberStarShader(info.star)
+    if (shader != null) {
+        ShaderStar(shader, info, modifier)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "star")
     val sway by transition.animateFloat(
         initialValue = 0f,
@@ -165,7 +170,7 @@ val STAR_DESCRIPTIONS: List<String> = listOf(
 /** Streak days the star is showing. */
 fun flameTotalDays(info: FlameInfo): Int = info.total
 
-/** Days until the next star unlocks, or null once all sixteen are. */
+/** Days until the next star unlocks, or null once all fourteen are. */
 fun flameDaysToNextStar(info: FlameInfo): Int? = FlameEngine.nextUnlock(info.total)?.second
 
 /** Name of the next star to unlock, or null. */

@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.profile
 
+import com.ashstride.app.domain.Words
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -665,7 +666,7 @@ fun DrawScope.drawCardFace(
     drawPath(fp, Brush.verticalGradient(listOf(Gilt.NightLift, Gilt.Night), startY = pt, endY = pb))
     drawPath(fp, metal(shift, pl, pt, pr, pb), style = Stroke(5f * u, join = StrokeJoin.Round))
     txt(
-        d.flameName.uppercase() + "  ·  " + Fmt.n(d.streakTotal) + " DAYS",
+        d.flameName.uppercase() + " · " + Fmt.n(d.streakTotal) + " DAYS",
         w / 2f, 1168f * u, 36f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 660f * u, spacing = 0.1f, labelTf = labelTf,
     )
 
@@ -820,17 +821,17 @@ fun DrawScope.drawStatPanel(
     val stepFrac = d.totalSteps.toFloat() / nextGoal.toFloat()
     val xpFrac = if (d.xpFor <= 0L) 0f else d.xpInto.toFloat() / d.xpFor.toFloat()
     val labels = listOf(
-        "STREAK — ${Fmt.n(d.streakTotal)}",
-        "ROAD — ${Fmt.n(Math.round(d.totalKm))} KM (${d.journeyPct}%)",
-        "STEPS — ${Fmt.n(d.totalSteps)}",
-        "VIGILS — ${d.trialsWon} WON",
-        "EXP — ${Fmt.n(d.totalXp)}",
+        "STREAK · ${Fmt.n(d.streakTotal)}",
+        "ROAD · ${Fmt.n(Math.round(d.totalKm))} KM (${d.journeyPct}%)",
+        "STEPS · ${Fmt.n(d.totalSteps)}",
+        "VIGILS · ${d.trialsWon} WON",
+        "XP · ${Fmt.n(d.totalXp)}",
     )
     val details = listOf(
-        "PURE ${Fmt.n(d.streakPure)}  |  BEST ${Fmt.n(d.streakBest)}",
+        "${Words.FLAWLESS.uppercase()} ${Fmt.n(d.streakPure)} · BEST ${Fmt.n(d.streakBest)}",
         d.chapter.uppercase(),
         "GOAL ${Fmt.n(d.goal)}",
-        "LEGENDARY ${d.legendaryWon}  |  MENDERS ${d.mendersUsed}",
+        "LEGENDARY ${d.legendaryWon} · MENDERS ${d.mendersUsed}",
         "(${Fmt.n(d.xpInto)} / ${Fmt.n(d.xpFor)})",
     )
     for (i in 0 until 5) {

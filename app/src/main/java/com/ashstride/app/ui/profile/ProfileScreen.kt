@@ -1,5 +1,9 @@
 package com.ashstride.app.ui.profile
 
+import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.AshDialog
+import com.ashstride.app.domain.Words
+import com.ashstride.app.ui.components.AshButton
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,12 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -177,7 +178,8 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 daysWalked = ledger.size,
             )
             AshProfileSuite(cardData)
-            Button(
+            AshButton(
+                "Save card and stats as image",
                 onClick = {
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) { ProfileCard.save(context, cardData) }
@@ -185,7 +187,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save card and stats as image") }
+            )
 
             SkySection("Traveller") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -202,7 +204,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                         Pill(title.name, tc)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${s.level.rankTitle}  |  Level ${s.level.level}",
+                            "${s.level.rankTitle} · Level ${s.level.level}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -221,7 +223,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             SkySection("Vigil sky") {
                 TrialSky(wins.size)
                 Text(
-                    if (wins.isEmpty()) "Each vigil won adds a star." else "${wins.size} vigil(s) won — one star for each.",
+                    if (wins.isEmpty()) "Each vigil won adds a star." else "${Words.count(wins.size, "vigil")} won, one star for each.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Sky.Muted,
                 )
@@ -265,8 +267,8 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             SkySection("Career") {
                 StatRow("Lifetime steps", Fmt.n(cs.totalSteps))
                 StatRow("Distance", "${Fmt.n(Math.round(cs.totalKm))} km")
-                StatRow("Best streak", "${Fmt.n(cs.bestTotalStreak)} days (pure ${Fmt.n(cs.bestPureStreak)})")
-                StatRow("Vigils won", "${cs.challengesWon}  (Legendary ${cs.legendaryWon})")
+                StatRow("Best streak", "${Fmt.n(cs.bestTotalStreak)} days (${Words.FLAWLESS.lowercase()} ${Fmt.n(cs.bestPureStreak)})")
+                StatRow("Vigils won", "${cs.challengesWon} (Legendary ${cs.legendaryWon})")
                 StatRow("Menders used", "${cs.mendersUsed}")
                 StatRow("Road travelled", "${(cs.journeyFraction * 100f).toInt()}%")
                 StatRow("Badges earned", "${badges.size}")
@@ -284,9 +286,9 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
 
     if (editName) {
         var draft by remember { mutableStateOf(name) }
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { editName = false },
-            title = { Text("Your name") },
+            title = "Your name",
             text = {
                 OutlinedTextField(
                     value = draft,
@@ -295,12 +297,12 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton("Save", onClick = {
                     editName = false
                     scope.launch { model.setProfileName(draft) }
-                }) { Text("Save") }
+                })
             },
-            dismissButton = { TextButton(onClick = { editName = false }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { editName = false }, quiet = true) },
         )
     }
     if (pickEmblem) {
@@ -354,9 +356,9 @@ private fun BadgePickerDialog(
     onDismiss: () -> Unit,
 ) {
     var chosen by remember { mutableStateOf(initial) }
-    AlertDialog(
+    AshDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = title,
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -392,7 +394,7 @@ private fun BadgePickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(chosen) }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { DialogButton("Done", onClick = { onDone(chosen) }) },
+        dismissButton = { DialogButton("Cancel", onClick = onDismiss, quiet = true) },
     )
 }

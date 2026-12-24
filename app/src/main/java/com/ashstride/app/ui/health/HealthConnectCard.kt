@@ -1,5 +1,8 @@
 package com.ashstride.app.ui.health
 
+import com.ashstride.app.domain.Words
+import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.components.AshButton
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,9 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +65,7 @@ fun HealthConnectCard(app: AshstrideApp) {
                 r == null -> "Checking..."
                 r is SyncResult.Synced -> {
                     val t = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.atEpochMs))
-                    "Synced at $t. Checked ${r.daysChecked} day(s), updated ${r.daysWritten}."
+                    "Synced at $t. Checked ${Words.count(r.daysChecked, "day")}, updated ${r.daysWritten}."
                 }
                 r is SyncResult.NeedsPermission -> "Allow Astride to read steps and distance so new days count."
                 r is SyncResult.Unavailable ->
@@ -78,16 +79,16 @@ fun HealthConnectCard(app: AshstrideApp) {
         )
         when (r) {
             is SyncResult.NeedsPermission ->
-                Button(onClick = { permissionLauncher.launch(HealthPermissions.all) }) { Text("Allow access") }
+                AshButton("Allow access", onClick = { permissionLauncher.launch(HealthPermissions.all) })
             is SyncResult.Unavailable ->
                 if (r.updateRequired) {
-                    Button(onClick = {
+                    AshButton("Update Health Connect", onClick = {
                         context.startActivity(
                             Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.apps.healthdata")),
                         )
-                    }) { Text("Update Health Connect") }
+                    })
                 }
-            else -> OutlinedButton(onClick = { runSync() }, enabled = !busy) { Text("Sync now") }
+            else -> AshGhostButton("Sync now", onClick = { runSync() }, enabled = !busy)
         }
         SkyHair()
     }

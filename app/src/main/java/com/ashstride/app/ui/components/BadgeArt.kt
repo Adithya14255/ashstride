@@ -1,5 +1,11 @@
 package com.ashstride.app.ui.components
 
+import com.ashstride.app.ui.theme.LabelSans
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,8 +73,47 @@ private fun starPath(cx: Float, cy: Float, rOuter: Float, rInner: Float): Path {
     return p
 }
 
+private fun medalName(kind: BadgeKind, rim: BadgeRim, locked: Boolean): String {
+    val shape = when (kind) {
+        BadgeKind.STREAK -> "streak"
+        BadgeKind.STEPS -> "steps"
+        BadgeKind.CHALLENGE -> "vigil"
+        BadgeKind.FEAT -> "feat"
+    }
+    if (locked) return "${shape}_lock"
+    return shape + when (rim) {
+        BadgeRim.BRONZE -> "_bronze"
+        BadgeRim.SILVER -> "_silver"
+        BadgeRim.GOLD -> "_gold"
+        BadgeRim.PRISMATIC -> "_prism"
+    }
+}
+
+/** A metal badge with its number on the dark plaque in its lower half. */
+@Composable
+private fun Medal(picture: ImageBitmap, glyph: String, locked: Boolean, modifier: Modifier, badgeSize: Dp) {
+    val sz = badgeSize.value
+    Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
+        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.Medium)
+        if (glyph.isNotEmpty()) {
+            // The size follows the badge, not the phone's text size, so the number always fits its plaque.
+            val textSize = with(LocalDensity.current) { (sz * (if (glyph.length > 4) 0.105f else 0.135f)).dp.toSp() }
+            Text(
+                glyph,
+                color = if (locked) Smoke else Parchment,
+                fontFamily = LabelSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = textSize,
+                lineHeight = textSize,
+                maxLines = 1,
+                modifier = Modifier.offset(y = (sz * 0.173f).dp),
+            )
+        }
+    }
+}
+
 /**
- * Badge art drawn in code. The rim says how it was earned: gold Pure, silver stitched Mended, bronze Lifetime,
+ * Badge art drawn in code. The rim says how it was earned: gold Flawless, silver stitched Mended, bronze Lifetime,
  * and bronze / silver / gold / prismatic for Easy / Medium / Hard / Legendary challenges.
  * The centre shows a flame (streaks), a pair of peaks (lifetime steps), a star (challenges) or a spark (great feats).
  */
@@ -83,6 +128,11 @@ fun BadgeArt(
     badgeSize: Dp = 56.dp,
 ) {
     val sz = badgeSize.value
+    val medal = rememberArt(NewArt.badge(medalName(kind, rim, locked)), 384)
+    if (medal != null) {
+        Medal(medal, if (kind == BadgeKind.CHALLENGE) "" else glyph, locked, modifier, badgeSize)
+        return
+    }
     Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height / 2f)
