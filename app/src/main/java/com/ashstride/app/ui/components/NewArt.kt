@@ -20,12 +20,12 @@ import kotlinx.coroutines.withContext
 /**
  * The second generation of the art: pictures of the places, metal badges and shader-drawn stars.
  *
- * It is off until the pictures in `design/proposals` are approved. To turn it on, copy `design/proposals/art` to
- * `app/src/main/assets/art` and set [ON] to true. Anything missing (no picture, an older phone, a shader that will not
- * compile) falls back to the drawing the app already had.
+ * A picture is used as soon as its file is in `app/src/main/assets/art`; only approved ones are copied there from
+ * `design/proposals/art`. The shader stars have no files, so [STARS] turns them on once they are approved. Anything missing
+ * (no picture, an older phone, a shader that will not compile) falls back to the drawing the app already had.
  */
 object NewArt {
-    const val ON = false
+    const val STARS = false
 
     fun place(index: Int): String = "art/places/%02d.webp".format(java.util.Locale.ROOT, index)
     fun beast(key: String): String = "art/beasts/$key.webp"
@@ -50,10 +50,9 @@ object NewArt {
     }
 }
 
-/** A picture from the assets about [width] pixels wide, or null while it loads, if it is missing, or while [NewArt] is off. */
+/** A picture from the assets about [width] pixels wide, or null while it loads or if it is missing. */
 @Composable
 fun rememberArt(path: String, width: Int): ImageBitmap? {
-    if (!NewArt.ON) return null
     val context = LocalContext.current.applicationContext
     val picture by produceState(NewArt.cached(path, width), path, width) {
         value = NewArt.cached(path, width) ?: withContext(Dispatchers.IO) { NewArt.load(context, path, width) }
@@ -77,7 +76,7 @@ class ShaderPaint private constructor(private val shader: Any) {
 
     companion object {
         fun compile(source: String): ShaderPaint? {
-            if (!NewArt.ON || Build.VERSION.SDK_INT < 33) return null
+            if (!NewArt.STARS || Build.VERSION.SDK_INT < 33) return null
             return try { ShaderPaint(RuntimeShader(source)) } catch (e: RuntimeException) { null }
         }
     }

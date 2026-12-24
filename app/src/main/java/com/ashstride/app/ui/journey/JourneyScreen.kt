@@ -6,7 +6,6 @@ import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SkyBody
-import com.ashstride.app.ui.components.NewArt
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
@@ -277,10 +276,6 @@ private fun Trail(story: Story, j: JourneyPosition, onPlace: (Waypoint) -> Unit)
                 val ch = story.chapters.firstOrNull { it.id == w.chapterId }
                 if (ch != null) {
                     TrackedLabel(ch.title.uppercase(), color = if (ch.startKm <= j.km) Sky.Dust else Sky.Muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-                    // With the pictures on, every place has its own view and the chapter needs none.
-                    if (!NewArt.ON) {
-                        Canvas(Modifier.fillMaxWidth().height(64.dp)) { drawChapterPanorama(ch.id, fogged = ch.startKm > j.km) }
-                    }
                 }
             }
             WaypointRow(w, state, index, onPlace)
@@ -299,11 +294,7 @@ private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Waypo
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (NewArt.ON) {
-            PlacePicture(index, w.chapterId, Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.Stroke, RoundedCornerShape(12.dp)), unseen = state != WpState.REACHED)
-        } else {
-            Canvas(Modifier.size(52.dp, 40.dp)) { drawWaypointGlyph(index, unseen = state == WpState.FAR) }
-        }
+        PlacePicture(index, w.chapterId, Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.Stroke, RoundedCornerShape(12.dp)), unseen = state != WpState.REACHED)
         Column(Modifier.weight(1f)) {
             Text(
                 if (state == WpState.FAR) "Unseen" else w.name,

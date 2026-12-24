@@ -22,19 +22,22 @@ import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.theme.Ui
 import kotlin.math.floor
 import kotlin.math.pow
+import kotlin.math.sin
 
 /** What makes one black hole different from the next: how we look at it, how big its shadow is and the colours of its disk. */
 private class HoleLook(
     val inc: Float, val tilt: Float, val shadow: Float, val out: Float, val beam: Float, val sharp: Float,
     val hot: Long, val mid: Long, val deep: Long,
+    /** The disk is a set of separate broken hoops instead of one sheet of gas. */
+    val hoops: Boolean = false,
 )
 
 private val HOLES = listOf(
-    HoleLook(0.42f, 0.30f, 0.22f, 7.4f, 0.45f, 1.3f, 0xFFF0E0, 0x9A6BFF, 0x3A1A90), // Collapse
-    HoleLook(0.24f, -0.20f, 0.19f, 7.0f, 0.6f, 1.6f, 0xF0FFFF, 0x30D0C0, 0x0A5A78), // V723 Mon
+    HoleLook(0.88f, 0.14f, 0.17f, 7.4f, 0.45f, 1.3f, 0xFFF0E0, 0x9A6BFF, 0x3A1A90), // Collapse
+    HoleLook(0.62f, 0.14f, 0.215f, 7.6f, 0.35f, 1.0f, 0xF0FFFF, 0x2FD8C4, 0x0A5A78, hoops = true), // V723 Mon
     HoleLook(0.95f, 0.10f, 0.27f, 6.4f, 0.7f, 1.2f, 0xFFF0D0, 0xFF7A24, 0xB02A08), // Sagittarius A*
-    HoleLook(0.42f, -0.42f, 0.215f, 6.6f, 1.1f, 1.4f, 0xFFFFFF, 0x5AA0FF, 0x1A3AB8), // M87*
-    HoleLook(0.19f, 0.14f, 0.235f, 8.6f, 0.55f, 1.5f, 0xFFF5FF, 0xB070FF, 0x4A18C0), // TON 618
+    HoleLook(0.36f, -0.26f, 0.215f, 6.6f, 1.1f, 1.4f, 0xFFFFFF, 0x5AA0FF, 0x1A3AB8), // M87*
+    HoleLook(0.215f, 0.14f, 0.235f, 8.6f, 0.55f, 1.5f, 0xFFF5FF, 0xB070FF, 0x4A18C0), // TON 618
 )
 
 /** The colour each star gives the steps ring. */
@@ -98,7 +101,8 @@ fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifi
                 shader.set("uOut", h.out)
                 shader.set("uBeam", h.beam)
                 shader.set("uSharp", h.sharp)
-                shader.setColor("uHot", if (info.pure) 0xFFFFFF else h.hot)
+                shader.set("uArcs", if (h.hoops) 1f else 0f)
+                shader.setColor("uHot", h.hot)
                 shader.setColor("uMid", h.mid)
                 shader.setColor("uDeep", h.deep)
             }
@@ -135,6 +139,10 @@ fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Floa
     // Wider than the box it stands in, right to the edges of the screen, so its glow is never cut off.
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) { Canvas(Modifier.requiredSize(maxWidth + 40.dp, maxHeight)) {
         val ton = star == FlameEngine.STAR_COUNT - 1
+        // The ring lies in the same plane as the disk of a black hole: the same lean and the same flatness.
+        val hole = HOLES.getOrNull(star - FlameEngine.FIRST_FORM)
+        val flat = if (hole != null) minOf(0.42f, sin(hole.inc)) else 0.34f
+        val lean = if (hole != null) -hole.tilt else Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
         val rx = minOf(size.width / 2f - 26.dp.toPx(), 172.dp.toPx())
         val laps = floor(fraction)
         val head = if (fraction > 1f) fraction - laps else fraction
@@ -143,7 +151,7 @@ fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Floa
             paint.set("uTime", time.value)
             paint.set("uFlaw", 0f)
             paint.set("uHeat", 0.6f)
-            paint.set("uRing", rx, rx * (if (ton) 0.30f else 0.34f), Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat())
+            paint.set("uRing", rx, rx * flat, lean)
             paint.set("uWalk", head, if (fraction > 1f) laps else 0f)
             paint.set("uFront", if (front) 1f else 0f)
             paint.set("uGoal", goalFlash)

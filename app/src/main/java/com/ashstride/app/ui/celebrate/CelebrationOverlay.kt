@@ -11,6 +11,10 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
         onDismissRequest = onDone,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false, decorFitsSystemWindows = false),
     ) {
-        if (c is Celebration.WaypointReached) ArrivalScene(c, onDone) else MedalScene(c, onDone)
+        when (c) {
+            is Celebration.WaypointReached -> ArrivalScene(c, onDone)
+            is Celebration.LevelUp -> RankScene(c, onDone)
+            else -> MedalScene(c, onDone)
+        }
     }
 }

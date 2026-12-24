@@ -6,7 +6,7 @@ package com.ashstride.app.ui.components
  * large"), and `pow(x, 2.)` of a negative number is not a number, so squares go through `sq()`.
  */
 internal object StarShaders {
-    fun star(index: Int): String = COMMON + (if (index >= 9) HOLE else if (index in 2..5) SURFACE else "") + STARS[index]
+    fun star(index: Int): String = COMMON + (if (index >= 9) HOLE else SURFACE) + STARS[index]
     fun ring(): String = COMMON + RING
     fun comet(): String = COMMON + COMET
 
@@ -45,46 +45,39 @@ float2 toUnit(float2 xy) { return (xy - .5 * uSize) / (.5 * min(uSize.x, uSize.y
 // Position on a ball of radius r seen from the front (y down on screen), turned by a; z is 0 off the ball.
 float3 onBall(float2 p, float r, float a) { float2 q = p / r; float z = sqrt(max(0., 1. - dot(q, q))); float2 xz = rot(float2(q.x, z), a); return float3(xz.x, q.y, xz.y); }
 // A flawless star is a clear gem: the body turns to deep glass, its rim takes the colours of a soap film, and one small
-// white star burns at the very middle. [a] is how solid the body is here, [c] its colour so far.
-float3 gem(float3 c, float2 p, float r, float a, float t) {
-  float d = length(p) / r; float an = atan(p.y, p.x); float in_ = 1. - smoothstep(.985, 1.005, d);
-  float3 f = mix(film(an / TAU * 2. + d * .9 - t * .06), float3(1.), .22);
-  c *= mix(1., (.26 + .58 * pow(min(d, 1.), 2.4)), a); c = mix(c, c * c * 1.5, a * .35 * (1. - min(d, 1.)));                                  // the glass deepens inwards
-  c += in_ * f * (.95 * pow(min(d, 1.), 13.) + .05 * pow(min(d, 1.), 4.));             // the film, gathered at the rim
-  float2 hl = p / r - float2(-.30, -.62); hl = rot(hl, .46); c += in_ * float3(1.) * .50 * exp(-sq(hl.x / .30) - sq(hl.y / .075)); // light on the glass
-  float br = .93 + .07 * sin(t * 1.7);
-  c += float3(1., .98, .95) * (glint(p, r * .60 * br) * 2.2 + 1.2 * exp(-d * d * 60.) + .34 * exp(-d * d * 9.));
-  return c;
-}
 """
 
     private const val SURFACE = """
-// A burning ball: boiling cells, dark spots, a ragged corona and arches of fire on its edge.
-float ridges(float3 p) { float a = .5; float s = 0.; for (int i = 0; i < 4; i++) { s += a * (1. - abs(2. * n3(p) - 1.)); p = p * 2.1 + 7.3; a *= .5; } return s; }
-float4 burn(float2 p, float t, float R, float cells, float spots, float corona, float3 dk, float3 md, float3 hi, float3 gl) {
-  float d = length(p); float3 c = float3(0.); float a = 0.; float an = atan(p.y, p.x); float2 u = p / max(d, .001);
-  float lump = 0.; float RR = R + lump;
-  if (d < RR + .02) {
-    float3 b = onBall(rot(p, .25), RR, t * .09); float z = sqrt(max(0., 1. - d * d / (RR * RR)));
-    float3 w = b * cells; float f = fbm3(w * .5 + float3(0., t * .05, 0.)); float g = ridges(w + 1.5 * f + float3(0., 0., t * .12));
-    float net = smoothstep(.52, .98, g); float big = fbm3(b * 1.7 + 4.);
-    c = mix(dk, md, smoothstep(.18, .62, g)); c = mix(c, hi, net * .80 + .20 * big);
-    float sp = smoothstep(.61, .70, fbm3(b * 2.3 + 11.)) * spots; float pen = smoothstep(.55, .63, fbm3(b * 2.3 + 11.)) * spots; c *= 1. - .45 * pen; c = mix(c, dk * .35, sp);
-    float ac = smoothstep(.60, .78, fbm3(b * 2.8 + float3(2., 7., t * .04))); c += hi * ac * .85;
-    c *= .26 + 1.55 * pow(z, .85); c += md * .22 * z * z; c += gl * pow(1. - z, 2.2) * .85; a = 1. - smoothstep(RR - .006, RR + .006, d); c *= a;
-  }
-  float o = max(d - R, 0.);
-  float ray = fbm(float3(u * 2.6, o * 1.6 - t * .10)); float fine = fbm3(float3(u * 9., o * 3. - t * .22));
-  float cor = exp(-o * (8.5 - 5.0 * ray)) * (.30 + 1.25 * ray * (.55 + .9 * fine)); c += gl * cor * corona * (1. - a) * sq(1. - smoothstep(R, .98, d));
-  c += hi * exp(-o * 38.) * .75 * (1. - a);
-  return float4(c, a);
+// The simple stars: flat layers with clean edges, one soft light from the upper left, a few fine lines. No surface noise.
+float px() { return 2. / min(uSize.x, uSize.y); }
+float disc(float d, float R) { return 1. - smoothstep(R - px(), R + px(), d); }
+float line(float d, float w) { return 1. - smoothstep(w - .5 * px(), w + px(), abs(d)); }
+float4 over(float4 b, float3 c, float a) { return float4(c * a + b.rgb * (1. - a), a + b.a * (1. - a)); }
+float angle(float2 p) { return atan(p.y, p.x); }
+// Rounded petals round a centre, n of them, that swell and settle one after the other.
+float petals(float an, float n, float t, float seed) { return pow(abs(cos(an * n * .5 + seed)), .55) * (.72 + .28 * sin(an * 3. + seed * 2.7 + t)); }
+// A layer of light: its colour deepens towards the middle and its edge carries a fine bright line.
+float4 layer(float4 b, float d, float R, float3 inner, float3 outer, float a) {
+  float3 c = mix(inner, outer, smoothstep(.15, 1., d / R)); b = over(b, c, disc(d, R) * a); return over(b, outer * 1.35 + .10, line(d - R + .006, .0035) * a * .55);
 }
-// An arch of plasma standing on the edge at angle g.
-float arch(float2 p, float R, float g, float w, float h, float t) {
-  float2 q = rot(p, -g); q.x -= R * .985; float2 e = float2(q.x / h, q.y / w); float d = length(e); if (q.x < -.01) return 0.;
-  float th = atan(e.x, e.y); float n = n3(float3(th * 5. - t * 1.3, d * 6., g * 9.));
-  return (exp(-sq((d - 1.) / .13)) * (.35 + 1.1 * n) + .45 * exp(-sq((d - .68) / .09)) * n);
+float4 ball(float4 b, float2 p, float R, float3 light, float3 base, float3 deep) {
+  float d = length(p); float2 q = p / R; float z = sqrt(max(0., 1. - dot(q, q))); float l = dot(float3(q, z), float3(-.42, -.55, .72));
+  float3 c = mix(deep, base, smoothstep(-.45, .55, l)); c = mix(c, light, sq(smoothstep(.35, 1.02, l)) * .92); c += base * .55 * pow(1. - z, 4.) + light * .10 * pow(1. - z, 9.);
+  return over(b, c, disc(d, R));
 }
+// A thin ray from r0 to r1, broad at its foot and gone at its tip.
+float ray(float2 p, float an, float r0, float r1, float w) { float2 q = rot(p, -an); float u = clamp((q.x - r0) / (r1 - r0), 0., 1.); float h = w * (1. - u); return q.x < r0 - px() ? 0. : (1. - smoothstep(h - px(), h + px(), abs(q.y))) * (1. - u) * step(q.x, r1); }
+// Part of a circle, round at both ends.
+float arc(float2 p, float R, float mid, float half_, float w) { float2 q = rot(p, -mid); float a = abs(angle(q)); float d = a < half_ ? abs(length(p) - R) : length(float2(q.x, abs(q.y)) - R * float2(cos(half_), sin(half_))); return 1. - smoothstep(w - px() * .5, w + px(), d); }
+float cross_(float2 p, float L, float w) { float2 q = abs(p); float a = (1. - smoothstep(0., L, q.x)) * (1. - smoothstep(w * .5, w * .5 + px(), q.y)); float b = (1. - smoothstep(0., L, q.y)) * (1. - smoothstep(w * .5, w * .5 + px(), q.x)); return max(a, b); }
+float3 glow(float3 c, float d, float R, float k) { return c * exp(-max(d - R, 0.) * k); }
+// The flawless form: a fine rim of white-gold light round the star, with one slow glimmer going round it, and more light about it.
+float4 flawless(float4 b, float2 p, float R, float t) {
+  if (uFlaw < .5) return b;
+  float d = length(p); float3 g = float3(1., .90, .66); float go = .5 + .5 * cos(angle(p) - t * .7); go = pow(go, 5.);
+  b = over(b, g, line(d - R - .006, .0048) * (.86 + .14 * go)); b.rgb += g * (exp(-abs(d - R - .006) * 34.) * (.16 + .55 * go) + (1. - b.a) * .17 * exp(-max(d - R, 0.) * 5.)); return b;
+}
+float4 shine(float4 b, float2 p) { float m = 1. - smoothstep(.80, .995, length(p)); b *= m; b.rgb = min(b.rgb, 1.); b.a = clamp(max(b.a, max(b.r, max(b.g, b.b))), 0., 1.); return b; }
 """
 
     private const val HOLE = """
@@ -95,6 +88,11 @@ uniform float uOut;     // outer edge of the disk, in shadow radii of the hole i
 uniform float3 uHot; uniform float3 uMid; uniform float3 uDeep;
 uniform float uBeam;
 uniform float uSharp;
+uniform float uArcs;    // 1: the disk is a set of separate broken hoops instead of one sheet of gas
+float hoops(float2 h, float r, float t) {
+  float g = (r - 2.6) / .62; float i = floor(g); float f = fract(g); float an = atan(h.y, h.x) - t * 2.2 * pow(r, -1.5) - h11(i) * TAU; float n = 1. + mod(i, 3.); float u = abs(fract(an / TAU * n) - .5) * 2.;
+  float open = .24 + .26 * h11(i + 7.); return (smoothstep(open, open + .10, u)) * smoothstep(.06, .30, f) * (1. - smoothstep(.54, .84, f)) * (.75 + .55 * h11(i + 3.) + .5 * smoothstep(.55, 1., u));
+}
 float streaks(float2 h, float r, float t) {
   float w = 2.6 * pow(r, -1.5);
   float P = 14.;
@@ -113,10 +111,9 @@ float4 diskAt(float3 h, float3 v, float t) {
   float T = pow(2.9 / r0, 1.35);
   float beta = .62 / sqrt(max(r0 - 1., .6));
   float dop = pow(1. / (1. + beta * dot(float3(-h.z, 0., h.x) / r0, normalize(v))), 3. * uBeam);
-  float den = e * smoothstep(.30, .98, s + .34 * T);
+  float den = e * smoothstep(.30, .98, s + .34 * T); if (uArcs > .5) { s = hoops(h.xz, r0, t); den = e * clamp(max(s, .10), 0., 1.); }
   float br = T * dop * (.35 + 1.75 * pow(s, uSharp));
-  float3 md = uFlaw > .5 ? mix(uMid, film(r0 * .16 - t * .03 + s * .25) * 1.05, .42) : uMid;
-  float3 c = mix(uDeep, md, clamp(br * 1.25, 0., 1.)); c = mix(c, uHot, clamp((br - .85) * .55, 0., 1.));
+  float3 c = mix(uDeep, uMid, clamp(br * 1.25, 0., 1.)); c = mix(c, uHot, clamp((br - .85) * .55, 0., 1.));
   return float4(c * br / (1. + .22 * br) * den * 2.0, clamp(den * (.55 + .4 * T), 0., .96));
 }
 float4 hole(float2 p, float t) {
@@ -148,13 +145,22 @@ float4 hole(float2 p, float t) {
   float b = length(q); cap = 1. - smoothstep(2.54, 2.62, b);
   float3 col = uMid * z1 * .055 * (1. - .7 * cap); float tr = 1.; float rt = 1.;
   if (hits > .5) { float4 d = diskAt(a1, v1, t); col += d.rgb; tr = 1. - d.a; if (a1.z < 0.) rt = tr; col += (1. - .7 * cap) * tr * uMid * z2 * .055; }
-  if (hits > 1.5) { float4 d = diskAt(a2, v2, t); col += tr * d.rgb; tr *= 1. - d.a; }
-  if (hits > 2.5 && b > 2.72) { float4 d = diskAt(a3, v3, t); col += tr * d.rgb; tr *= 1. - d.a; }
+  float far = uArcs > .5 ? smoothstep(2.75, 3.2, b) : 1.;   // hoops seen the second time round are too fine to draw
+  if (hits > 1.5) { float4 d = diskAt(a2, v2, t) * far; col += tr * d.rgb; tr *= 1. - d.a; }
+  if (hits > 2.5 && b > 2.72 && uArcs < .5) { float4 d = diskAt(a3, v3, t); col += tr * d.rgb; tr *= 1. - d.a; }
   // The photon ring: light that went round before it reached us.
   float side = .62 - .38 * q.x / max(b, .01) * uBeam;
   float ring = exp(-sq((b - 2.61) / .050)) + .10 * exp(-sq((b - 2.66) / .14));
   col += rt * mix(uHot, float3(1.), .4) * ring * side * 1.9;
   return float4(col, max(1. - tr, cap));
+}
+// The flawless form of a black hole. The disk keeps its own colour; the light that hugs the shadow splits into a fine, soft
+// rainbow, and one small white star burns in the middle.
+float3 flawHole(float3 c, float2 p, float t) {
+  if (uFlaw < .5) return c; float b = length(p) / uShadow; float an = atan(p.y, p.x) / TAU;
+  float3 f = film(an + b * 1.6 - t * .035); f = mix(f, float3(1.), .14); float glim = .80 + .20 * sin(an * TAU * 2. + t * .9);
+  c = mix(c, f * 1.5, exp(-sq((b - 1.02) / .034)) * .85); c += f * (.42 * exp(-sq((b - 1.085) / .040)) + .16 * exp(-max(b - 1.02, 0.) * 7.) * step(1.02, b)) * glim;
+  float s = .40 * (.95 + .05 * sin(t * 1.7)); return c + float3(1.) * (glint(p, uShadow * s) * 2.0 + .32 * exp(-b * b * 16.));
 }
 """
 
@@ -183,6 +189,12 @@ float4 main(float2 xy) {
   float gi = floor(turn * 260.); float gf = fract(turn * 260.) - .5; float gh = h11(gi); float tw = pow(.5 + .5 * sin(t * (.6 + gh) + gh * 40.), 3.);
   float ga = (gi + .5) / 260. * TAU - 3.14159265; float2 gp = float2(rx * cos(ga), ry * sin(ga)); float2 gn = normalize(float2(cos(ga) / rx, sin(ga) / ry)); float gd = length((q - gp) / px - gn * (gh - .5) * 8. * zoom); c += uTint * exp(-sq(gd / (.55 + .5 * gh))) * (.30 + .75 * tw) * (1. - .8 * lit);
   c += uTint * exp(-sq(dist / .9)) * .13 * (1. - lit);
+  // The soft light round the cord. It fades out ahead of the comet along the road, not at an angle, so it never ends in a line.
+  if (w > .0001) {
+    float ha = w * TAU - 3.14159265; float2 tn = normalize(float2(-rx * sin(ha), ry * cos(ha))); float k = -dot(q - float2(rx * cos(ha), ry * sin(ha)), tn) / px;
+    float b0 = w - turn; float b1 = laps > .5 && b0 < -.1 ? b0 + 1. : b0; float at = mix(smoothstep(-6., 34., k) * smoothstep(-.10, -.03, b1), 1., smoothstep(.06, .16, b1)); float tl = exp(-max(b1, 0.) * 2.4) * (1. - smoothstep(.74, .90, b1)) * at;
+    float breath = exp(-abs(dist) / (9. * zoom)) * .20 + exp(-abs(dist) / (24. * zoom)) * .05; float st = laps > .5 ? 1. : at * smoothstep(0., .055 + abs(dist) * .002, turn); c += uTint * breath * (.6 + 1.8 * tl) * st * mix(.55, 1.15, depth);
+  }
   if (lit > .01) {
     float2 round_ = float2(cos(th), sin(th)); float start = laps > .5 ? 1. : smoothstep(0., .055, turn);   // the first lap draws itself out of nothing
     float grow = smoothstep(0., .05, behind) * (.15 + .85 * start); float amp = (uTon > .5 ? 5.2 : 3.2) * zoom * (.35 + .65 * grow) * (.75 + .25 * sin(t * .5 + th * 2.));
@@ -192,8 +204,7 @@ float4 main(float2 xy) {
         float o = amp * (sin(th * (5. + k) + k * 2.4 - t * (.9 + .17 * k)) * .62 + sin(th * (11. + 2. * k) - t * 1.6 + k * 4.1) * .30);
         float d = abs(dist - o); float wd = (.42 + .16 * h11(k + 2.)) * zoom; float fl = .40 + 1.05 * sq(n3(float3(rot(round_, -t * (.27 + .045 * k)) * 9. + 20., k * 7.3)));
         float ln = exp(-sq(d / wd)) + .16 * exp(-d / (2.4 * zoom)); float3 tint = mix(uTint, hot, .25 + .65 * h11(k * 5.7)); sc += tint * ln * fl; } }
-    float breath = exp(-abs(dist) / (9. * zoom)) * .20 + exp(-abs(dist) / (24. * zoom)) * .05;
-    c += (sc * (.55 + 1.9 * tail) + uTint * breath * (.6 + 1.8 * tail) * smoothstep(0., .035, behind)) * lit * start * mix(.55, 1.15, depth);
+    c += sc * (.55 + 1.9 * tail) * lit * start * mix(.55, 1.15, depth);
     // Light running along the cord to the head
     for (int i = 0; i < 3; i++) { float f = fract(t * .16 + float(i) / 3.); float at = w * f; float da = (turn - at) * TAU * rx / px * mix(.35, 1., abs(sin(th))) ; c += hot * exp(-sq(dist / (1.5 * zoom))) * (da < 0. ? exp(da / 26.) : exp(-da / 2.)) * 1.25 * sin(f * 3.14159); }
     if (uTon > .5) for (int i = 0; i < 9; i++) { float k = float(i); float f = fract(h11(k + 3.) + t * .012); float at = (f * w - .5) * TAU; float2 sp = float2(rx * cos(at), ry * sin(at)); float2 nn = normalize(float2(cos(at) / rx, sin(at) / ry)); float off = sin(at * 5. + k * 2.1 - t) * 4.; float tk = pow(.5 + .5 * sin(t * (.9 + h11(k)) + k * 3.), 4.); c += hot * glint((q - sp - nn * off * px) / px, 9. * tk + .5) * tk * 1.1; }
@@ -227,193 +238,166 @@ float4 main(float2 xy) {
 
     private const val S00 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy) * .84; float t = uTime; float2 q = rot(p, .30); float d = length(p);
-  // The cloud it is falling out of
-  float2 sw = rot(p, 1.9 * exp(-d * 1.8) + t * .035); float3 w = float3(sw * 2.1, t * .035); float n = fbm(w + 1.6 * float3(fbm3(w + 3.), fbm3(w + 8.), 0.));
-  float cloud = smoothstep(.36, .78, n) * (1. - smoothstep(.35, .98, d + (n - .5) * .5));
-  float3 c = mix(float3(.12, .05, .16), float3(.95, .42, .16), smoothstep(.35, .75, n) * exp(-d * 1.3) * 1.5) * cloud * 1.15;
-  float a = cloud * .55;
-  // The turning disk of dust
-  float2 g = float2(q.x, q.y / .30); float r = length(g); float ang = 2.6 * pow(max(r, .05), -1.) ; float2 u = rot(g / max(r, .01), ang * .35 + t * .35);
-  float s = fbm(float3(u * 2.2, r * 9.)); float disk = smoothstep(.10, .16, r) * (1. - smoothstep(.45, .72, r)) * smoothstep(.22, .70, s);
-  float3 dc = mix(float3(1., .86, .58), float3(.80, .26, .10), smoothstep(.12, .52, r)); c = mix(c, dc * (.35 + 1.5 * s) * mix(1.6, .55, smoothstep(.12, .6, r)), disk * .92); a = max(a, disk);
-  // Jets from the poles
-  float y = abs(q.y); float jw = .018 + .10 * y; float knots = .5 + .7 * n3(float3(y * 9. - t * .9, q.x * 12., 1.)); float jet = exp(-sq(q.x / jw)) * exp(-y * 2.1) * smoothstep(.05, .16, y) * knots;
-  c += mix(float3(.55, .72, 1.), float3(1., .85, .7), exp(-y * 4.)) * jet * 1.35;
-  // The core, not yet lit
-  float3 b = onBall(p, .125, t * .12); if (b.z > 0. || d < .125) { float k = fbm(b * 5.); c = mix(c, mix(float3(1., .55, .22), float3(1., .95, .8), k * 1.1) * 1.9, 1. - smoothstep(.115, .128, d)); a = max(a, 1. - smoothstep(.115, .128, d)); }
-  c += float3(1., .62, .28) * (.75 * exp(-d * 9.) + .16 * exp(-d * 3.));
-  if (uFlaw > .5) { c = mix(c, c.ggg * float3(1.05, 1., 1.02) + film(d * 1.2 - t * .04 + n) * .16 * cloud, .45); c = gem(c, p, .19, 1. - smoothstep(.115, .20, d), t); }
-  return finish(c, a, p / .84);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float4 b = float4(0.); b.rgb += glow(float3(.95, .52, .22), d, .10, 3.6) * .42;
+  float2 q = rot(p, .30); float2 g = float2(q.x, q.y / .34); float r = length(g);
+  // Two soft beams from the poles
+  for (int i = 0; i < 2; i++) { float s = i == 0 ? 1. : -1.; float2 u = float2(q.x, -q.y * s); float k = u.y / .92; float w = .018 + .11 * k; b.rgb += float3(1., .80, .56) * (k > 0. ? (1. - smoothstep(w * .35, w, abs(u.x))) * (1. - smoothstep(.2, 1., k)) * .34 : 0.); }
+  // The disk: flat rings of dust, the far half behind the young star and the near half in front of it
+  for (int side = 0; side < 2; side++) {
+    float hf = side == 0 ? step(q.y, 0.) : step(0., q.y);
+    for (int i = 0; i < 4; i++) { float k = float(i); float R = .74 - .145 * k; float a = (disc(r, R) - disc(r, R - .105)) * hf; b = over(b, mix(float3(.50, .25, .13), float3(1., .74, .42), k / 3.) * (.90 + .16 * cos(angle(g) + .9 - t * (.10 + .05 * k))), a * (.74 + .06 * k)); b = over(b, float3(1., .84, .58), line(r - R + .008, .0055) * hf * .55); }
+    for (int i = 0; i < 4; i++) { float k = float(i); float an = t * (.55 - .09 * k) + k * 1.9; float R = .69 - .145 * k; float2 m = float2(cos(an), sin(an) * .34) * R; b = over(b, float3(1., .93, .74), disc(length(q - m), .026 - .003 * k) * hf); }
+    if (side == 0) { b = ball(b, p, .165, float3(1., .96, .82), float3(1., .66, .28), float3(.78, .30, .10)); b.rgb += float3(1., .85, .6) * exp(-d * d * 90.) * .7; b = flawless(b, p, .165, t); }
+  }
+  b.rgb += glow(float3(1., .66, .32), d, .16, 11.) * .22 * (1. - disc(d, .165));
+  return shine(b, p);
 }
 """
 
     private const val S01 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; const float R = .60; float d = length(p); float3 c = float3(0.); float a = 0.;
-  float2 q = rot(p, .22); 
-  if (d < R + .02) {
-    float3 b = onBall(q, R, t * .10); float z = sqrt(max(0., 1. - d * d / (R * R)));
-    // Bands of cloud sheared by the wind, with storms rolled up between them
-    float wr = fbm3(b * 3. + float3(0., 0., t * .03)); float y = b.y + .10 * (wr - .5); float curl = fbm(float3(b.x * 2.4, y * 9., b.z * 2.4) + wr * 1.6);
-    float bands = .5 + .5 * sin(y * 17. + 2.2 * curl); float lane = smoothstep(.25, .85, bands * .65 + curl * .55);
-    float3 st = b - normalize(float3(.35, .30, .88)); float sd = length(st * float3(1., 1.9, 1.)); float storm = exp(-sd * sd * 22.); lane = mix(lane, .5 + .5 * sin(sd * 46. - 5. * atan(st.y, st.x)), storm * .85);
-    c = mix(float3(.07, .008, .02), float3(.55, .13, .07), lane); c = mix(c, float3(.95, .46, .24), smoothstep(.62, 1., lane) * .75);
-    // Heat glowing up through the gaps
-    c += float3(1., .22, .06) * pow(1. - lane, 3.) * .55 * (.8 + .2 * sin(t + b.x * 5.));
-    c *= .03 + 1.45 * pow(z, 1.25); c += float3(1., .45, .30) * pow(1. - z, 4.) * .55; a = 1. - smoothstep(R - .006, R + .006, d); c *= a;
-  }
-  c += float3(.78, .22, .20) * .50 * exp(-max(d - R, 0.) * 7.5) * (1. - a);
-  if (uFlaw > .5) { c = gem(c, p, R, a, t); }
-  return finish(c, a, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .58; float4 b = float4(0.); b.rgb += glow(float3(.62, .20, .24), d, R, 7.) * .50;
+  b = ball(b, p, R, float3(1., .74, .60), float3(.76, .37, .33), float3(.26, .08, .14)); float body = disc(d, R);
+  // Clean bands of cloud, bent round the ball and drifting at their own speeds
+  float2 q = rot(p, .16) / R; float z = sqrt(max(0., 1. - dot(q, q))); float lon = atan(q.x, z + .001);
+  for (int i = 0; i < 5; i++) { float k = float(i); float y0 = -.66 + .33 * k; float dir = mod(k, 2.) < .5 ? 1. : -1.; float y = q.y - y0 - .038 * sin(lon * 2.6 + t * .22 * dir + k * 2.1) - .015 * sin(lon * 6. - t * .3 * dir + k); float h = .070 + .030 * h11(k + 3.); float a = 1. - smoothstep(h - .012, h + .012, abs(y));
+    float3 tone = mod(k, 2.) < .5 ? float3(.40, .13, .17) : float3(1., .66, .50); b = over(b, tone * (.35 + .75 * z), a * body * (mod(k, 2.) < .5 ? .62 : .42)); b = over(b, float3(1., .80, .64) * (.3 + .7 * z), (1. - smoothstep(.004, .016, abs(y + h))) * body * .35); }
+  // One long-lived storm
+  float sx = lon - (mod(t * .16 + 2.2, 4.4) - 2.2); float2 st = float2(sx / .26, (q.y - .335) / .095); float sd = length(st); b = over(b, float3(.92, .46, .34) * (.4 + .7 * z), (1. - smoothstep(.92, 1.04, sd)) * body * .85); b = over(b, float3(1., .80, .62) * (.3 + .7 * z), line((sd - .66) * .1, .006) * body * .7);
+  float2 hl = q - float2(-.36, -.50); b.rgb += float3(1., .86, .76) * .20 * exp(-dot(hl, hl) * 7.) * body;
+  b = over(b, float3(1., .66, .55), arc(p, R + .055, -2.15 + .10 * sin(t * .3), .52, .0065) * .60); b = over(b, float3(1., .66, .55), arc(p, R + .055, 1.05, .20, .0065) * .35);
+  b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
     private const val S02 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; const float R = .48;
-  float4 s = burn(p, t, R, 5.5, 1., .85, float3(.30, .015, .01), float3(.92, .13, .04), float3(1.3, .52, .18), float3(1., .20, .07)); float3 c = s.rgb;
-  for (int i = 0; i < 3; i++) { float k = float(i); float f = fract(t * .06 + k / 3.); float e = floor(t * .06 + k / 3.); float g = h11(e * 3.7 + k * 9.1) * TAU; float l = sin(f * 3.14159); c += float3(1., .42, .16) * arch(p, R, g, .07 + .05 * f, .05 + .22 * f, t) * l * 1.7; }
-  if (uFlaw > .5) { c = gem(c, p, R, s.a, t); }
-  return finish(c, s.a, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .46; float4 b = float4(0.); b.rgb += glow(float3(1., .24, .10), d, R, 5.) * .42;
+  b = layer(b, d, R + .035 + .16 * petals(an + t * .035, 9., t * .5, .4), float3(.62, .10, .05), float3(.44, .06, .05), .55);
+  b = layer(b, d, R + .020 + .085 * petals(an - t * .05, 11., t * .7, 1.9), float3(1., .34, .16), float3(.80, .18, .08), .75);
+  b = ball(b, p, R, float3(1., .80, .62), float3(.97, .30, .15), float3(.46, .05, .04)); float body = disc(d, R);
+  // Two quiet spots, turning with the star
+  for (int i = 0; i < 2; i++) { float k = float(i); float lo = mod(t * .10 + k * 1.7 + 1.4, 3.8) - 1.9; float la = k < .5 ? .38 : -.30; float2 c = float2(sin(lo) * cos(la), sin(la)) * R; float f = max(cos(lo), 0.); float2 e = p - c; e.x /= max(f, .12); float r = .070 - .022 * k; b = over(b, float3(.60, .10, .06), disc(length(e), r) * body * smoothstep(.05, .4, f) * .60); b = over(b, float3(.36, .04, .03), disc(length(e), r * .55) * body * smoothstep(.05, .4, f) * .70); }
+  b = over(b, float3(1., .72, .56), arc(p, R + .22, 2.95 + .12 * sin(t * .4), .36, .010) * .80); b = over(b, float3(1., .72, .56), arc(p, R + .22, -.15 - .10 * sin(t * .33), .24, .010) * .55);
+  b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
     private const val S03 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; const float R = .47;
-  float4 s = burn(p, t, R, 8.5, .55, 1.05, float3(.90, .22, .0), float3(1., .50, .03), float3(1.4, 1.15, .50), float3(1., .58, .16)); float3 c = s.rgb;
-  c += float3(1., .62, .20) * (arch(p, R, 2.55, .09, .10, t) + .8 * arch(p, R, -.75, .07, .13, t) + .6 * arch(p, R, .95, .05, .06, t)) * 1.1;
-  // The small world that circles it
-  float an = t * .45; float2 o = float2(cos(an) * .80, sin(an) * .235); o = rot(o, -.26); float back = step(sin(an), 0.); float2 w = p - o; float pr = .052 - .008 * back; float pd = length(w) / pr;
-  float orb = 0.; float2 og = rot(p, .26); float ol = length(float2(og.x / .80, og.y / .235)); orb = exp(-sq((ol - 1.) / .012)) * .16; float hid = s.a * step(og.y, 0.); c += float3(1., .85, .6) * orb * (1. - hid);
-  float vis = 1. - back * s.a; float pa = (1. - smoothstep(.93, 1.04, pd)) * vis;
-  float3 nn = float3(w / pr, sqrt(max(0., 1. - pd * pd))); float3 ld = normalize(float3(-o, sin(an) * .7)); float li = max(dot(nn, ld), 0.); float lnd = smoothstep(.50, .58, fbm3(onBall(w, pr, t * .3) * 2.6)); float3 wc = mix(float3(.10, .34, .85), float3(.28, .55, .22), lnd); wc = mix(wc, float3(1.), smoothstep(.56, .68, fbm3(onBall(w, pr, t * .4) * 3.3 + 5.)) * .8);
-  c = mix(c, wc * (.10 + 1.5 * li), pa); c += float3(.45, .70, 1.) * exp(-sq((pd - 1.05) / .13)) * .35 * vis;
-  if (uFlaw > .5) { c = mix(gem(c, p, R, s.a, t), c, pa); }
-  return finish(c, max(s.a, pa), p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .45; float4 b = float4(0.); b.rgb += glow(float3(1., .66, .14), d, R, 4.6) * .46;
+  // The sun of old charts: long and short rays, breathing
+  for (int i = 0; i < 24; i++) { float k = float(i); float lg = mod(k, 2.) < .5 ? 1. : 0.; float a = k * TAU / 24. + t * .03; float L = mix(.68, .84, lg) + .022 * sin(t * .9 + k * 2.4); b.rgb += mix(float3(1., .56, .12), float3(1., .74, .26), lg) * ray(p, a, R - .02, L, mix(.030, .042, lg)) * mix(.50, .85, lg); }
+  b = layer(b, d, R + .012 + .060 * petals(an - t * .05, 24., t * .7, .6), float3(1., .86, .40), float3(1., .66, .16), .85);
+  b = ball(b, p, R, float3(1., .99, .84), float3(1., .80, .24), float3(.86, .44, .05));
+  b = over(b, float3(1., .95, .72), arc(p, R - .055, -2.20, .42, .010) * .60);
+  // A small world going round it
+  float o = t * .5; float2 m = rot(float2(cos(o) * .83, sin(o) * .25), -.20); float hide = sin(o) < 0. ? 1. - disc(d, R + .02) : 1.; float2 oq = rot(p, .20); float od = (length(oq / float2(.83, .25)) - 1.) * .25; float vis = oq.y < 0. ? 1. - disc(d, R + .18) : 1.;
+  b = over(b, float3(1., .88, .60), line(od, .0035) * vis * .30); float md = length(p - m); b = over(b, mix(float3(.30, .55, .95), float3(.80, .93, 1.), smoothstep(.02, -.03, dot(p - m, float2(.6, .7)))), disc(md, .036) * hide);
+  b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
     private const val S04 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; const float R = .50; float d = length(p); float2 u = p / max(d, .001);
-  float4 s = burn(p, t, R, 3.6, 0., 1.0, float3(.03, .16, .80), float3(.08, .36, 1.), float3(.95, 1.25, 1.6), float3(.16, .46, 1.)); float3 c = s.rgb;
-  float o = max(d - R, 0.);
-  // Wind: streamers torn off and thrown outwards
-  float st = pow(n3(float3(u * 11., 3.)), 3.) * 1.6 + pow(n3(float3(u * 24., 8.)), 4.); float fl = .45 + .8 * n3(float3(u * 9., d * 9. - t * 1.7)); c += float3(.45, .74, 1.) * st * fl * .62 * exp(-o * 4.6) * (1. - s.a) * 1.1;
-  for (int i = 0; i < 2; i++) { float f = fract(t * .11 + float(i) * .5); float r0 = R + f * .46; c += float3(.40, .72, 1.) * exp(-sq((d - r0) / (.008 + .02 * f))) * (1. - f) * (1. - f) * .55 * (.4 + n3(float3(u * 5., t * .2 + float(i)))); }
-  c += float3(.7, .88, 1.) * .55 * exp(-d * d * 14.);
-  float sp = exp(-abs(p.y) * 130.) * exp(-abs(p.x) * 3.0) + exp(-abs(p.x) * 130.) * exp(-abs(p.y) * 3.0); float2 g = rot(p, .7854); sp += .35 * (exp(-abs(g.y) * 150.) * exp(-abs(g.x) * 5.) + exp(-abs(g.x) * 150.) * exp(-abs(g.y) * 5.)); c += float3(.80, .92, 1.) * sp * .75 * (.85 + .15 * sin(t * 2.1));
-  if (uFlaw > .5) { c = gem(c, p, R, s.a, t); }
-  return finish(c, s.a, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .46; float4 b = float4(0.); b.rgb += glow(float3(.16, .46, 1.), d, R, 4.4) * .50;
+  // Slim rays, long and short in turn, breathing
+  for (int i = 0; i < 16; i++) { float k = float(i); float lg = mod(k, 2.) < .5 ? 1. : 0.; float a = k * TAU / 16. + t * .03; float L = mix(.68, .92, lg) + .035 * sin(t * 1.1 + k * 2.4); b.rgb += mix(float3(.24, .56, 1.), float3(.62, .86, 1.), lg) * ray(p, a, R - .02, L, mix(.020, .032, lg)) * (.55 + .30 * lg); }
+  b = over(b, float3(.44, .72, 1.), line(d - .66, .0045) * .60); b = over(b, float3(.44, .72, 1.), line(d - .57, .003) * .35);
+  for (int i = 0; i < 6; i++) { float k = float(i); float a = t * .22 + k * TAU / 6.; b = over(b, float3(.86, .96, 1.), disc(length(p - .66 * float2(cos(a), sin(a))), mod(k, 3.) < .5 ? .022 : .013)); }
+  b = ball(b, p, R, float3(.96, .99, 1.), float3(.24, .60, 1.), float3(.05, .17, .72));
+  b = over(b, float3(1.), cross_(p, .60 + .03 * sin(t * 1.3), .012) * .92); b.rgb += float3(.75, .9, 1.) * .5 * exp(-d * d * 60.);
+  b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
     private const val S05 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float2 u = p / max(d, .001);
-  // Swollen past roundness: the edge heaves
-  float R = .62 * (1. + .10 * (fbm3(float3(u * 1.6, t * .05)) - .5) + .05 * (n3(float3(u * 2.1 + 3.4, t * .08)) - .5));
-  float4 s = burn(p * (.62 / R), t * .8, .62, 2.4, .25, .0, float3(.30, .012, .005), float3(.90, .12, .02), float3(1.4, .56, .12), float3(1., .24, .06)); float3 c = s.rgb;
-  // Gas it has shed, still lit from within
-  float2 w = rot(u, t * .02); float n = fbm(float3(w * 1.9, d * 2.6 - t * .05) + .8 * fbm3(float3(p * 2.4, t * .04))); float sh = exp(-max(d - R, 0.) * 5.) * smoothstep(.34, .80, n); c += float3(1., .24, .07) * sh * 1.5 * (1. - s.a) + float3(.8, .14, .05) * .35 * exp(-max(d - R, 0.) * 6.) * (1. - s.a);
-  c += float3(1., .42, .12) * (arch(p, R, 2.2, .13, .11, t) + arch(p, R, -.5, .10, .13, t) * .8) * .9;
-  if (uFlaw > .5) { c = gem(c, p, R, s.a, t); }
-  return finish(c, max(s.a, sh * .3), p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .58; float4 b = float4(0.); b.rgb += glow(float3(1., .26, .08), d, R, 5.) * .42;
+  // Gas it can no longer hold, coming away in broad petals
+  b = layer(b, d, R + .055 + .27 * petals(an + t * .03, 7., t * .32, .8), float3(.52, .12, .05), float3(.34, .06, .04), .62);
+  b = layer(b, d, R + .040 + .17 * petals(an - t * .04, 9., t * .45, 2.2), float3(.86, .26, .08), float3(.58, .13, .05), .72);
+  b = layer(b, d, R + .020 + .075 * petals(an + t * .05, 13., t * .6, .3), float3(1., .50, .18), float3(.94, .32, .10), .85);
+  b = ball(b, p, R, float3(1., .86, .58), float3(1., .47, .15), float3(.62, .12, .04)); float body = disc(d, R);
+  // Slow, enormous cells under the surface
+  for (int i = 0; i < 4; i++) { float k = float(i); float2 c = R * float2(cos(k * 2.2 + t * .07), sin(k * 1.7 + .5 + t * .05)) * (.30 + .12 * k); float s = .16 + .05 * sin(t * .4 + k * 2.); b.rgb += float3(1., .56, .20) * .13 * exp(-sq(length(p - c) / s)) * body; }
+  b = over(b, float3(1., .82, .58), arc(p, R - .06, -2.2, .46, .012) * .45);
+  b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
     private const val S06 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float2 u = p / max(d, .001); float3 c = float3(0.); float puff = .97 + .03 * sin(t * .5); float e = d / puff;
-  // Three shells of torn gas, seen through one another
-  for (int i = 0; i < 3; i++) {
-    float k = float(i); float R = (.42 + .19 * k) * (1. + .42 * (fbm3(float3(u * (1.7 + .6 * k), k * 5. + t * .02)) - .5)); float z = sqrt(max(0., 1. - sq(min(e / R, 1.)))); float3 dir = float3(p / (R * puff), z);
-    float3 w = dir * (2.2 + .5 * k) + float3(k * 7., 0., t * .03); float wp = fbm3(w); float n = 1. - abs(2. * fbm(w * 1.3 + wp * 1.7) - 1.); float3 w2 = float3(dir.xy, -z) * (2.2 + .5 * k) + float3(k * 7. + 3., 0., t * .03); float nb = 1. - abs(2. * fbm(w2 * 1.3 + 2.) - 1.);
-    float fil = sq(smoothstep(.62, 1., n)) + .45 * sq(smoothstep(.66, 1., nb)); float shell = (.60 + .75 * sq(1. - z)) * (1. - smoothstep(R * .74, R * 1.0, e));
-    float3 col = i == 0 ? float3(1., .80, .52) : (i == 1 ? float3(1., .26, .68) : float3(.42, .34, 1.)); col = mix(col, float3(.25, .85, .95), smoothstep(.55, .8, wp) * .5); c += col * fil * shell * (2.0 - .3 * k); }
-  float n = fbm(float3(p * 2.6, t * .04)); c += mix(float3(.55, .14, .85), float3(1., .35, .5), n) * .30 * exp(-e * 2.1) * smoothstep(.25, .75, n);
-  // Ejecta rays and the blast at the centre
-  float ray = pow(n3(float3(u * 8., 2.)), 4.) * 1.6 + pow(n3(float3(u * 19., 5.)), 5.); c += float3(1., .72, .82) * ray * exp(-d * 2.6) * .9;
-  c += float3(1., .92, .80) * (1.5 * exp(-d * 13.) + .40 * exp(-d * 4.5)) * (.93 + .07 * sin(t * 3.1)); c += float3(1.) * glint(p, .42) * 1.1;
-  for (int i = 0; i < 12; i++) { float k = float(i); float f = fract(h11(k) + t * .03); float an = h11(k + 40.) * TAU; float2 q = p - float2(cos(an), sin(an)) * (.30 + .60 * f); c += float3(1., .85, .95) * glint(q, .035 * (1. - f * .5)) * (1. - f); }
-  if (uFlaw > .5) { c = mix(c, dot(c, float3(.4, .4, .2)) * (float3(.75) + film(e * 1.6 - t * .04) * .75), .55); c = gem(c, p, .24, .8 * (1. - smoothstep(.18, .25, d)), t); }
-  return finish(c, 0., p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float4 b = float4(0.); b.rgb += glow(float3(.66, .16, .90), d, .30, 3.2) * .42; float br = 1. + .025 * sin(t * 1.1);
+  b = layer(b, d, br * (.60 + .28 * petals(an + t * .035, 9., t * .5, .3)), float3(.40, .10, .72), float3(.26, .07, .52), .78);
+  b = layer(b, d, br * (.46 + .24 * petals(an - t * .05, 11., t * .6, 1.2)), float3(.66, .13, .78), float3(.48, .11, .72), .84);
+  // Splinters thrown outwards, again and again
+  for (int i = 0; i < 18; i++) { float k = float(i); float f = fract(t * .16 + h11(k)); float a = k * TAU / 18. + .12 * sin(k * 5.); float2 q = rot(p, -a); float r = mix(.26, .92, f); float L = .055 + .05 * h11(k + 4.); float s = (1. - smoothstep(.006, .006 + px(), abs(q.y))) * (1. - smoothstep(L * .5, L * .5 + .01, abs(q.x - r))); b = over(b, mix(float3(1., .82, 1.), float3(.74, .56, 1.), f), s * smoothstep(0., .12, f) * (1. - smoothstep(.6, 1., f)) * .9); }
+  b = layer(b, d, br * (.28 + .16 * petals(an + t * .07, 8., t * .8, 2.1)), float3(1., .62, .94), float3(.94, .30, .82), .92);
+  float ring = .56 + .015 * sin(t * .9); if (uFlaw < .5) b = over(b, float3(1., .60, .95), line(d - ring, .0085) * .80);
+  b = layer(b, d, .17 + .055 * petals(an - t * .09, 7., t, .9), float3(1., .95, 1.), float3(1., .76, .96), .95);
+  b = over(b, float3(1.), cross_(p, .66 + .03 * sin(t * 1.5), .016)); b = over(b, float3(1.), disc(d, .105)); b.rgb += float3(1., .86, 1.) * .8 * exp(-d * d * 42.);
+  b = flawless(b, p, ring, t); return shine(b, p);
 }
 """
 
     private const val S07 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float2 u = p / max(d, .001); float3 c = float3(0.); const float R = .20;
-  // The layers it breathed out: a planetary nebula, blue inside, rose outside
-  float2 q = rot(p, .5); float el = length(q * float2(1., 1.22)); float n = fbm(float3(rot(u, .3) * 2.6, el * 4. - t * .03)); float fil = fbm(float3(u * 8., el * 3.));
-  float r1 = exp(-sq((el - .46) / .10)); float r2 = exp(-sq((el - .66) / .13)); float r3 = exp(-sq((el - .60 - .06 * n) / .03));
-  c += float3(.16, .70, .85) * r1 * (.35 + 1.1 * n) * .75 + float3(.85, .26, .42) * r2 * smoothstep(.2, .8, fil) * .95 + float3(.95, .62, .70) * r3 * fil * .6; c += float3(.20, .45, .85) * .22 * smoothstep(.5, .1, el);
-  c += float3(.6, .8, 1.) * pow(n3(float3(u * 13., 4.)), 4.) * exp(-abs(d - .45) * 5.) * .55;
-  // The star: small, dense, set like a crystal
-  float a = 1. - smoothstep(R - .005, R + .005, d); float3 b = onBall(p, R, t * .16); float z = sqrt(max(0., 1. - d * d / (R * R)));
-  float fc = 1. - abs(2. * n3(b * 5. + 2.) - 1.); fc = pow(fc, 4.) + .6 * pow(1. - abs(2. * n3(b * 11.) - 1.), 6.); float3 st = mix(float3(.30, .52, 1.), float3(1.2), clamp(.25 + .75 * fc, 0., 1.)) * (.50 + .95 * z); st += float3(.7, .85, 1.) * sq(1. - z) * .8; c = mix(c, st * 1.25, a);
-  c += float3(.72, .85, 1.) * (.85 * exp(-max(d - R, 0.) * 13.) + .18 * exp(-d * 3.)) * (1. - a);
-  float sp = exp(-abs(p.y) * 150.) * exp(-abs(p.x) * 3.6) + exp(-abs(p.x) * 150.) * exp(-abs(p.y) * 3.6); c += float3(.9, .96, 1.) * sp * .85;
-  if (uFlaw > .5) { c = mix(c, c * .6 + film(el * 1.7 - t * .04) * (r1 + r2) * .42 * (.4 + n), .8); c = gem(c, p, .26, a, t); }
-  return finish(c, a, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .20; float4 b = float4(0.); b.rgb += glow(float3(.56, .70, 1.), d, R, 3.8) * .46;
+  // The shell it once wore, now two pale hoops drifting away
+  float2 q = rot(p, .52); 
+  for (int side = 0; side < 2; side++) {
+    float hf = side == 0 ? step(q.y, 0.) : step(0., q.y);
+    float e1 = length(q / float2(.80, .50)); float e2 = length(q / float2(.66, .40)); float sh = .75 + .25 * cos(angle(q) - t * .4);
+    if (side == 0) b = over(b, float3(.36, .48, .78), (disc(e1, 1.) - disc(e1, .86)) * .20);
+    b = over(b, float3(.80, .88, 1.), line((e1 - 1.) * .5, .0060) * hf * sh * .85); b = over(b, float3(.70, .82, 1.), line((e2 - 1.) * .4, .0040) * hf * sh * .55);
+    if (side == 0) { for (int i = 0; i < 4; i++) { float k = float(i); b.rgb += float3(.84, .92, 1.) * ray(p, k * TAU / 4. + .20, R - .02, (mod(k, 2.) < .5 ? .66 : .56) + .03 * sin(t + k), .040) * .95; b.rgb += float3(.7, .82, 1.) * ray(p, k * TAU / 4. + .98, R - .02, .40, .026) * .6; }
+      b = ball(b, p, R, float3(1.), float3(.86, .92, 1.), float3(.46, .58, .92)); b.rgb += .5 * exp(-d * d * 70.); b = flawless(b, p, R, t); }
+  }
+  for (int i = 0; i < 3; i++) { float k = float(i); float a = t * .3 + k * 2.1; float2 m = float2(cos(a) * .80, sin(a) * .50); b = over(b, float3(1.), disc(length(q - m), .016)); }
+  return shine(b, p);
 }
 """
 
     private const val S08 = """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float3 c = float3(0.); const float R = .145;
-  float an = -.62 + .20 * sin(t * .9); float2 q = rot(p, an);   // q.y runs along the magnetic axis
-  // Field lines: r = L sin^2(theta)
-  float s2 = q.x * q.x / max(d * d, .0001); float L = d / max(s2, .0005); float fl = 0.; for (int i = 0; i < 4; i++) { float k = .30 + .19 * float(i); float w = .010 + .012 * d; fl += smoothstep(.0, .05, s2) * exp(-sq((L - k) * s2 / w)) * (1.05 - .18 * float(i)); }
-  float th = atan(abs(q.x), q.y); float run = .45 + .75 * smoothstep(.55, 1., n3(float3(th * 6. - t * 1.6, L * 9., 1.))); c += float3(.22, .62, 1.) * fl * run * .75 * smoothstep(R * .9, R * 1.5, d) * exp(-d * .7);
-  // The two beams
-  float y = abs(q.y); float w = .022 + .135 * y; float pul = .80 + .20 * sin(t * 5.2); float core = exp(-sq(q.x / (w * .32))); float bm = exp(-sq(q.x / w)); float str = .65 + .6 * n3(float3(q.x / w * 4., y * 3. - t * 2.2, 5.)); float away = exp(-y * 1.05) * smoothstep(.06, .17, y);
-  c += (float3(.35, .74, 1.) * bm * .95 * str + float3(1.) * core * 1.05) * away * pul;
-  // Wind of particles in the equator, seen edge on
-  float2 g = float2(q.x, q.y / .16); float gr = length(g); float to = 0.; for (int i = 0; i < 3; i++) { float k = .34 + .17 * float(i); to += exp(-sq((gr - k - .02 * sin(t * .8 + float(i))) / .035)) * (1. - .25 * float(i)); } c += float3(.62, .48, 1.) * to * .50 * (.55 + .7 * n3(float3(rot(g / max(gr, .01), t * .9) * 4., gr * 5.)));
-  float a = 1. - smoothstep(R - .004, R + .004, d); float3 b = onBall(q, R, t * 1.4); float z = sqrt(max(0., 1. - d * d / (R * R))); float n = fbm3(b * 4.); float cap = smoothstep(.72, .95, abs(b.y)); float3 st = mix(float3(.30, .60, 1.), float3(.93, .98, 1.), n * .8 + cap) * (.55 + .75 * z) + float3(.5, .85, 1.) * sq(1. - z) ; c = mix(c, st * 1.5, a * .96);
-  c += float3(.40, .76, 1.) * (1.0 * exp(-max(d - R, 0.) * 15.) + .17 * exp(-d * 2.8)) * (1. - a);
-  if (uFlaw > .5) { c += film(L * 1.3 - t * .08) * fl * .35 * smoothstep(R, R * 1.6, d); c = gem(c, p, .20, a, t); }
-  return finish(c, a, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .215; float4 b = float4(0.); b.rgb += glow(float3(.10, .50, .92), d, R, 3.4) * .46; float2 q = rot(p, -.42);
+  // Its field: three clean loops on each side of the axis
+  for (int i = 0; i < 3; i++) { float k = float(i); float w = .20 + .13 * k; float h = .24 + .17 * k; float e = length(float2(abs(q.x) - w, q.y) / float2(w, h)); float wave = .55 + .45 * sin(t * 1.6 - k * 1.3); b = over(b, float3(.30, .78, 1.), line((e - 1.) * w, .0055) * (.40 + .45 * wave) * (1. - disc(d, R))); }
+  // The two beams, sweeping with each turn; a pulse of light runs out along them
+  float sw = .10 * sin(t * 1.4); float2 v = rot(q, sw);
+  for (int i = 0; i < 2; i++) { float s = i == 0 ? 1. : -1.; float k = -v.y * s; float w = .014 + .085 * k; float a = k > 0. ? (1. - smoothstep(w - px(), w + px(), abs(v.x))) * (1. - smoothstep(.25, .97, k)) : 0.; b = over(b, float3(.62, .90, 1.), a * .62); b = over(b, float3(1.), (k > 0. ? (1. - smoothstep(w * .30, w * .30 + px(), abs(v.x))) * (1. - smoothstep(.2, .95, k)) : 0.) * .85);
+    float f = fract(t * .8); b.rgb += float3(.8, .95, 1.) * exp(-sq((k - f) / .05)) * a * 1.2; }
+  b = ball(b, p, R, float3(1.), float3(.40, .76, 1.), float3(.06, .28, .82)); b = over(b, float3(1.), disc(d, .095)); b.rgb += float3(.8, .94, 1.) * .55 * exp(-d * d * 60.);
+  b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
     private const val S09 = """
+// The moment of collapse: no disk yet. What is left of the star winds inwards in four bright arms, seen well from above.
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float4 h = hole(p, t); float3 c = h.rgb; float a = h.a;
-  float2 q = rot(p, uTilt); float2 g = float2(q.x, q.y / .52); float r = length(g);
-  // The star that fell in: its last light wound into arms
-  float2 u = rot(g / max(r, .01), 3.6 * log(r + .04) + t * .32);
-  float n = fbm(float3(u * 1.9, r * 4.5 + t * .22)); float arms = pow(.5 + .5 * cos(2. * atan(u.y, u.x) + n * 2.6), 2.2);
-  float band = smoothstep(.30, .55, r) * (1. - smoothstep(.62, 1.02, r));
-  float3 ember = mix(float3(1., .52, .22), uMid, smoothstep(.45, .85, r));
-  c += ember * arms * band * smoothstep(.25, .8, n) * 1.5 * (1. - a);
-  for (int i = 0; i < 9; i++) { float k = float(i); float f = fract(t * .07 + h11(k)); float rr = mix(1., .30, f * f); float2 w = rot(float2(rr, 0.), h11(k + 9.) * TAU - 3.6 * log(rr + .04) - t * .32); w.y *= .52; c += float3(1., .85, .7) * glint(q - w, .05 * (.4 + f)) * smoothstep(0., .15, f) * (1. - a); }
-  c += uMid * .16 * exp(-length(p) * 3.);
-  if (uFlaw > .5) { float b = length(p) / uShadow; c += film(atan(p.y, p.x) / TAU * 2. - t * .05 + b) * exp(-sq((b - 1.03) / .05)) * .85 + float3(1.) * (glint(p, uShadow * .62) * 2.2 + .5 * exp(-b * b * 9.)); }
-  return finish(c, a, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float sh = uShadow; float2 q = rot(p, uTilt); float2 g = float2(q.x, q.y / sin(uInc)); float r = length(g); float an = atan(g.y, g.x);
+  float3 pink = float3(1., .34, .72); float3 rose = float3(1., .72, .86); float3 c = float3(0.); float a = 0.;
+  float u = clamp((r - .20) / .72, 0., 1.); float wind = 3.1 * log(max(r, .05)); float fade = smoothstep(.17, .27, r) * (1. - smoothstep(.70, .97, r));
+  // Broad soft arms, and a fine bright thread along the crest of each one
+  float ph = (an - wind + t * .55) / TAU * 4.; float w = abs(fract(ph) - .5) * 2.; float arm = pow(1. - w, 2.4); float3 tone = mix(rose, mix(pink, uMid, smoothstep(.35, .95, u)), smoothstep(0., .45, u));
+  c += tone * arm * fade * (.75 + .55 * (1. - u)); float th = exp(-sq(w * r / .040)); c += mix(float3(1.), rose, u) * th * fade * (1.2 - .6 * u);
+  float ph2 = (an - wind * 1.05 + t * .40) / TAU * 4. + .5; float w2 = abs(fract(ph2) - .5) * 2.; c += uMid * exp(-sq(w2 * r / .022)) * fade * .45;
+  // Pieces of the star running down the arms, faster as they fall
+  for (int i = 0; i < 16; i++) { float k = float(i); float f = fract(t * .10 + h11(k + 1.)); float rr = mix(.94, .20, pow(f, 1.5)); float an0 = 3.1 * log(rr) - t * .55 + floor(mod(k, 4.)) * TAU / 4. + .5 * TAU / 4.; float2 m = float2(cos(an0), sin(an0) * sin(uInc)) * rr; float s = (.010 + .016 * h11(k + 5.)); float dd = length(q - m); c += float3(1., .92, .96) * (1. - smoothstep(s * .6, s, dd)) * smoothstep(0., .12, f) * 1.4 + pink * .5 * exp(-dd / s * .8) * smoothstep(0., .12, f); }
+  c += mix(pink, uMid, .4) * .32 * exp(-max(d - sh, 0.) * 4.6);
+  float cap = 1. - smoothstep(sh * .985, sh * 1.015, d); c *= 1. - cap; a = cap;
+  float b = d / sh; c += float3(1., .90, .97) * (exp(-sq((b - 1.03) / .045)) * 1.8 + .45 * exp(-max(b - 1.03, 0.) * 7.) * step(1.03, b));
+  c = flawHole(c, p, t); return finish(c, a, p);
 }
 """
 
     private const val S10 = """
+// V723 Mon: small, quiet and close by. Its gas has gathered into separate hoops, broken where the hole has swept them clean.
 float4 main(float2 xy) {
-  float2 p0 = toUnit(xy); float t = uTime; float2 p = p0 - float2(-.26, .06); float4 h = hole(p, t); float3 c = h.rgb; float a = h.a;
-  // The companion: a swollen star pulled to a point towards the hole
-  float2 s = p0 - float2(.60, -.32); float2 ax = normalize(float2(-.82, .36)); float al = dot(s, ax); float pr = dot(s, float2(-ax.y, ax.x));
-  float R = .25; float w = al > 0. ? sqrt(max(0., 1. - pow(min(al / (R * 1.75), 1.), 1.25))) : sqrt(max(0., 1. - al * al / (R * R))); float edge = R * w; float k = abs(pr) / max(edge, .001);
-  float inside = edge > .002 ? 1. - smoothstep(.93, 1., k) : 0.; float z = sqrt(max(0., 1. - k * k));
-  float n = fbm(float3(s * 7., z * 1.5 + t * .10)); n = .55 * n + .45 * n3(float3(s * 22., t * .2)); float3 sun = mix(float3(.55, .05, .02), float3(1., .36, .10), smoothstep(.20, .78, n)); sun = mix(sun, float3(1., .80, .50), sq(clamp(al / (R * 1.75), 0., 1.)) * .9); sun *= .25 + .95 * pow(z, .7); sun += float3(1., .5, .2) * pow(1. - z, 3.) * .5;
-  float sa = inside * step(-R, al) * step(al, R * 1.75);
-  c = mix(c, sun * (.5 + 1.0 * z), sa * (1. - a)); c += float3(1., .42, .16) * .55 * exp(-max(length(s) - R * .9, 0.) * 9.) * (1. - sa) * (1. - a);
-  // The stream of gas falling from it into the disk
-  float2 A = float2(.24, -.15); float2 B = float2(-.02, .22); float2 M = float2(-.02, -.05); float best = 9.; float bu = 0.;
-  float2 pv = A; for (int i = 1; i <= 14; i++) { float u = float(i) / 14.; float2 b = mix(mix(A, M, u), mix(M, B, u), u); float2 ab = b - pv; float h = clamp(dot(p0 - pv, ab) / dot(ab, ab), 0., 1.); float d = length(p0 - pv - ab * h); if (d < best) { best = d; bu = u; } pv = b; }
-  float fl = .55 + .45 * n3(float3(bu * 9. - t * 1.6, p0 * 14.)); c += mix(float3(1., .72, .42), uHot, bu) * exp(-sq(best / (.034 - .012 * bu))) * fl * 1.5 * (1. - a * .8);
-  c += uMid * .13 * exp(-length(p) * 3.2);
-  if (uFlaw > .5) { float b = length(p) / uShadow; c += film(atan(p.y, p.x) / TAU * 2. - t * .05 + b) * exp(-sq((b - 1.03) / .05)) * .85 + float3(1.) * (glint(p, uShadow * .62) * 2.2 + .5 * exp(-b * b * 9.)); }
-  return finish(c, max(a, sa), p0);
+  float2 p = toUnit(xy); float t = uTime; float4 h = hole(p, t); float3 c = h.rgb; float a = h.a; float d = length(p);
+  c += uMid * .20 * exp(-max(d - uShadow, 0.) * 4.2) * (1. - a);
+  c = flawHole(c, p, t); return finish(c, a, p);
 }
 """
 
@@ -424,7 +408,7 @@ float4 main(float2 xy) {
   for (int i = 0; i < 3; i++) { float k = float(i); float an = k * TAU / 3. + .5 + t * .42; float2 w = float2(cos(an), sin(an) * .86) * uShadow * 1.34; float pu = .65 + .35 * sin(t * 1.3 + k * 2.1); float2 d = q - w; c += (uHot * exp(-dot(d, d) / .0050) * 1.0 + uMid * exp(-dot(d, d) / .030) * .55) * pu; }
   float r = length(p); float wisps = fbm(float3(rot(p / max(r, .01), t * .1) * 2.4, r * 5. - t * .3)); c += uMid * .55 * smoothstep(.42, .85, wisps) * exp(-sq((r - .50) / .22)) * (1. - a);
   c += uMid * .20 * exp(-r * 2.8);
-  if (uFlaw > .5) { float b = r / uShadow; c += film(atan(p.y, p.x) / TAU * 2. - t * .05 + b) * exp(-sq((b - 1.03) / .05)) * .85 + float3(1.) * (glint(p, uShadow * .62) * 2.2 + .5 * exp(-b * b * 9.)); }
+  c = flawHole(c, p, t);
   return finish(c, a, p);
 }
 """
@@ -439,7 +423,7 @@ float4 main(float2 xy) {
       float body = exp(-sq(q.x / (w * 1.25))); float kn = .55 + .75 * n3(float3(y * 11. - t * 1.7, q.x * 9., 2.)); float cov = smoothstep(uShadow * .75, uShadow * 1.15, y);
       c += (mix(uMid, uHot, .55) * br * .45 + uMid * body * .95) * kn * amp * exp(-y * 1.35) * cov; } }
   c += uMid * .15 * exp(-length(p) * 3.);
-  if (uFlaw > .5) { float b = length(p) / uShadow; c += film(atan(p.y, p.x) / TAU * 2. - t * .05 + b) * exp(-sq((b - 1.03) / .05)) * .85 + float3(1.) * (glint(p, uShadow * .62) * 2.2 + .5 * exp(-b * b * 9.)); }
+  c = flawHole(c, p, t);
   return finish(c, a, p);
 }
 """
@@ -454,12 +438,7 @@ float4 main(float2 xy) {
   // Dust being drawn in along a spiral, outside the disk
   float2 g = float2(q.x, q.y / max(sin(uInc), .2)); float gr = length(g); float sp = fbm3(float3(rot(g / max(gr, .01), 3.2 * log(gr + .05) + t * .12) * 2.2, gr * 7. + t * .25));
   c += uMid * .20 * smoothstep(.52, .86, sp) * smoothstep(.55, .80, gr) * smoothstep(1.5, .9, gr) * (1. - h.a);
-  if (uFlaw > .5) {
-    float s = uShadow; float b = d / s;
-    float an = atan(p.y, p.x);
-    c += film(an / TAU * 2. - t * .05 + b) * exp(-sq((b - 1.03) / .045)) * .85;
-    c += float3(1.) * (glint(p, s * .62 * (.94 + .06 * sin(t * 1.9))) * 2.2 + .55 * exp(-b * b * 9.)) + uMid * .30 * exp(-b * b * 3.);
-  }
+  c = flawHole(c, p, t);
   return finish(c, a, p);
 }
 """

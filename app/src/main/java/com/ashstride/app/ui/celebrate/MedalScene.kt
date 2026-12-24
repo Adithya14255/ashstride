@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -54,7 +53,6 @@ import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.BadgeArt
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.SkyBody
-import com.ashstride.app.ui.components.TierEmblem
 import com.ashstride.app.ui.components.TrackedLabel
 import com.ashstride.app.ui.components.flameColors
 import com.ashstride.app.ui.components.flameName
@@ -77,9 +75,9 @@ private const val BEAT = 820f
 private const val END = 3300f
 
 /** The words of one celebration, top to bottom. */
-private class Lines(val over: String, val title: String, val sub: String, val prize: String?, val note: String?)
+internal class Lines(val over: String, val title: String, val sub: String, val prize: String?, val note: String?)
 
-private fun wordsFor(c: Celebration): Lines = when (c) {
+internal fun wordsFor(c: Celebration): Lines = when (c) {
     is Celebration.LevelUp -> Lines(if (c.tierChanged) "A new rank" else "Level up", c.level.rankTitle, "Level ${Fmt.n(c.level.level)}", null, null)
     is Celebration.FlameStage -> Lines(
         if (c.info.star >= FlameEngine.FIRST_FORM) "A new form of the black hole" else "A new star has lit",
@@ -94,7 +92,7 @@ private fun wordsFor(c: Celebration): Lines = when (c) {
     is Celebration.WaypointReached -> Lines("You have arrived", c.waypoint.name, c.chapterTitle, null, null)
 }
 
-private fun accentFor(c: Celebration): Color = when (c) {
+internal fun accentFor(c: Celebration): Color = when (c) {
     is Celebration.LevelUp -> tierColor(c.level.tier)
     is Celebration.FlameStage -> flameColors(c.info).mid
     is Celebration.ChallengeWon -> rimColor(c.challenge.rim)
@@ -104,7 +102,7 @@ private fun accentFor(c: Celebration): Color = when (c) {
 
 /**
  * Something earned. Light drifts in from the dark and winds down to a point; at the beat it flashes, a ring of light runs out,
- * sparks fly and the prize is there. Each kind of prize arrives in its own way: a rank turns over like a coin, a star
+ * sparks fly and the prize is there. Each kind of prize arrives in its own way (levels and ranks have [RankScene]): a star
  * ignites, a feat is struck like a stamp, a vigil's stars join into a constellation and shards fly together.
  */
 @Composable
@@ -151,7 +149,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
                     alpha = if (stage.now < BEAT) 0f else minOf(1f, x * 6f)
                     cameraDistance = 14f * density
                     when (c) {
-                        is Celebration.LevelUp, is Celebration.ChallengeWon -> {
+                        is Celebration.ChallengeWon -> {
                             rotationY = 540f * (1f - easeOut(stage.part(BEAT, BEAT + 1150f)))
                             scaleX = easeBack(x); scaleY = scaleX
                         }
@@ -170,12 +168,11 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             when (c) {
-                is Celebration.LevelUp -> TierEmblem(c.level, emblemSize = prize)
                 is Celebration.FlameStage -> FlameView(c.info, Modifier.fillMaxSize())
                 is Celebration.ChallengeWon -> BadgeArt(BadgeKind.CHALLENGE, c.challenge.rim, "", stitched = false, badgeSize = prize)
                 is Celebration.FeatEarned -> BadgeArt(BadgeKind.FEAT, c.record.def.rim, c.record.def.glyph, stitched = false, badgeSize = prize)
                 is Celebration.ShardsEarned -> Canvas(Modifier.fillMaxSize()) { drawShards(c.reward.shards, stage.part(BEAT, BEAT + 1100f)) }
-                is Celebration.WaypointReached -> Unit
+                is Celebration.LevelUp, is Celebration.WaypointReached -> Unit
             }
         }
         // The flash and its rings go over the prize, so it seems to come out of the light.
@@ -187,7 +184,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
         Column(
             Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = middle + prize / 2 + (if (c is Celebration.LevelUp || c is Celebration.ChallengeWon) prize * 0.15f else 0.dp) + 22.dp, bottom = 96.dp)
+                .padding(top = middle + prize / 2 + (if (c is Celebration.ChallengeWon) prize * 0.15f else 0.dp) + 22.dp, bottom = 96.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp),
@@ -218,7 +215,7 @@ internal fun Modifier.rise(stage: StageClock, from: Float): Modifier = graphicsL
 
 /** The lines under a prize or a place, one after another; the name lights up letter by letter. */
 @Composable
-private fun StageText(words: Lines, light: Color, stage: StageClock, from: Float) {
+internal fun StageText(words: Lines, light: Color, stage: StageClock, from: Float) {
     TrackedLabel(words.over, color = light, size = 12.sp, spacing = 3.sp, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from))
     LitTitle(words.title, light, stage.part(from + 150f, from + 950f))
     if (words.sub.isNotEmpty()) SkyBody(words.sub, color = Ui.Text2, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from + 600f))
@@ -275,22 +272,9 @@ private fun Modifier.glint(x: () -> Float): Modifier = this
         }
     }
 
-/** What only one kind of celebration has: the arc of a level, the constellation of a vigil. */
+/** What only one kind of celebration has: the constellation of a vigil. */
 private fun DrawScope.drawExtras(c: Celebration, stage: StageClock, at: Offset, r: Float, light: Color) {
     when (c) {
-        is Celebration.LevelUp -> {
-            val x = easeInOut(stage.part(BEAT + 250f, BEAT + 1450f))
-            if (x > 0f) {
-                val ring = r * 1.24f
-                val box = androidx.compose.ui.geometry.Size(ring * 2f, ring * 2f)
-                val corner = Offset(at.x - ring, at.y - ring)
-                drawArc(light.copy(alpha = 0.22f), -90f, 360f * x, false, corner, box, style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
-                drawArc(light, -90f, 360f * x, false, corner, box, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
-                val a = (-0.5 * PI + 2.0 * PI * x).toFloat()
-                val head = Offset(at.x + ring * cos(a), at.y + ring * sin(a))
-                drawPath(sparklePath(head.x, head.y, 14.dp.toPx(), 3.6.dp.toPx()), Color.White)
-            }
-        }
         is Celebration.ChallengeWon -> {
             // Seven stars light round the medal and join up.
             val n = 7

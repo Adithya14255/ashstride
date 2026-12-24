@@ -144,10 +144,10 @@ private fun tierShape(tier: Tier, cx: Float, cy: Float, r: Float): Path = when (
 
 /** The rank medal: the level on the enamel, gems underneath. An Immortal wears more light round the medal with every rank. */
 @Composable
-private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modifier: Modifier, emblemSize: Dp) {
+private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modifier: Modifier, emblemSize: Dp, bare: Boolean) {
     val sz = emblemSize.value
     Box(modifier.size(emblemSize), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
+        if (!bare) Canvas(Modifier.fillMaxSize()) {
             val glow = size.minDimension * (0.50f + 0.04f * minOf(level.immortalRank, 4))
             drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent), center, glow), glow, center)
         }
@@ -160,7 +160,7 @@ private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modi
             style = MaterialTheme.typography.titleLarge.copy(fontSize = textSize, lineHeight = textSize, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
         )
-        if (level.immortalRank == 0) {
+        if (level.immortalRank == 0 && !bare) {
             Canvas(Modifier.fillMaxSize()) {
                 val gap = size.width * 0.13f
                 for (g in 0 until 4) {
@@ -174,15 +174,16 @@ private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modi
 
 /**
  * Tier emblem: a shape per tier, the level in the middle, gems underneath that fill as you climb
- * through the tier, and aura rings around an Immortal.
+ * through the tier, and aura rings around an Immortal. [bare] is the medal alone, without glow, rings or gems, for scenes
+ * that cut it up or turn it over.
  */
 @Composable
-fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp = 80.dp) {
+fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp = 80.dp, bare: Boolean = false) {
     val color = tierColor(level.tier)
     val sz = emblemSize.value
     val medal = rememberArt(NewArt.badge("rank_${level.tier.ordinal}"), 384)
     if (medal != null) {
-        RankMedal(medal, level, color, modifier, emblemSize)
+        RankMedal(medal, level, color, modifier, emblemSize, bare)
         return
     }
     Box(modifier.size(emblemSize), contentAlignment = Alignment.Center) {
@@ -190,7 +191,7 @@ fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp =
             val cx = size.width / 2f
             val cy = size.height * 0.46f
             val r = size.minDimension * 0.33f
-            if (level.immortalRank > 0) {
+            if (level.immortalRank > 0 && !bare) {
                 for (i in 1..minOf(level.immortalRank, 4)) {
                     drawCircle(
                         color = color.copy(alpha = 0.30f - 0.05f * i), radius = r * 1.2f + i * (sz * 0.05f).dp.toPx(),
@@ -198,7 +199,7 @@ fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp =
                     )
                 }
             }
-            drawCircle(
+            if (!bare) drawCircle(
                 brush = Brush.radialGradient(listOf(color.copy(alpha = 0.28f), Color.Transparent), Offset(cx, cy), r * 1.7f),
                 radius = r * 1.7f, center = Offset(cx, cy),
             )
@@ -209,7 +210,7 @@ fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp =
                 tierShape(level.tier, cx, cy, r * 0.78f), color.copy(alpha = 0.35f),
                 style = Stroke(width = 1.2.dp.toPx(), join = StrokeJoin.Round),
             )
-            if (level.immortalRank == 0) {
+            if (level.immortalRank == 0 && !bare) {
                 val gemR = (sz * 0.045f).dp.toPx()
                 val gap = (sz * 0.14f).dp.toPx()
                 for (g in 0 until 4) {

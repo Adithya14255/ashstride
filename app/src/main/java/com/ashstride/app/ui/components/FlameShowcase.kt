@@ -204,7 +204,7 @@ fun FlameShowcase(
                                 "Earned without a single Mender. " + if (style.isBlackHole) {
                                     "One small white star burns in the middle of its shadow."
                                 } else {
-                                    "A clean pale ring circles it, with four glints keeping watch."
+                                    "A clean rim of pale light runs all the way round it."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.9f),
