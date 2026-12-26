@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
  * (no picture, an older phone, a shader that will not compile) falls back to the drawing the app already had.
  */
 object NewArt {
-    const val STARS = false
+    const val STARS = true
 
     fun place(index: Int): String = "art/places/%02d.webp".format(java.util.Locale.ROOT, index)
     fun beast(key: String): String = "art/beasts/$key.webp"
