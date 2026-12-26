@@ -19,9 +19,10 @@ def flowglass(glow=1.,vein=(.72,.80,1),vs=7.,scale=.16,rough=.07):
     def mr(x,a,c,d=0.,e=1.): q=N('ShaderNodeMapRange'); q.interpolation_type='SMOOTHSTEP'; q.inputs[1].default_value=a; q.inputs[2].default_value=c; q.inputs[3].default_value=d; q.inputs[4].default_value=e; L(x,q.inputs[0]); return q.outputs[0]
     def noise(s,d=3,dist=0,vec=P): q=N('ShaderNodeTexNoise'); q.inputs['Scale'].default_value=s; q.inputs['Detail'].default_value=d; q.inputs['Distortion'].default_value=dist; L(vec,q.inputs['Vector']); return q
     n1=noise(.09,3,1.2); band=M('SINE',M('MULTIPLY',n1.outputs[0],62.)); band=mr(band,-.6,1.,.25,1.)
+    n2=noise(.17,2,2.2); fine=mr(M('SINE',M('MULTIPLY',n2.outputs[0],95.)),.35,1.,0.,1.); sz=N('ShaderNodeSeparateXYZ'); L(P,sz.inputs[0]); n3=noise(.12,2,.6); lay=mr(M('SINE',M('ADD',M('MULTIPLY',sz.outputs[2],7.5),M('MULTIPLY',n3.outputs[0],26.))),.80,1.,0.,1.); swirl=M('ADD',M('ADD',M('MULTIPLY',band,.45),M('MULTIPLY',fine,.25)),M('MULTIPLY',lay,1.9))
     nz=noise(.55,4); w=N('ShaderNodeVectorMath'); w.operation='MULTIPLY_ADD'; w.inputs[1].default_value=(2.2,2.2,2.2); L(nz.outputs[1],w.inputs[0]); L(P,w.inputs[2])
     v=N('ShaderNodeTexVoronoi'); v.feature='DISTANCE_TO_EDGE'; v.inputs['Scale'].default_value=scale; L(w.outputs[0],v.inputs['Vector']); core=mr(v.outputs['Distance'],.0,.0075,1.,0.); aura=mr(v.outputs['Distance'],0.,.13,1.,0.); mask=mr(noise(.10,2).outputs[0],0.43,.60)
-    lw=N('ShaderNodeLayerWeight'); lw.inputs[0].default_value=.5; rim=M('POWER',lw.outputs['Facing'],3.2); inner=M('ADD',M('ADD',M('MULTIPLY',rim,3.6),.16),M('MULTIPLY',band,.22))
+    lw=N('ShaderNodeLayerWeight'); lw.inputs[0].default_value=.5; rim=M('POWER',lw.outputs['Facing'],3.2); inner=M('ADD',M('ADD',M('MULTIPLY',rim,3.6),.16),M('MULTIPLY',swirl,.62))
     def sc(c,f): q=N('ShaderNodeVectorMath'); q.operation='SCALE'; (L(c,q.inputs[0]) if not isinstance(c,tuple) else setattr(q.inputs[0],'default_value',c)); L(f,q.inputs['Scale']); return q.outputs[0]
     def ad(a,c): q=N('ShaderNodeVectorMath'); q.operation='ADD'; L(a,q.inputs[0]); L(c,q.inputs[1]); return q.outputs[0]
     em_=ad(ad(sc(at.outputs[0],M('MULTIPLY',inner,glow)),sc(at.outputs[0],M('MULTIPLY',M('POWER',aura,2.5),M('MULTIPLY',mask,2.2)))),sc(vein,M('MULTIPLY',core,M('MULTIPLY',mask,vs)))); L(em_,b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=1.
@@ -30,53 +31,40 @@ HUES=[(9,(.006,.20,.22)),(20,(.008,.17,.34)),(31,(.030,.08,.50)),(44,(.17,.045,.
 def hue(y): return np.stack([np.interp(y,[q[0] for q in HUES],[q[1][k] for q in HUES]) for k in range(3)],-1)
 @scene(10)
 def glassfoot():
-    """Hills of poured glass. Lightning struck the highest one and stayed."""
-    MOON[1]=0; sky((.010,.012,.050),(.42,.16,.36),1.1,(.26,.22,.85),.9,(1.,.62,.72),(.05,1,.10),9,.9); rs=random.Random(4)
-    dom=[(-15,25,11,8,6.2),(13,24,10,8,5.0),(-4,37,13,9,8.6),(20,42,15,10,11.5),(-24,46,15,11,13.5),(5,58,17,11,17.0),(-38,64,20,12,18),(36,66,20,12,20),(-12,74,20,10,19),(62,60,20,14,15),(-62,56,20,14,16)]
-    pc=lambda y: 1.0*np.sin((y-8)*.17)+np.clip(y-22,0,99)*.10
+    """Hills of poured glass and one straight stair to the highest, where the lightning strikes and never stops."""
+    MOON[1]=0; sky((.010,.012,.050),(.42,.16,.36),1.1,(.26,.22,.85),.9,(1.,.62,.72),(.0,1,.12),9,.9); rs=random.Random(4)
+    dom=[]
+    for k,(y,x,rx,h) in enumerate([(21,12.5,8.5,5.2),(33,15,10,9.),(45,18,12,13.),(58,23,14,16.5),(40,36,16,13.),(28,30,13,7.5),(62,46,18,18.)]):
+        for s in (-1,1): dom.append((s*x*(1 if s>0 else 1.06)+(0 if s>0 else -.6),y+(0 if s>0 else 2.2),rx,rx*.78,h*(1 if s>0 else .94)))
+    Y1=60.; prof=lambda y: 17.*np.clip((np.asarray(y,float)-9.)/(Y1-9.),0,1)**1.28
     def f(X,Y):
-        k=.55; Z=np.exp((.25*np.sin(X*.33+.5)*np.sin(Y*.29)+.02*np.clip(Y-8,0,99))*k)
+        k=.55; Z=np.ones_like(X,dtype=float)*np.exp(.12*k)
         for x,y,rx,ry,h in dom: d=((X-x)/rx)**2+((Y-y)/ry)**2; Z=Z+np.exp(k*(h*np.exp(-d*1.15)))-1.
-        return np.log(Z)/k-.30*np.exp(-((X-pc(Y))/1.1)**2)
-    t=terrain(f,flowglass(1.,vs=7.,scale=.085,rough=.045),(-85,85),(-8,84),(520,460)); V=np.array([tuple(q.co) for q in t.data.vertices]); c=hue(V[:,1]+V[:,0]*.10+3*np.sin(V[:,0]*.13)); paint(t,c); hz=lambda x,y: float(f(np.array([float(x)]),np.array([float(y)]))[0])
-    # the way up: steps of pale glass with a light at each side now and then
-    st=mat((.30,.42,.60),.12,0,(.45,.70,1),.55); y=7.; k=0
-    while y<55:
-        x=float(pc(y)); dx=float(pc(y+.3)-pc(y-.3))/.6; box((x,y,hz(x,y)+.07),(1.75,.50,.14),st,(0,0,-math.atan(dx)),.04)
-        if k%8==2:
-            for s in (-1,1): px=x+s*1.35; z=hz(px,y); cyl((px,y,z+.34),.035,.7,A_dark(),n=8); ball((px,y,z+.76),.095*(1+y*.012),emis(GOLD,11)); 
-            if y<34: light((x,y-.3,hz(x,y)+1.0),GOLD,34,.3)
-        y+=.80+y*.004; k+=1
-    # the strike: a tree of light on the highest hill, and the bolt that fed it
-    X0,Y0=5.,57.; z0=hz(X0,Y0)-.3; B=emis((.74,.80,1),22); tree((X0,Y0,z0),13.5,B,12,.62,5,.42); segs=[]; p=np.array([X0-.95,Y0,z0+5.7]); q=random.Random(8)
-    for i in range(15):
-        e=p+np.array([q.uniform(-1.5,1.7),0,q.uniform(1.6,3.2)]); segs.append((p,e,.17,.16)); 
-        if i%4==1:
-            a=e; s=q.choice((-1,1))
-            for j in range(5): b=a+np.array([s*q.uniform(.7,2.),0,q.uniform(-.2,1.8)]); segs.append((a,b,.055*(1-j*.15),.05*(1-j*.15))); a=b
-        p=e
-    tubes(segs,B); light((X0,Y0-3,z0+8),(.62,.60,1),26000,3); light((X0-1,Y0-9,z0+3),(.72,.58,1),6000,2)
-    # trees of blown glass beside the way, with light inside the globes
-    GC=[(1.,.50,.12),(.95,.12,.42),(.05,.70,.72),(.50,.16,1.),(.08,.36,1.),(1.,.62,.22)]; gm=[]
-    for c_ in GC:
-        m=mat(tuple(.55*q+.03 for q in c_),.03,0,trans=.80,ior=1.45); nt,b,N,L=nodes(m); lw=N('ShaderNodeLayerWeight'); lw.inputs[0].default_value=.5; q=N('ShaderNodeMapRange'); q.inputs[3].default_value=.05; q.inputs[4].default_value=1.5; q.inputs[1].default_value=.25; L(lw.outputs['Facing'],q.inputs[0]); L(q.outputs[0],b.inputs['Emission Strength']); b.inputs['Emission Color'].default_value=(*c_,1); gm.append(m)
-    bark=mat((.05,.045,.08),.30,.5)
-    def gtree(x,y,h,k,n=46):
-        q=random.Random(k*7+3); z=hz(x,y)-.1; top=np.array([x+q.uniform(-.1,.1)*h,y,z+h*.52]); sg=[((x,y,z),tuple(top),.030*h,.020*h)]; got=[]
-        for i in range(n*12):
-            if len(got)>=n: break
-            a=q.uniform(0,6.28); e=q.uniform(-.25,1.5); rr=(.10+.32*q.random()**.6)*h; c=top+np.array([math.cos(a)*math.cos(e)*rr*1.15,math.sin(a)*math.cos(e)*rr*.8,math.sin(e)*rr*.95+.08*h]); rad=q.uniform(.018,.052)*h
-            if all(np.linalg.norm(c-g)>.92*(rad+w) for g,w in got): got.append((c,rad)); sg.append((tuple(top*.55+c*.45+np.array([0,0,-.03*h])),tuple(c),.005*h,.003*h)); sg.append((tuple(top),tuple(top*.55+c*.45+np.array([0,0,-.03*h])),.008*h,.005*h)); ball(tuple(c),rad,gm[k%6],20)
-        tubes(sg,bark,8); 
-        if y<30: light(tuple(top+np.array([0,-.35*h,.25*h])),GC[k%6],16*h*h,.4*h)
-    for x,y,h,k in ((-6.2,10.4,4.4,3),(6.9,11.0,4.8,1),(-10.8,14.5,4.6,4),(11.9,15.0,4.8,3),(-4.6,17.5,3.2,0),(5.4,18,3.3,4),(-15.5,21,5.0,1),(17,21,4.6,0),(-8.4,24,4.0,3),(10,26,4.0,1),(-20,31,5.4,0),(23,34,5.4,3),(-11,35,4.4,1),(15,38,4.6,0),(-27,44,6,3),(29,48,6,0),(-15,52,5,0)): gtree(x,y,h,k,64 if y<13 else 44 if y<24 else 26)
-    for k in range(26): y=7.5+24*rs.random(); x=float(pc(y))+rs.choice((-1,1))*rs.uniform(2.0,3.5+y*.6); q=rs.uniform(.05,.13)*(1+y*.02); ball((x,y,hz(x,y)+q*.55),q,gm[k%6],24)
-    # glitter on the first slope
-    for k in range(110): y=8+22*rs.random()**1.1; x=float(pc(y))+rs.choice((-1,1))*rs.uniform(1.6,3+y*.55); ball((x,y,hz(x,y)+.01),rs.uniform(.005,.011)*(1+y*.04),emis(rs.choice(((.85,.95,1),(.95,.8,1),(.7,1,.95))),rs.uniform(8,26)),8)
+        Z=np.log(Z)/k; top=17.*np.exp(-(X/13.)**2)*np.where(Y<Y1,(np.clip(prof(Y)/17.,0,1)),np.exp(-((Y-Y1)/10.)**2)); Z=np.log(np.exp(k*Z)+np.exp(k*top)-1.)/k
+        w=np.exp(-(np.abs(X)/2.6)**4)*(Y<Y1+2); return Z*(1-w)+(prof(Y)-.10)*w
+    t=terrain(f,flowglass(1.,vs=7.,scale=.085,rough=.045),(-85,85),(-8,84),(560,480)); V=np.array([tuple(q.co) for q in t.data.vertices]); c=hue(V[:,1]+2.5*np.sin(np.abs(V[:,0])*.13)); paint(t,c); hz=lambda x,y: float(f(np.array([float(x)]),np.array([float(y)]))[0])
+    # one flight of steps, dead straight, with a lit edge on each and lamps in pairs
+    st=mat((.10,.20,.36),.10,0,(.16,.42,.85),.42); ed=emis((.62,.86,1),1.9); W=1.15; y=5.6; k=0; T=.62
+    while y<Y1-.4:
+        z=float(prof(y)); z2=float(prof(y+T)); box((0,y+T/2,z-.2+.10),(2*W,T*1.02,.5),st,(0,0,0),.02); box((0,y+.015,z+.335),(2*W,.045,.035),ed)
+        y+=T; k+=1
+    for s in (-1,1): tubes([((s*(W+.10),5.6+q*1.5,float(prof(5.6+q*1.5))+.30),(s*(W+.10),7.1+q*1.5,float(prof(7.1+q*1.5))+.30),.075,.075) for q in range(36)],st,8)
+    dk=A_dark(); y=8.6; g=0
+    while y<Y1-1:
+        for s in (-1,1): z=float(prof(y)); x=s*(W+.42); cyl((x,y,z+.62),.035,1.25,dk,n=8); ball((x,y,z+1.33),.11*(1+y*.012),emis(GOLD,11))
+        if y<32: light((0,y-.4,float(prof(y))+1.5),GOLD,46,.3)
+        y+=3.4+y*.05
+    # the strike: a bolt from the sky to the summit, forks pointing down
+    z0=17.; B=emis((.74,.80,1),22); q=random.Random(21); top=np.array([3.4,Y1,z0+37.]); end=np.array([0,Y1,z0+.1]); n=21; P=[top+(end-top)*i/n+(np.array([q.uniform(-1.25,1.25),0,q.uniform(-.35,.35)]) if 0<i<n else 0) for i in range(n+1)]; sg=[(P[i],P[i+1],.20,.19) for i in range(n)]
+    for i,s,m in ((4,-1,6),(8,1,8),(11,-1,7),(14,1,6),(17,-1,3)):
+        a=P[i]
+        for j in range(m): b_=a+np.array([s*q.uniform(.55,1.7),0,-q.uniform(.7,1.7)]); w_=.085*(1-j/(m+1)); sg.append((a,b_,w_,w_*.85)); a=b_
+    tubes(sg,B).visible_glossy=False; ball((0,Y1,z0+.2),.55,emis((.85,.90,1),20)); [setattr(light(p_,c_,e_,r_),'visible_glossy',False) for p_,c_,e_,r_ in (((0,Y1-3,z0+8),(.62,.60,1),13000,3),((0,Y1-9,z0+4),(.72,.58,1),2600,2))]
+    # sparks adrift over the slopes
+    for k in range(150): y=8+34*rs.random()**1.1; x=rs.choice((-1,1))*rs.uniform(2.2,4+y*.6); ball((x,y,hz(x,y)+rs.uniform(.02,1.)*rs.random()*3),rs.uniform(.006,.012)*(1+y*.04),emis(rs.choice(((.85,.95,1),(.95,.8,1),(.7,1,.95),(1,.85,.6))),rs.uniform(8,24)),8)
     for d_,c_,e_ in (((.25,-1,-.20),(1.,.60,.85),2.6),((-.75,-1,-.42),(.45,.80,1.),1.6)):
-        l=bpy.data.lights.new('s','SUN'); l.color=c_; l.energy=e_; l.angle=.10; o=bpy.data.objects.new('s',l); o.visible_glossy=d_[0]>0; o.rotation_euler=Vector(d_).to_track_quat('-Z','Y').to_euler(); bpy.context.collection.objects.link(o)
-    area((0,-6,12),(0,14,0),(.45,.75,1),120,6)
-    wanderer((float(pc(9.4))-.1,9.4,hz(pc(9.4),9.4)+.14),e=70); fog(.0015,(.75,.65,1),34,(-14,84),90); cam((.2,-2.6,3.1),(.9,20,5.9),24)
+        l=bpy.data.lights.new('s','SUN'); l.color=c_; l.energy=e_; l.angle=.10; o=bpy.data.objects.new('s',l); o.visible_glossy=False; o.rotation_euler=Vector(d_).to_track_quat('-Z','Y').to_euler(); bpy.context.collection.objects.link(o)
+    area((0,-6,12),(0,14,0),(.45,.75,1),120,6); wanderer((0,8.9,float(prof(8.9))+.34),e=70); fog(.0015,(.75,.65,1),34,(-14,84),90); cam((0,-2.4,3.5),(0,20,6.4),24)
 _dk=[None]
 def A_dark(): return mat((.03,.03,.05),.5,.6)
 def panes(center,rot,bound,c0,pal,m,lead,rings=(.20,.42,.64,.84,1.),secs=16,z=0,rs=None):

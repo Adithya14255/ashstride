@@ -27,7 +27,7 @@ private const val PICTURE_ASPECT = 1.6f
 /** Where the traveller's lantern is in each picture, as a fraction of its width and height: the "you are here" point. */
 private val LANTERNS = floatArrayOf(
     0.342f, 0.567f, 0.536f, 0.740f, 0.390f, 0.579f, 0.545f, 0.674f, 0.489f, 0.636f, 0.546f, 0.662f,
-    0.297f, 0.581f, 0.538f, 0.671f, 0.486f, 0.545f, 0.533f, 0.564f, 0.512f, 0.756f, 0.526f, 0.678f,
+    0.297f, 0.581f, 0.538f, 0.671f, 0.486f, 0.545f, 0.533f, 0.564f, 0.539f, 0.771f, 0.526f, 0.678f,
     0.343f, 0.550f, 0.527f, 0.616f, 0.537f, 0.610f, 0.472f, 0.742f, 0.538f, 0.624f, 0.577f, 0.638f,
     0.528f, 0.706f, 0.360f, 0.715f, 0.521f, 0.772f, 0.540f, 0.803f, 0.502f, 0.746f, 0.518f, 0.803f,
 )
