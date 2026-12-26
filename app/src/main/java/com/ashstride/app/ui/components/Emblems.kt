@@ -52,7 +52,7 @@ fun tierColor(tier: Tier): Color = when (tier) {
     Tier.VANGUARD -> Color(0xFFD98C5F)
     Tier.WARDEN -> Color(0xFFC7CDD4)
     Tier.PARAGON -> Gold
-    Tier.IMMORTAL -> Color(0xFFFF6E9C)
+    Tier.IMMORTAL -> Color(0xFF9FDDF7)
 }
 
 /** Daily step ring: eases up to the day's fraction and turns gold, with a soft glow, once the goal is met. */

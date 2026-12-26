@@ -138,7 +138,7 @@ private class RankNode(
 )
 
 private val IMMORTAL_COLORS = listOf(
-    Color(0xFFFF6E9C), Color(0xFFE040FB), Color(0xFF7C8CFF), Color(0xFF40C4FF), Color(0xFF69F0AE), Color(0xFFFFD740),
+    Color(0xFF9FDDF7), Color(0xFFE040FB), Color(0xFF7C8CFF), Color(0xFFFF6E9C), Color(0xFF69F0AE), Color(0xFFFFD740),
 )
 
 private fun rankNodes(level: LevelInfo): List<RankNode> {

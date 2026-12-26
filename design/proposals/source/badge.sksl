@@ -82,10 +82,10 @@ float4 main(float2 xy) {
   float2 off = float2(.13, -.09); bool moon = alt && k > 1.5 && k < 2.5 && v > 1.5 && v < 2.5; float in_ = moon ? disk(p - off, .635) : s + .105; b = over(b, low, cov(in_)); b = over(b, L, line(s + .022, .005) * light * .9);
   if (on > .5 && ((!rank && uRim > 2.5) || k > 16.5)) { b = over(b, prism, line(in_ + .012, .015)); b.rgb += prism * .16 * exp(-abs(in_ + .012) * 30.); }
   float f = moon ? in_ + .035 : s + .155; float fm = cov(f); float2 c = float2(0., rank ? (alt && v > 5.5 && v < 6.5 ? .20 : 0.) : -.12); float r = length(p - c);
-  float3 sky = mix(N + mix(D, B, .4) * .55 * on, N, smoothstep(0., .74, r)); if (k > 16.5 && v > 5.5 && v < 6.5) sky = mix(float3(.17, .22, .62), N, smoothstep(0., .60, r)); b = over(b, sky, fm);
+  float3 sky = mix(N + mix(D, B, .4) * .55 * on, N, smoothstep(0., .74, r)); if (k > 16.5 && v > 5.5 && v < 6.5) sky = mix(float3(.17, .22, .62), N, smoothstep(0., .60, r)); if (k < .5 && v > 4.5 && v < 5.5 && on > .5 && uRim > 1.5) sky = mix(float3(.16, .20, .56), float3(.045, .060, .20), smoothstep(0., .74, r)); b = over(b, sky, fm);
   // Faint beams and a few far stars in it
   float beam = smoothstep(-.06, .06, sin(atan(p.x - c.x, c.y - p.y) * 9.)); b.rgb += B * .055 * beam * fm * on * smoothstep(.10, .4, r); b = over(b, N * .55, cov(f) * (1. - smoothstep(0., .035, -f)) * .7);
-  for (int i = 0; i < 7; i++) { float j = float(i); float2 q = float2(h11(j + 3.7 + k) - .5, h11(j * 1.7 + 9.1 + k) - .5) * 1.15; b = over(b, L, disc(length(p - q), .007 + .006 * h11(j + 20.)) * fm * .65); }
+  for (int i = 0; i < 7; i++) { float j = float(i); float2 q = float2(h11(j + 3.7 + k) - .5, h11(j * 1.7 + 9.1 + k) - .5) * 1.15; b = over(b, L, disc(length(p - q), .007 + .006 * h11(j + 20.)) * fm * .65 * (k < .5 && v > 4.5 && v < 5.5 ? 0. : 1.)); }
   if (!alt) {
   if (k < .5) {
     float2 q = p - float2(0., -.10); b.rgb += B * .30 * exp(-length(q) * 4.) * on * fm;
@@ -106,10 +106,12 @@ float4 main(float2 xy) {
   }
   } else if (k < .5 && v > 4.5) {
     float3 gold = float3(1., .80, .36); if (uRim > .5 && uRim < 1.5 && on > .5) b = over(b, gold, line(s + .195, .009) * smoothstep(-.15, .15, sin(an * 26.) + .25));
-    if (v < 5.5) {                    // days joined into a constellation
-      float2 a0 = float2(-.44, .10); float2 a1 = float2(-.25, -.20); float2 a2 = float2(-.02, .02); float2 a3 = float2(.13, -.27); float2 a4 = float2(.33, -.40); float l = min(min(seg(p, a0, a1), seg(p, a1, a2)), min(seg(p, a2, a3), seg(p, a3, a4)));
-      b.rgb += L * .26 * exp(-length(p - a4) * 5.) * on * fm; b = over(b, mix(B, L, .25), cov(l - .013)); b = over(b, N, 0.);
-      b = over(b, B, spark(p - a0, .115, .62)); b = over(b, mix(B, L, .3), spark(p - a1, .135, .62)); b = over(b, mix(B, L, .5), spark(p - a2, .150, .62)); b = over(b, mix(B, L, .7), spark(p - a3, .165, .62)); b = over(b, mix(D, B, .6), spark(rot(p - a4, .7854), .16, .62)); b = over(b, L, spark(p - a4, .27, .62));
+    if (v < 5.5) {                    // days joined into a constellation, each brighter than the last
+      float2 a0 = float2(-.49, -.33); float2 a1 = float2(-.31, .02); float2 a2 = float2(-.09, -.27); float2 a3 = float2(.11, .05); float2 a4 = float2(.32, -.34);
+      float l = min(min(seg(p, a0, a1), seg(p, a1, a2)), min(seg(p, a2, a3), seg(p, a3, a4))); float gap = min(min(length(p - a0) - .066, length(p - a1) - .078), min(min(length(p - a2) - .090, length(p - a3) - .104), length(p - a4) - .140));
+      b.rgb += L * .34 * exp(-length(p - a4) * 5.5) * on * fm; b.rgb += B * .12 * exp(-l * 16.) * on * fm; b = over(b, mix(B, L, .15 + .6 * smoothstep(-.5, .4, p.x)), cov(max(l - .0165, -gap)) * fm);
+      b = over(b, mix(D, B, .85), spark(p - a0, .100, .66)); b = over(b, B, spark(p - a1, .125, .66)); b = over(b, mix(B, L, .35), spark(p - a2, .150, .66)); b = over(b, mix(B, L, .65), spark(p - a3, .175, .66));
+      float2 q = p - a4; b = over(b, mix(D, B, .7), spark(rot(q, .7854), .165, .64)); float st = spark(q, .285, .68); float side = step(0., q.x * q.y); b = over(b, mix(L, mix(L, B, .75), side), st); b = over(b, float3(1.), spark(q, .10, .8) * on * .8);
     } else if (v < 6.5) {             // a world and its orbits
       float2 q = p - float2(0., -.13); b.rgb += B * .26 * exp(-length(q) * 3.8) * on * fm; float2 t = rot(q, .42); float o1 = abs(hoop(q, .42, .56, .34)) - .013; float o2 = abs(hoop(q, .42, .41, .34)) - .010; float back = step(t.y, 0.);
       b = over(b, B, cov(o1) * fm); b = over(b, mix(D, B, .7), cov(o2) * fm); float R = .235; float e = length(q); b = over(b, D * .5, disc(e, R + .014)); float3 pc = mix(L, B, smoothstep(-.20, .14, dot(q, float2(.45, .72)))); pc = mix(pc, mix(D, B, .45), smoothstep(.0, .02, sin(t.y * 30. + 1.2 * sin(t.x * 5.)) - .35) * .55); pc = mix(pc, D, smoothstep(.02, .30, dot(q, float2(.55, .80))) * .65); b = over(b, pc, disc(e, R));
