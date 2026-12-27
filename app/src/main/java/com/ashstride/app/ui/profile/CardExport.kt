@@ -72,7 +72,7 @@ object ProfileCard {
         val displayTf = CardFonts.display(context)
         val labelTf = CardFonts.label(context)
         val star = starPicture(d.flame)
-        val scene = CardScene(NewArt.load(context, NewArt.place(d.placeIndex), PX_W / 2), d.placeIndex, star?.let { s -> { drawCardStar(s, d.flame) } })
+        val scene = CardScene(NewArt.load(context, NewArt.place(d.placeIndex), PX_W / 2), d.placeIndex, star?.let { s -> { drawCardStar(s) } })
         val medals = d.showcase.map { NewArt.load(context, it.art, 384) }
         val image = ImageBitmap(PX_W, PX_H)
         paint(ComposeCanvas(image), PX_W, PX_H) {

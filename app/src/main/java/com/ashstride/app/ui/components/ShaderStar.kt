@@ -16,14 +16,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
-import com.ashstride.app.ui.theme.Ui
 import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sin
@@ -128,7 +125,6 @@ fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifi
         ) {
             drawShaderStar(shader, info, time.value)
         }
-        if (info.hasMendSeam) Canvas(Modifier.requiredSize(side)) { drawMendSeam() }
     }
 }
 
@@ -136,7 +132,8 @@ fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifi
 fun DrawScope.drawShaderStar(shader: ShaderPaint, info: FlameInfo, seconds: Float) {
     shader.set("uSize", size.width, size.height)
     shader.set("uTime", seconds)
-    shader.set("uFlaw", if (info.pure) 1f else 0f)
+    // 1: the flawless light, 2: the gold stitches of a mended run. Both follow the rim of the star itself.
+    shader.set("uFlaw", if (info.pure) 1f else if (info.hasMendSeam) 2f else 0f)
     shader.set("uHeat", FlameEngine.heatFor(info.total, info.star))
     HOLES.getOrNull(info.star - FlameEngine.FIRST_FORM)?.let { h ->
         shader.set("uInc", h.inc)
@@ -151,14 +148,6 @@ fun DrawScope.drawShaderStar(shader: ShaderPaint, info: FlameInfo, seconds: Floa
         shader.setColor("uDeep", h.deep)
     }
     drawRect(shader.brush())
-}
-
-/** The gold thread round a star that was mended. */
-fun DrawScope.drawMendSeam() {
-    val r = size.minDimension * 0.46f
-    drawCircle(Ui.Gold.copy(alpha = 0.20f), r, center, style = Stroke(size.minDimension * 0.012f))
-    val stitch = size.minDimension * 0.034f
-    drawCircle(Ui.Gold.copy(alpha = 0.85f), r, center, style = Stroke(size.minDimension * 0.006f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(stitch, stitch * 0.6f))))
 }
 
 /** The two programs of the steps ring, compiled once. */

@@ -237,7 +237,7 @@ fun FlameShowcase(
                 }
                 if (seam) {
                     Text(
-                        "The thin gold ring round the star is a Mender stitch: this streak was repaired once.",
+                        "The gold stitches round the star are the work of a Mender: this streak was repaired once.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Ui.Gold,
                         textAlign = TextAlign.Center,

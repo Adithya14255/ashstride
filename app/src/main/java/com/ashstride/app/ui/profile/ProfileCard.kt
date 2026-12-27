@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.ashstride.app.ui.components.NewArt
-import com.ashstride.app.ui.components.drawMendSeam
 import com.ashstride.app.ui.components.inkOf
 import com.ashstride.app.ui.components.medalName
 import com.ashstride.app.ui.components.drawShaderStar
@@ -144,10 +143,9 @@ private fun DrawScope.drawPlace(scene: CardScene, l: Float, t: Float, w: Float, 
     }
 }
 
-/** A star that was painted beforehand, with its mending thread. */
-internal fun DrawScope.drawCardStar(star: ImageBitmap, info: FlameInfo) {
+/** A star that was painted beforehand. */
+internal fun DrawScope.drawCardStar(star: ImageBitmap) {
     drawImage(star, srcSize = IntSize(star.width, star.height), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
-    if (info.hasMendSeam) drawMendSeam()
 }
 
 /** Design size of the card face; every coordinate below is in these units and scales with the canvas. */
@@ -990,7 +988,6 @@ fun AshProfileSuite(d: CardData, modifier: Modifier = Modifier) {
     val seconds = rememberShaderTime()
     val star: (DrawScope.() -> Unit)? = if (shader == null) null else ({
         drawShaderStar(shader, d.flame, seconds.value)
-        if (d.flame.hasMendSeam) drawMendSeam()
     })
     val scene = CardScene(picture, d.placeIndex, star)
     Box(

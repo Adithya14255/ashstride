@@ -45,6 +45,14 @@ float2 toUnit(float2 xy) { return (xy - .5 * uSize) / (.5 * min(uSize.x, uSize.y
 // Position on a ball of radius r seen from the front (y down on screen), turned by a; z is 0 off the ball.
 float3 onBall(float2 p, float r, float a) { float2 q = p / r; float z = sqrt(max(0., 1. - dot(q, q))); float2 xz = rot(float2(q.x, z), a); return float3(xz.x, q.y, xz.y); }
 // A flawless star is a clear gem: the body turns to deep glass, its rim takes the colours of a soap film, and one small
+// The gold thread of a mended run: a hair of light with small round-ended stitches on it. [along] and [across] are the distances
+// from the middle of the nearest stitch and [L] is half its length. x: the thread, y: its glow, z: the soft dark under it.
+float3 thread(float along, float across, float L) {
+  float e = 2. / min(uSize.x, uSize.y); float w = max(.0056, .55 * e); float s = length(float2(max(abs(along) - L, 0.), across)); float d = abs(across);
+  return float3(max(1. - smoothstep(w - .5 * e, w + .7 * e, s), .42 * (1. - smoothstep(.0012, .0012 + 1.2 * e, d))), exp(-d * 42.), 1. - smoothstep(w, w + .014, d));
+}
+// Its colour: old gold, with one slow glimmer going round it.
+float3 gold(float an, float t) { return mix(float3(1., .73, .28), float3(1., .95, .76), pow(.5 + .5 * cos(an - t * .7), 5.)); }
 """
 
     private const val SURFACE = """
@@ -71,9 +79,15 @@ float ray(float2 p, float an, float r0, float r1, float w) { float2 q = rot(p, -
 float arc(float2 p, float R, float mid, float half_, float w) { float2 q = rot(p, -mid); float a = abs(angle(q)); float d = a < half_ ? abs(length(p) - R) : length(float2(q.x, abs(q.y)) - R * float2(cos(half_), sin(half_))); return 1. - smoothstep(w - px() * .5, w + px(), d); }
 float cross_(float2 p, float L, float w) { float2 q = abs(p); float a = (1. - smoothstep(0., L, q.x)) * (1. - smoothstep(w * .5, w * .5 + px(), q.y)); float b = (1. - smoothstep(0., L, q.y)) * (1. - smoothstep(w * .5, w * .5 + px(), q.x)); return max(a, b); }
 float3 glow(float3 c, float d, float R, float k) { return c * exp(-max(d - R, 0.) * k); }
+// A mended run: the same rim, sewn on again with small gold stitches.
+float4 mended(float4 b, float2 p, float R, float t) {
+  float an = angle(p); R += .016; float n = floor(TAU * R / .094 + .5); float3 s = thread((fract(an * n / TAU) - .5) * TAU * R / n, length(p) - R, TAU * R / n * .24); float3 g = gold(an, t);
+  b = over(b, float3(.05, .02, .03), s.z * .40); b = over(b, g, s.x); b.rgb += g * s.y * .26; return b;
+}
 // The flawless form: a fine rim of white-gold light round the star, with one slow glimmer going round it, and more light about it.
 float4 flawless(float4 b, float2 p, float R, float t) {
   if (uFlaw < .5) return b;
+  if (uFlaw > 1.5) return mended(b, p, R, t);
   float d = length(p); float3 g = float3(1., .90, .66); float go = .5 + .5 * cos(angle(p) - t * .7); go = pow(go, 5.);
   b = over(b, g, line(d - R - .006, .0048) * (.86 + .14 * go)); b.rgb += g * (exp(-abs(d - R - .006) * 34.) * (.16 + .55 * go) + (1. - b.a) * .17 * exp(-max(d - R, 0.) * 5.)); return b;
 }
@@ -165,10 +179,19 @@ float4 hole(float2 p, float t) {
   col += rt * mix(uHot, float3(1.), .4) * ring * side * 1.9;
   return float4(col, max(1. - tr, cap));
 }
+// A mended run: gold stitches round the edge of the disk, lying in its plane, so the hole hides the far ones.
+float3 mendHole(float3 c, float2 p, float R, float t) {
+  float2 q = rot(p, uTilt); float si = sin(uInc); float2 g = float2(q.x, q.y / si); float r = max(length(g), .01); float an = atan(g.y, g.x);
+  float across = (r - R) * r / max(length(float2(q.x, q.y / (si * si))), .01); float n = floor(TAU * R * (.5 + .5 * si) / .094 + .5); float pitch = TAU * R / n * length(float2(sin(an), cos(an) * si));
+  float3 s = thread((fract(an * n / TAU) - .5) * pitch, across, pitch * .24); float seen = q.y > 0. ? 1. : R * si > uShadow * 1.1 ? .85 : .72 * smoothstep(uShadow * 1.25, uShadow * 1.7, length(p));
+  // Brighter than it looks here: finish() dims bright light, and everything near the edge of the box.
+  float3 o = gold(an, t) * float3(2.6, 2.0, 1.5) / (1. - .9 * smoothstep(.64, .99, length(p)));
+  c *= 1. - s.z * .45 * seen; c = mix(c, o, s.x * seen); return c + o * s.y * .10 * seen;
+}
 // The flawless form of a black hole. The disk keeps its own colour; the light that hugs the shadow splits into a fine, soft
 // rainbow, and one small white star burns in the middle.
 float3 flawHole(float3 c, float2 p, float t) {
-  if (uFlaw < .5) return c; float b = length(p) / uShadow; float an = atan(p.y, p.x) / TAU;
+  if (uFlaw < .5) return c; if (uFlaw > 1.5) return mendHole(c, p, max(uOut * uShadow / 2.6 * .95, .62), t); float b = length(p) / uShadow; float an = atan(p.y, p.x) / TAU;
   float3 f = film(an + b * 1.6 - t * .035); f = mix(f, float3(1.), .14); float glim = .80 + .20 * sin(an * TAU * 2. + t * .9);
   c = mix(c, f * 1.5, exp(-sq((b - 1.02) / .034)) * .85); c += f * (.42 * exp(-sq((b - 1.085) / .040)) + .16 * exp(-max(b - 1.02, 0.) * 7.) * step(1.02, b)) * glim;
   float s = .40 * (.95 + .05 * sin(t * 1.7)); return c + float3(1.) * (glint(p, uShadow * s) * 2.0 + .32 * exp(-b * b * 16.));
@@ -351,7 +374,7 @@ float4 main(float2 xy) {
   { float a = (floor(an * 16. / TAU) + .5) * TAU / 16.; float2 q = rot(p, -a); b = over(b, q.y > 0. ? float3(1., .74, .52) : float3(1., .90, .70), ray(p, a, .12, .385, .040)); }
   b = over(b, float3(1., .95, .90), disc(d, .185)); b = over(b, float3(1.), disc(d, .15)); b.rgb += float3(1., .84, .92) * .7 * exp(-d * d * 28.);
   { float k = mod(floor(an * 12. / TAU), 12.); float f = fract(t * .09 + h11(k + 2.)); float a = (k + .5) * TAU / 12. + .1 * sin(k * 9.); float2 q = p - mix(.46, .92, f) * float2(cos(a), sin(a)); b = over(b, float3(1., .86, .96), disc(length(q), .013 - .006 * f) * smoothstep(0., .12, f) * (1. - smoothstep(.7, 1., f))); }
-  b = flawless(b, p, .70 * br + .012, t); return shine(b, p);
+  b = flawless(b, p, .70 * br + (uFlaw > 1.5 ? -.016 : .012), t); return shine(b, p);
 }
 """
 
@@ -402,7 +425,7 @@ float4 main(float2 xy) {
   c += mix(pink, uMid, .4) * .32 * exp(-max(d - sh, 0.) * 4.6);
   float cap = 1. - smoothstep(sh * .985, sh * 1.015, d); c *= 1. - cap; a = cap;
   float b = d / sh; c += float3(1., .90, .97) * (exp(-sq((b - 1.03) / .045)) * 1.8 + .45 * exp(-max(b - 1.03, 0.) * 7.) * step(1.03, b));
-  c = flawHole(c, p, t); return finish(c, a, p);
+  c = uFlaw > 1.5 ? mendHole(c, p, uShadow * 1.62, t) : flawHole(c, p, t); return finish(c, a, p);
 }
 """
 

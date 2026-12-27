@@ -28,6 +28,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
@@ -775,10 +776,20 @@ internal fun DrawScope.drawStar(
         if (st.star >= FlameEngine.FIRST_FORM) unmendedBlackHole(k) else unmendedStar(k)
     }
 
-    // A mended streak: a thin dashed gold thread circling the star.
-    if (info.hasMendSeam) {
-        rotate(spin * 360f, c) {
-            drawCircle(Gold.copy(alpha = 0.8f), u * 0.94f, c, style = Stroke(lw * 1.1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(lw * 6f, lw * 5f))))
-        }
+    if (info.hasMendSeam) mendThread(k, st.star)
+}
+
+/** A mended run: a fine gold thread with small stitches, on the rim of the star or close round the hole. */
+private fun DrawScope.mendThread(k: K, star: Int) {
+    val r = when (star) {
+        0 -> k.u * 0.21f
+        6 -> k.u * 0.70f
+        FlameEngine.FIRST_FORM -> k.u * 0.20f
+        else -> k.r * (if (star > FlameEngine.FIRST_FORM) 1.12f else 1.04f)
     }
+    // A whole number of stitches, so the last one meets the first.
+    val pitch = TAU * r / (TAU * r / (k.u * 0.094f)).roundToInt().coerceAtLeast(6)
+    drawCircle(Gold.copy(alpha = 0.16f), r, k.c, style = Stroke(k.lw * 3.5f))
+    drawCircle(Gold.copy(alpha = 0.50f), r, k.c, style = Stroke(k.lw * 0.4f))
+    drawCircle(Gold, r, k.c, style = Stroke(k.lw * 0.9f, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(pitch * 0.42f, pitch * 0.58f))))
 }
