@@ -152,7 +152,8 @@ Known quirks carried over: picking a card late in the week can lock in progress 
 - **Places** open out of the tapped picture (`PlaceScene.kt`, an overlay in `AppRoot`, not a dialog, so its pixels are those of the window).
 - **Card:** the place you are at is in the window of the card and behind the whole saved image; stars are the new shader stars and the showcase shows the real badges. `CardExport.kt` saves at 3072x1728; it draws the star with a `HardwareRenderer` first, because `RuntimeShader` cannot be drawn on a software canvas, and falls back to the drawn star.
 - **Lifetime steps** rise through the metals (`BadgeCatalog.rimForSteps`): bronze, silver from 500k, gold from 2.5M, prismatic from 10M. Badge pictures are 768 px and are read at the size they are shown.
-- **Still open:** the owner picks a new Supernova from two drafts; the place pictures are being rendered again at 2560x1600.
+- **0.13.1 (versionCode 53):** all 24 place pictures are rendered again at 2560x1600, the same scenes as approved (lantern positions unchanged). The picture cache is 80 MB.
+- **Still open:** the owner picks a new Supernova from two drafts.
 
 ## 0.12.1: the Marathon that disappeared
 - **Reported twice:** after an Android update a day of 52,651 steps with a 10 km jog (26 Nov 2026, 44.4 km on the step app) lost The Marathon.

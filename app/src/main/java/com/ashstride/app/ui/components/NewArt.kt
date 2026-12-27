@@ -31,8 +31,8 @@ object NewArt {
     fun beast(key: String): String = "art/beasts/$key.webp"
     fun badge(name: String): String = "art/badges/$name.webp"
 
-    // Pictures already decoded, by path and size, up to 48 MB.
-    private val cache = object : LruCache<String, ImageBitmap>(48 * 1024) {
+    // Pictures already decoded, by path and size, up to 80 MB: every small place, two or three large ones and an animal.
+    private val cache = object : LruCache<String, ImageBitmap>(80 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height / 256
     }
 
