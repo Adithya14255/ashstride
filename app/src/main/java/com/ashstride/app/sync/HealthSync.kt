@@ -33,6 +33,9 @@ data class StepSource(val packageName: String, val steps: Long)
 
 private const val SOURCE_LOOKBACK_DAYS = 14L
 
+/** Health Connect answers with at most 5,000 slices at once; 30 days of 15 minutes are 2,880. */
+private const val BUCKET_READ_DAYS = 30L
+
 /**
  * Reads steps and distance from Health Connect into the ledger (day_entry, source HEALTH_CONNECT).
  *
@@ -40,7 +43,7 @@ private const val SOURCE_LOOKBACK_DAYS = 14L
  * - Aggregate API per day, so repeats inside that one source are de-duplicated by Health Connect.
  * - Manual-entry records are read separately and subtracted (SPEC: manual entries excluded).
  * - A changes token is taken BEFORE reading, so nothing written during a sync is missed next time.
- * - Imported history is never overwritten (see [SyncPlanner]).
+ * - Imported history is never overwritten, and a stored day is never lowered (see [SyncPlanner.buildRow]).
  */
 class HealthSync(private val context: Context, private val db: AshDatabase) {
     private val prefs = SyncPrefs(context)
@@ -58,6 +61,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
 
     private suspend fun syncInner(background: Boolean): SyncResult = withContext(Dispatchers.IO) {
         try {
+            db.withTransaction { ConfirmedDays.apply(db.dayDao()) }
             val status = HealthConnectClient.getSdkStatus(context)
             if (status != HealthConnectClient.SDK_AVAILABLE) {
                 return@withContext SyncResult.Unavailable(
@@ -88,7 +92,11 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
                 ChangesTokenRequest(setOf(StepsRecord::class, DistanceRecord::class)),
             )
 
-            var fullResync = oldToken == null || distanceSourceChanged
+            val replace = prefs.replaceDays()
+            val jogReread = prefs.jogReread()
+            val rereadJogs = jogReread != SyncPrefs.JOG_REREAD_DONE && jogReread != today.toString()
+            if (rereadJogs) prefs.setJogReread(today.toString())
+            var fullResync = oldToken == null || distanceSourceChanged || replace || rereadJogs
             val changed = mutableSetOf<LocalDate>()
             var deletionSeen = false
             if (oldToken != null) try {
@@ -120,15 +128,20 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val days = SyncPlanner.daysToSync(today, windowStart, fullResync, lastSyncDate, changed, deletionSeen)
             // Hourly-ish data for Continuous Run (and for telling a jog from a walk when estimating distance). Read before the days so they can use it. Optional: a failure here must never fail the daily sync.
             try {
-                syncBuckets(client, zone, today, origins)
+                syncBuckets(client, zone, today, origins, replace)
             } catch (e: Exception) {
                 // Buckets are best effort; the next sync tries again.
             }
 
             var written = 0
+            var jogsRead = true
             if (days.isNotEmpty()) {
-                written = syncDays(client, days.first(), days.last(), days, zone, origins, distOrigins)
+                val r = syncDays(client, days.first(), days.last(), days, zone, origins, distOrigins, today, replace)
+                written = r.written
+                jogsRead = r.jogsRead
             }
+            if (replace) prefs.clearReplaceDays()
+            if (rereadJogs && jogsRead && historyGranted) prefs.setJogReread(SyncPrefs.JOG_REREAD_DONE)
 
             val now = System.currentTimeMillis()
             prefs.saveSync(newToken, today.toString(), now)
@@ -138,6 +151,9 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
         }
     }
 
+    /** [jogsRead] is false when the 15-minute steps of older days could not be read, so their jogs are not known. */
+    private class DaysResult(val written: Int, val jogsRead: Boolean)
+
     private suspend fun syncDays(
         client: HealthConnectClient,
         first: LocalDate,
@@ -146,7 +162,9 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
         zone: ZoneId,
         origins: Set<DataOrigin>,
         distOrigins: Set<DataOrigin>,
-    ): Int {
+        today: LocalDate,
+        replace: Boolean,
+    ): DaysResult {
         val startLdt = first.atStartOfDay()
         val endLdt = last.plusDays(1).atStartOfDay()
 
@@ -199,34 +217,84 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
         for (b in db.bucketDao().getAll()) {
             bucketsByDay.getOrPut(Instant.ofEpochMilli(b.startMs).atZone(zone).toLocalDate()) { ArrayList() }.add(b.steps)
         }
-        val existing = db.dayDao().getRange(first.toString(), last.toString()).associateBy { it.date }
-        val goal = prefs.goal()
-        val rows = wanted.mapNotNull { d ->
-            SyncPlanner.buildRow(
-                date = d,
-                existing = existing[d.toString()],
-                steps = SyncPlanner.netSteps(aggSteps[d] ?: 0L, manualSteps[d] ?: 0L),
-                km = SyncPlanner.kmOrEstimate(
-                    SyncPlanner.netSteps(aggSteps[d] ?: 0L, manualSteps[d] ?: 0L),
-                    SyncPlanner.netKm(aggKm[d] ?: 0.0, manualKm[d] ?: 0.0),
-                    bucketsByDay[d] ?: emptyList(),
-                ),
-                currentGoal = goal,
-            )
+        // The stored buckets only go back a few weeks. Older days get theirs straight from Health Connect, or a jog would be
+        // counted as a walk and the day would come out short.
+        var jogsRead = true
+        val oldEnd = bucketsFrom(today)
+        if (first.isBefore(oldEnd)) {
+            try {
+                val to = minOf(last.plusDays(1), oldEnd).atStartOfDay(zone).toInstant()
+                val live = HashMap<LocalDate, MutableList<Int>>()
+                for (b in readBuckets(client, first.atStartOfDay(zone).toInstant(), to, origins)) {
+                    live.getOrPut(Instant.ofEpochMilli(b.startMs).atZone(zone).toLocalDate()) { ArrayList() }.add(b.steps)
+                }
+                for ((d, steps) in live) {
+                    bucketsByDay[d] = SyncPlanner.fullerDay(if (replace) emptyList() else bucketsByDay[d].orEmpty(), steps).toMutableList()
+                }
+            } catch (e: Exception) {
+                // By itself the app can go on: no day is lowered without this. A change of source may lower days, so it waits.
+                if (e is kotlinx.coroutines.CancellationException || replace) throw e
+                jogsRead = false
+            }
         }
-        if (rows.isNotEmpty()) db.dayDao().upsertAll(rows)
-        return rows.size
+        val goal = prefs.goal()
+        // Read and written in one transaction, so a mend made meanwhile is not lost.
+        val written = db.withTransaction {
+            val existing = db.dayDao().getRange(first.toString(), last.toString()).associateBy { it.date }
+            val rows = wanted.mapNotNull { d ->
+                val steps = SyncPlanner.netSteps(aggSteps[d] ?: 0L, manualSteps[d] ?: 0L)
+                SyncPlanner.buildRow(
+                    date = d,
+                    existing = existing[d.toString()],
+                    steps = steps,
+                    km = SyncPlanner.kmOrEstimate(steps, SyncPlanner.netKm(aggKm[d] ?: 0.0, manualKm[d] ?: 0.0), bucketsByDay[d] ?: emptyList()),
+                    currentGoal = goal,
+                    replace = replace,
+                    today = today,
+                )
+            }
+            if (rows.isNotEmpty()) db.dayDao().upsertAll(rows)
+            ConfirmedDays.apply(db.dayDao())
+            rows.size
+        }
+        return DaysResult(written, jogsRead)
     }
 
+    /** First day whose 15-minute buckets every sync keeps up to date: the start of the previous challenge week. */
+    private fun bucketsFrom(today: LocalDate): LocalDate = ChallengeGenerator.weekStartFor(today).minusWeeks(1)
+
     /**
-     * Captures 15-minute step buckets for the previous and current challenge weeks (Saturday to now),
-     * replacing whatever was stored for that range. Manual-entry steps are subtracted from the bucket
-     * they start in. Older buckets are pruned.
+     * Captures 15-minute step buckets for the previous and current challenge weeks. A day that comes back with less than is
+     * stored keeps what is stored. Older buckets are pruned.
      */
-    private suspend fun syncBuckets(client: HealthConnectClient, zone: ZoneId, today: LocalDate, origins: Set<DataOrigin>) {
-        val from = ChallengeGenerator.weekStartFor(today).minusWeeks(1).atStartOfDay(zone).toInstant()
+    private suspend fun syncBuckets(client: HealthConnectClient, zone: ZoneId, today: LocalDate, origins: Set<DataOrigin>, replace: Boolean) {
+        val from = bucketsFrom(today).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         if (!to.isAfter(from)) return
+        val fromMs = from.toEpochMilli()
+        val fresh = readBuckets(client, from, to, origins)
+        db.withTransaction {
+            val stored = db.bucketDao().getAll().filter { it.startMs >= fromMs }
+            val rows = SyncPlanner.mergeBuckets(stored, fresh, replace) { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+            db.bucketDao().deleteFrom(fromMs)
+            if (rows.isNotEmpty()) db.bucketDao().upsertAll(rows)
+            db.bucketDao().deleteBefore(fromMs - SyncPlanner.BUCKET_KEEP_DAYS * 24L * 3_600_000L)
+        }
+    }
+
+    /** Steps per 15 minutes from [from] to [to], manual entries taken off the bucket they start in. Read a month at a time. */
+    private suspend fun readBuckets(client: HealthConnectClient, from: Instant, to: Instant, origins: Set<DataOrigin>): List<StepBucket> {
+        val out = ArrayList<StepBucket>()
+        var start = from
+        while (start.isBefore(to)) {
+            val end = minOf(start.plus(Duration.ofDays(BUCKET_READ_DAYS)), to)
+            out += readBucketChunk(client, start, end, origins)
+            start = end
+        }
+        return out
+    }
+
+    private suspend fun readBucketChunk(client: HealthConnectClient, from: Instant, to: Instant, origins: Set<DataOrigin>): List<StepBucket> {
         val slice = Duration.ofMinutes(SyncPlanner.BUCKET_MINUTES)
         val sliceMs = slice.toMillis()
         val fromMs = from.toEpochMilli()
@@ -258,12 +326,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val net = SyncPlanner.netSteps(g.result[StepsRecord.COUNT_TOTAL] ?: 0L, manual[start] ?: 0L)
             if (net > 0) rows.add(StepBucket(start, net))
         }
-
-        db.withTransaction {
-            db.bucketDao().deleteFrom(fromMs)
-            if (rows.isNotEmpty()) db.bucketDao().upsertAll(rows)
-            db.bucketDao().deleteBefore(fromMs - SyncPlanner.BUCKET_KEEP_DAYS * 24L * 3_600_000L)
-        }
+        return rows
     }
 
     /**

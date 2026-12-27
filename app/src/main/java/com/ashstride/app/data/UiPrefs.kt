@@ -35,6 +35,7 @@ class UiPrefs(private val context: Context) {
     private val offersVersionKey = intPreferencesKey("offers_version")
     private val rewardsBaselinedKey = booleanPreferencesKey("rewards_baselined")
     private val seenFeatsKey = stringSetPreferencesKey("seen_feats")
+    private val featsRecoveredKey = booleanPreferencesKey("feats_recovered")
     private val indicatorKey = intPreferencesKey("indicator_star")
     private val indicatorPureKey = booleanPreferencesKey("indicator_pure")
 
@@ -79,6 +80,10 @@ class UiPrefs(private val context: Context) {
     /** Great feats already shown, or null before the first run (which records the current ones silently). */
     suspend fun seenFeats(): Set<String>? = context.uiStore.data.first()[seenFeatsKey]
     suspend fun setSeenFeats(v: Set<String>) { context.uiStore.edit { it[seenFeatsKey] = v } }
+
+    /** True once feats celebrated before 0.12.1, when they were not yet kept on record, have been put on record. */
+    suspend fun featsRecovered(): Boolean = context.uiStore.data.first()[featsRecoveredKey] ?: false
+    suspend fun setFeatsRecovered() { context.uiStore.edit { it[featsRecoveredKey] = true } }
 
     suspend fun seen(): SeenMarks {
         val p = context.uiStore.data.first()

@@ -22,6 +22,7 @@ import com.ashstride.app.domain.BadgeEvaluator
 import com.ashstride.app.domain.BadgeKey
 import com.ashstride.app.domain.BadgeVariant
 import com.ashstride.app.domain.ChallengeGenerator
+import com.ashstride.app.domain.FeatEngine
 import com.ashstride.app.domain.NotificationRules
 import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.toLedger
@@ -109,7 +110,7 @@ object NotificationEngine {
 
         // Milestones. The first run records the existing history silently so it never floods you.
         val awards = BadgeEvaluator.evaluate(ledger)
-        val known = db.badgeDao().getAll().map { BadgeKey(it.badgeId, BadgeVariant.valueOf(it.variant)) }.toSet()
+        val known = db.badgeDao().getAll().filter { !FeatEngine.isFeat(it.badgeId) }.map { BadgeKey(it.badgeId, BadgeVariant.valueOf(it.variant)) }.toSet()
         val stamp = System.currentTimeMillis()
         if (known.isEmpty()) {
             db.badgeDao().insertAll(awards.map { BadgeUnlock(it.badgeId, it.variant.name, stamp, it.date.toString()) })

@@ -173,6 +173,9 @@ interface BadgeDao {
     @Query("SELECT * FROM badge_unlock")
     suspend fun getAll(): List<BadgeUnlock>
 
+    @Query("SELECT * FROM badge_unlock")
+    fun observeAll(): Flow<List<BadgeUnlock>>
+
     @Query("DELETE FROM badge_unlock")
     suspend fun deleteAll()
 }

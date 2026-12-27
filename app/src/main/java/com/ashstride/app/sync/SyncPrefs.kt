@@ -2,6 +2,7 @@ package com.ashstride.app.sync
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -24,6 +25,8 @@ class SyncPrefs(private val context: Context) {
     private val primaryKey = stringPreferencesKey("primary_source")
     private val autoSourceKey = stringPreferencesKey("auto_source")
     private val distanceChoiceKey = stringPreferencesKey("distance_choice")
+    private val replaceKey = booleanPreferencesKey("replace_days")
+    private val jogRereadKey = stringPreferencesKey("jog_reread")
 
     suspend fun token(): String? = context.syncStore.data.first()[tokenKey]
     suspend fun lastSyncDate(): String? = context.syncStore.data.first()[lastSyncDateKey]
@@ -84,7 +87,23 @@ class SyncPrefs(private val context: Context) {
             }
             it.remove(tokenKey)
             it.remove(distanceChoiceKey)
+            it[replaceKey] = true
         }
+    }
+
+    /** True from the moment the person chooses a source until one sync has re-read the days from it. Only then may a day go down. */
+    suspend fun replaceDays(): Boolean = context.syncStore.data.first()[replaceKey] ?: false
+    suspend fun clearReplaceDays() {
+        context.syncStore.edit { it.remove(replaceKey) }
+    }
+
+    /**
+     * The one-time re-read that gives days their jogs back after 0.12.1: [JOG_REREAD_DONE], or the date of the last try, or
+     * null. It is tried once a day until Health Connect lets the whole history be read.
+     */
+    suspend fun jogReread(): String? = context.syncStore.data.first()[jogRereadKey]
+    suspend fun setJogReread(v: String) {
+        context.syncStore.edit { it[jogRereadKey] = v }
     }
 
     suspend fun clearToken() {
@@ -95,5 +114,8 @@ class SyncPrefs(private val context: Context) {
         context.syncStore.edit { it[goalKey] = goal }
     }
 
-    companion object { const val DEFAULT_GOAL = 10_000 }
+    companion object {
+        const val DEFAULT_GOAL = 10_000
+        const val JOG_REREAD_DONE = "done"
+    }
 }

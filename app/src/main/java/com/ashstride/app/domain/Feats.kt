@@ -66,7 +66,7 @@ data class FeatSummary(
 
 /**
  * Great feats: ledger-derived like badges, so they are recomputed (never counted) and survive imports, mends and
- * restores. Each rung gives a badge the first time and honor every time it is reached. Honor for repeats halves
+ * restores. Every feat is also put on record (badge_unlock) the first time, and stays earned from then on. Each rung gives a badge the first time and honor every time it is reached. Honor for repeats halves
  * each time but never drops below a guaranteed floor (one fifth of the first-time value).
  *
  * Only the highest rung reached on a day pays a repeat, so one 50,000-step day does not pay four rungs again; a lower
@@ -98,6 +98,42 @@ object FeatEngine {
     /** The lowest rung of [ladder] that has not been reached yet, or null when the ladder is complete. */
     fun nextRung(summary: FeatSummary, ladder: FeatLadder): FeatDef? =
         rungs(ladder).firstOrNull { !summary.has(it.id) }
+
+    /**
+     * The feats of the ledger plus the ones already on record ([kept]: feat id to the date it was earned). A feat that was
+     * earned once stays earned, whatever a later sync says about that day.
+     */
+    fun evaluate(days: List<LedgerDay>, kept: Map<String, LocalDate>): FeatSummary {
+        val s = evaluate(days)
+        val lost = DEFS.filter { it.id in kept && !s.has(it.id) }.map { FeatRecord(it, kept.getValue(it.id), 1, it.honor) }
+        if (lost.isEmpty()) return s
+        return s.copy(
+            records = (s.records + lost).sortedWith(compareBy<FeatRecord>({ it.firstDate }, { it.def.id })),
+            honorEarned = s.honorEarned + lost.sumOf { it.honorEarned },
+        )
+    }
+
+    /**
+     * Dates for feats the app has celebrated ([seen]) but can no longer find in the ledger or on record. The day itself is
+     * not known any more, so each gets the best day (or week) of its ladder.
+     */
+    fun recover(days: List<LedgerDay>, seen: Set<String>, kept: Set<String>): Map<String, LocalDate> {
+        val sorted = days.sortedBy { it.date }
+        val s = evaluate(sorted)
+        val out = LinkedHashMap<String, LocalDate>()
+        for (def in DEFS) {
+            if (def.id !in seen || def.id in kept || s.has(def.id)) continue
+            val best = when (def.ladder) {
+                FeatLadder.DAY_STEPS -> sorted.maxByOrNull { it.steps }?.date
+                FeatLadder.DAY_DISTANCE -> sorted.maxByOrNull { it.distanceKm }?.date
+                FeatLadder.WEEK_STEPS -> weekStepObservations(sorted).maxByOrNull { it.second }?.first
+            }
+            if (best != null) out[def.id] = best
+        }
+        return out
+    }
+
+    fun isFeat(id: String): Boolean = DEFS.any { it.id == id }
 
     fun evaluate(days: List<LedgerDay>): FeatSummary {
         val sorted = days.sortedBy { it.date }

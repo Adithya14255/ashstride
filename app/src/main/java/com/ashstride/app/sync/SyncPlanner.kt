@@ -1,6 +1,7 @@
 package com.ashstride.app.sync
 
 import com.ashstride.app.data.db.DayEntry
+import com.ashstride.app.data.db.StepBucket
 import java.time.LocalDate
 import java.util.SortedSet
 
@@ -9,7 +10,8 @@ import java.util.SortedSet
  *
  * Policy: imported history is the source of truth for the days it covers. Health Connect only
  * writes days after the newest imported day, never overwrites an IMPORTED row, and never touches
- * a row's goal or mended flag.
+ * a row's goal or mended flag. A sync the app runs by itself never lowers a day that is already
+ * stored (see [buildRow]).
  */
 object SyncPlanner {
     const val SOURCE_IMPORTED = "IMPORTED"
@@ -116,17 +118,67 @@ object SyncPlanner {
     fun netSteps(aggregate: Long, manual: Long): Int = (aggregate - manual).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
     fun netKm(aggregateKm: Double, manualKm: Double): Double = (aggregateKm - manualKm).coerceAtLeast(0.0)
 
+    /** More than this per step is not walking or running (a ride, say). Such a distance may not raise a day that is over. */
+    const val MAX_KM_PER_STEP = 0.0016
+
     /**
      * The row to write for [date], or null to leave the ledger alone.
      * Existing HC rows keep their stored goal and mended flag; new rows get [currentGoal].
+     *
+     * A stored day only ever goes up. After an Android update Health Connect may hand back less than it did before, or
+     * nothing, and an old day's distance can no longer be worked out as well as on the day itself. That must never
+     * shrink a day, break a streak or take a badge away.
+     *
+     * [replace] is true only right after the person chose another step source: then the new source's figures stand, higher
+     * or lower, except that a source with nothing for a day leaves that day alone.
      */
-    fun buildRow(date: LocalDate, existing: DayEntry?, steps: Int, km: Double, currentGoal: Int): DayEntry? {
-        if (existing != null && existing.source == SOURCE_IMPORTED) return null
-        return if (existing == null) {
-            DayEntry(date = date.toString(), steps = steps, distanceKm = km, source = SOURCE_HC, goal = currentGoal)
+    fun buildRow(
+        date: LocalDate,
+        existing: DayEntry?,
+        steps: Int,
+        km: Double,
+        currentGoal: Int,
+        replace: Boolean = false,
+        today: LocalDate = date,
+    ): DayEntry? {
+        if (existing == null) {
+            return DayEntry(date = date.toString(), steps = steps, distanceKm = km, source = SOURCE_HC, goal = currentGoal)
+        }
+        if (existing.source == SOURCE_IMPORTED) return null
+        val newSteps: Int
+        val newKm: Double
+        if (replace && steps > 0 && steps != existing.steps) {
+            newSteps = steps
+            newKm = km
         } else {
-            if (existing.steps == steps && existing.distanceKm == km) null
-            else existing.copy(steps = steps, distanceKm = km)
+            newSteps = maxOf(existing.steps, steps)
+            val over = date.isBefore(today.minusDays(1))
+            val believable = !over || km <= newSteps * MAX_KM_PER_STEP
+            newKm = if (believable) maxOf(existing.distanceKm, km) else existing.distanceKm
+        }
+        return if (existing.steps == newSteps && existing.distanceKm == newKm) null
+        else existing.copy(steps = newSteps, distanceKm = newKm)
+    }
+
+    /** Of two readings of the same day's 15-minute buckets, the one that holds more of the day. */
+    fun fullerDay(a: List<Int>, b: List<Int>): List<Int> = if (b.sumOf { it.toLong() } > a.sumOf { it.toLong() }) b else a
+
+    /**
+     * Freshly read buckets joined with the [stored] ones, day by day: a day that comes back with less than is stored keeps
+     * what is stored. With [replace] (the person chose another source) the fresh reading wins on every day it has.
+     */
+    fun mergeBuckets(stored: List<StepBucket>, fresh: List<StepBucket>, replace: Boolean, dayOf: (Long) -> LocalDate): List<StepBucket> {
+        val old = stored.groupBy { dayOf(it.startMs) }
+        val new = fresh.groupBy { dayOf(it.startMs) }
+        return (old.keys + new.keys).sorted().flatMap { d ->
+            val o = old[d].orEmpty()
+            val n = new[d].orEmpty()
+            when {
+                n.isEmpty() -> o
+                replace -> n
+                o.sumOf { it.steps.toLong() } > n.sumOf { it.steps.toLong() } -> o
+                else -> n
+            }
         }
     }
 }

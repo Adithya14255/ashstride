@@ -59,6 +59,7 @@ Before granting access: same as 0.2.0 (streak 118, days 505, steps 6,406,335, 4,
 ## Session 3 decisions (not in SPEC.md; change here if you disagree)
 - Imported history wins: HC writes only days after the newest IMPORTED day (2026-11-21 onward today), never overwrites an IMPORTED row, never changes a row's goal or mended flag. New rows get the current goal (`SyncPrefs.goal`, default 10,000; no UI to change it yet, Session 7 settings).
 - Manual entries: aggregate total minus manual-entry records, attributed to the record's start day. Approximation if a manual record overlaps a real one.
+- **A stored day never goes down by itself (0.12.1).** `SyncPlanner.buildRow` only raises steps and km; the one exception is the first sync after the person picks another source in Settings, and even then a source with nothing for a day leaves it alone. Do not weaken this: every badge, streak and road total is worked out from these rows.
 - Token taken before reading. Any deletion re-reads the trailing 30 days (deletions carry no date). Expired token or first run = full window resync. Quiet days still get a 0-step row.
 - Permissions requested together: steps, distance, history, background. Only steps + distance are required; history is floored to 30 days if missing; the 30-minute WorkManager job skips unless background permission is granted, and Home syncs on every open.
 - Distance: sums HC distance, so a day's km comes from whatever app writes distance.
@@ -143,6 +144,12 @@ Known quirks carried over: picking a card late in the week can lock in progress 
 
 ## Session 8e (0.7.5: jog-aware distance)
 - A 10 km jog was the cause of the 44.4 vs 37 km gap on a day. SyncPlanner.modelKm: steps in 15-minute buckets of >= 2,100 steps (140/min) count at 1.0 m, all other steps at 0.77 m; distance = max(HC distance, model). Buckets only exist for the current and previous week, so older re-read days stay at the plain 0.77 m. HealthSync now reads the buckets BEFORE the days. Constants fitted in 0.7.6 to two days of the step app: JOG_KM_PER_STEP = 0.0013 (1.3 m), JOG_BUCKET_STEPS = 1,950 (130 steps/min); walking stays 0.00077. Day 2025-11-03 (51,764 steps, 5 km jog) = 42.05 km and 2026-11-26 (52,651 steps, 10 km jog) = 44.4 km are both reproduced within 0.3 km (test modelMatchesTheStepAppOnTwoKnownDays).
+
+## 0.12.1: the Marathon that disappeared
+- **Reported twice:** after an Android update a day of 52,651 steps with a 10 km jog (26 Nov 2026, 44.4 km on the step app) lost The Marathon.
+- **Cause:** an Android update makes Health Connect refuse the changes token, so every day is read again. The 15-minute buckets that show the jog are pruned after a few weeks, so the day came out as a plain walk (40.5 km) and was written over the right figure. Feats are worked out from the ledger, so the badge went too. The same re-read would have written 0 steps over every synced day if Health Connect came back empty.
+- **Fix:** (1) stored days only go up, see Session 3 decisions; (2) a re-read takes the 15-minute steps of older days straight from Health Connect (`HealthSync.readBuckets`), once for all days after installing this version; (3) stored buckets keep the fuller reading per day; (4) every great feat is put on record in `badge_unlock` when first earned and stays earned, with its honor (`FeatEngine.evaluate(days, kept)`), and feats already celebrated but lost are recovered once; (5) `ConfirmedDays` puts 26 Nov 2026 back to 44.4 km without needing Health Connect.
+- Tests: `LedgerKeepsDaysTest`, two in `FeatEngineTest`.
 
 ## Session 9 (0.7.7: audit pass; UNVERIFIED, written without a compiler)
 Spec and state were re-read against the code. All six build-plan sessions plus Sessions 7-8 are in the tree; this pass fixed defects found by reading, nothing new was added to the spec.

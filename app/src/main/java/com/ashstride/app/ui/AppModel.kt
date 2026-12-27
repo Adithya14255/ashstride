@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.widget.AshWidgetProvider
 import com.ashstride.app.data.UiPrefs
+import com.ashstride.app.data.db.BadgeUnlock
 import com.ashstride.app.data.db.ChallengeWeek
 import com.ashstride.app.data.db.Inventory
 import com.ashstride.app.data.db.MendLog
@@ -11,6 +12,7 @@ import com.ashstride.app.data.db.XpEvent
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
+import com.ashstride.app.domain.BadgeVariant
 import com.ashstride.app.domain.CareerStats
 import com.ashstride.app.domain.Challenge
 import com.ashstride.app.domain.ChallengeCodec
@@ -44,6 +46,7 @@ import com.ashstride.app.domain.TitleEngine
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.domain.WonChallenge
 import com.ashstride.app.domain.toLedger
+import com.ashstride.app.sync.ConfirmedDays
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.celebrate.Celebration
 import kotlinx.coroutines.CoroutineScope
@@ -161,9 +164,9 @@ class AppModel(private val app: AshstrideApp) {
 
     // ---- Great feats and honor -----------------------------------------------------------------
 
-    /** Great feats are computed from the ledger, like badges. */
+    /** Great feats are computed from the ledger, like badges, together with the ones on record: once earned, always earned. */
     val feats: StateFlow<FeatSummary> =
-        ledger.map { l -> if (l.isEmpty()) FeatSummary.EMPTY else FeatEngine.evaluate(l) }
+        combine(ledger, db.badgeDao().observeAll()) { l, kept -> if (l.isEmpty()) FeatSummary.EMPTY else FeatEngine.evaluate(l, keptFeats(kept)) }
             .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, FeatSummary.EMPTY)
 
     /** Honor earned by feats minus honor already spent at the shrine (spends live in xp_event, so backups carry them). */
@@ -431,6 +434,7 @@ class AppModel(private val app: AshstrideApp) {
      */
     private suspend fun settleRewards() = withContext(Dispatchers.IO) {
         rewardLock.withLock {
+            db.withTransaction { ConfirmedDays.apply(db.dayDao()) }
             val ledgerNow = db.dayDao().getAll().toLedger()
             if (ledgerNow.isEmpty()) return@withLock
             val earned = RewardRules.earned(BadgeEvaluator.evaluate(ledgerNow), ledgerNow.sumOf { it.distanceKm })
@@ -457,10 +461,20 @@ class AppModel(private val app: AshstrideApp) {
             }
             if (!baselined) uiPrefs.setRewardsBaselined(true)
 
-            // A new great feat gets its own moment. The first run records the feats you already have, silently.
-            val featNow = FeatEngine.evaluate(ledgerNow)
-            val ids = featNow.records.map { it.def.id }.toSet()
+            // Put every great feat on record the first time it is earned, so nothing that happens to the ledger can take it away.
             val seenFeats = uiPrefs.seenFeats()
+            val kept = keptFeats(db.badgeDao().getAll())
+            val lost = if (uiPrefs.featsRecovered()) emptyMap() else FeatEngine.recover(ledgerNow, seenFeats.orEmpty(), kept.keys)
+            val featNow = FeatEngine.evaluate(ledgerNow, lost + kept)
+            val stamp = System.currentTimeMillis()
+            val unkept = featNow.records.filter { it.def.id !in kept }
+            if (unkept.isNotEmpty()) {
+                db.badgeDao().insertAll(unkept.map { BadgeUnlock(it.def.id, BadgeVariant.STANDARD.name, stamp, it.firstDate.toString()) })
+            }
+            if (!uiPrefs.featsRecovered()) uiPrefs.setFeatsRecovered()
+
+            // A new great feat gets its own moment. The first run records the feats you already have, silently.
+            val ids = featNow.records.map { it.def.id }.toSet()
             if (seenFeats == null) {
                 uiPrefs.setSeenFeats(ids)
             } else if (!seenFeats.containsAll(ids)) {
@@ -472,11 +486,17 @@ class AppModel(private val app: AshstrideApp) {
         }
     }
 
+    /** The great feats on record: feat id to the date it was earned. */
+    private fun keptFeats(rows: List<BadgeUnlock>): Map<String, LocalDate> =
+        rows.filter { FeatEngine.isFeat(it.badgeId) }.associate { r ->
+            r.badgeId to (r.awardedForDate?.let(LocalDate::parse) ?: Instant.ofEpochMilli(r.unlockedAtEpochMs).atZone(ZoneId.systemDefault()).toLocalDate())
+        }
+
     /** Trades [HonorRules.SHARD_COST] honor for one Mender Shard at the shrine. Re-checks everything inside one transaction. */
     suspend fun redeemHonor(): Boolean = withContext(Dispatchers.IO) {
         db.withTransaction {
             db.inventoryDao().insertIfAbsent(Inventory())
-            val earned = FeatEngine.evaluate(db.dayDao().getAll().toLedger()).honorEarned
+            val earned = FeatEngine.evaluate(db.dayDao().getAll().toLedger(), keptFeats(db.badgeDao().getAll())).honorEarned
             val events = db.xpDao().getByType(XP_TYPE_HONOR)
             val spent = events.sumOf { it.ref?.toIntOrNull() ?: 0 }
             val weekStartMs = ChallengeGenerator.weekStartFor(LocalDate.now()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
