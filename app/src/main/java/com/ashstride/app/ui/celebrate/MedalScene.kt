@@ -184,7 +184,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
         Column(
             Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = middle + prize / 2 + (if (c is Celebration.ChallengeWon) prize * 0.15f else 0.dp) + 22.dp, bottom = 96.dp)
+                .padding(top = middle + prize / 2 + (if (c is Celebration.ChallengeWon) prize * 0.15f else 0.dp) + 22.dp, bottom = exitRoom())
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp),
@@ -200,7 +200,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(bottom = 22.dp)
+                .padding(bottom = EXIT_LIFT)
                 .rise(stage, BEAT + 1500f),
         )
     }

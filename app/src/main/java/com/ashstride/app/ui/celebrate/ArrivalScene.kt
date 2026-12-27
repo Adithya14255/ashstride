@@ -121,7 +121,7 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
         Column(
             Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = sceneHeight - 26.dp, bottom = 96.dp)
+                .padding(top = sceneHeight - 26.dp, bottom = exitRoom())
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp),
@@ -144,7 +144,7 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(bottom = 22.dp)
+                .padding(bottom = EXIT_LIFT)
                 .rise(stage, ARRIVE + 2300f),
         )
     }

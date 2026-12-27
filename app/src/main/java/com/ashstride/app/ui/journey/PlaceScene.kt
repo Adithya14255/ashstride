@@ -46,8 +46,10 @@ import com.ashstride.app.domain.Waypoint
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.celebrate.LitTitle
 import com.ashstride.app.ui.celebrate.drawEmbers
+import com.ashstride.app.ui.celebrate.EXIT_LIFT
 import com.ashstride.app.ui.celebrate.easeInOut
 import com.ashstride.app.ui.celebrate.easeOut
+import com.ashstride.app.ui.celebrate.exitRoom
 import com.ashstride.app.ui.celebrate.rememberStageClock
 import com.ashstride.app.ui.celebrate.rise
 import com.ashstride.app.ui.components.DialogButton
@@ -152,7 +154,7 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
         Column(
             Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = sceneHeight - 34.dp, bottom = 92.dp)
+                .padding(top = sceneHeight - 34.dp, bottom = exitRoom())
                 .fillMaxWidth()
                 .graphicsLayer { alpha = open.value * open.value }
                 .verticalScroll(rememberScrollState())
@@ -172,7 +174,7 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
             Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(bottom = 18.dp)
+                .padding(bottom = EXIT_LIFT)
                 .graphicsLayer { alpha = open.value * open.value }
                 .rise(stage, 1700f),
         ) { DialogButton("Back to the road", onClick = close, quiet = true) }

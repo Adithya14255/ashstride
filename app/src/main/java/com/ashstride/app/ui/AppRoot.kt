@@ -17,7 +17,10 @@ import com.ashstride.app.ui.journey.PlaceScene
 import com.ashstride.app.ui.theme.Sky
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,11 +28,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.ui.badges.BadgesScreen
 import com.ashstride.app.ui.celebrate.CelebrationOverlay
+import com.ashstride.app.ui.components.FullScreenHost
+import com.ashstride.app.ui.components.FullScreenLayers
 import com.ashstride.app.ui.components.GoalDialog
+import com.ashstride.app.ui.components.LocalFullScreenLayers
 import com.ashstride.app.ui.components.NavGlyph
 import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.home.HomeScreen
@@ -76,35 +83,49 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val celebrations by app.model.celebrations.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var place by remember { mutableStateOf<OpenPlace?>(null) }
+    var celebrated by remember { mutableIntStateOf(0) }
     val openGoal = { showGoal = true }
     val go: (Tab) -> Unit = { t -> tab = t; sub = SubScreen.NONE }
 
     BackHandler(enabled = sub != SubScreen.NONE) { sub = SubScreen.NONE }
 
+    val head = celebrations.firstOrNull()
+    val layers = remember { FullScreenLayers() }
+    val covered = layers.any || place != null || head != null
+
     Box(Modifier.fillMaxSize()) {
         StarfieldBackground(Modifier.fillMaxSize())
-        Scaffold(
-            containerColor = Color.Transparent,
-            // A clear container has no matching text colour, so without this every plain Text would be black.
-            contentColor = Ui.Text,
-            bottomBar = { ConstellationNav(selected = tab, onSelect = go) },
-        ) { inner ->
-            when (sub) {
-                SubScreen.STATS -> StatsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
-                SubScreen.BADGES -> BadgesScreen(app, inner, openGoal) { sub = SubScreen.NONE }
-                SubScreen.SETTINGS -> SettingsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
-                SubScreen.TIERS -> TierMapScreen(app, inner, tierTab, openGoal) { sub = SubScreen.NONE }
-                SubScreen.NONE -> when (tab) {
-                    Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap)
-                    Tab.STREAK -> StreakScreen(app, inner, openGoal)
-                    Tab.SHRINE -> ShrineScreen(app, inner, openGoal, onOpenBadges = { sub = SubScreen.BADGES }, onOpenTierMap = openTierMap)
-                    Tab.JOURNEY -> JourneyScreen(app, inner, openGoal) { place = it }
-                    Tab.PROFILE -> ProfileScreen(app, inner, openGoal) { sub = it }
+        CompositionLocalProvider(LocalFullScreenLayers provides layers) {
+            Scaffold(
+                // Screen readers must not read the page that is hidden under a full-screen one.
+                modifier = if (covered) Modifier.clearAndSetSemantics { } else Modifier,
+                containerColor = Color.Transparent,
+                // A clear container has no matching text colour, so without this every plain Text would be black.
+                contentColor = Ui.Text,
+                bottomBar = { ConstellationNav(selected = tab, onSelect = go) },
+            ) { inner ->
+                when (sub) {
+                    SubScreen.STATS -> StatsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
+                    SubScreen.BADGES -> BadgesScreen(app, inner, openGoal) { sub = SubScreen.NONE }
+                    SubScreen.SETTINGS -> SettingsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
+                    SubScreen.TIERS -> TierMapScreen(app, inner, tierTab, openGoal) { sub = SubScreen.NONE }
+                    SubScreen.NONE -> when (tab) {
+                        Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap)
+                        Tab.STREAK -> StreakScreen(app, inner, openGoal)
+                        Tab.SHRINE -> ShrineScreen(app, inner, openGoal, onOpenBadges = { sub = SubScreen.BADGES }, onOpenTierMap = openTierMap)
+                        Tab.JOURNEY -> JourneyScreen(app, inner, openGoal) { place = it }
+                        Tab.PROFILE -> ProfileScreen(app, inner, openGoal) { sub = it }
+                    }
                 }
             }
         }
         StatusBarShade()
         place?.let { PlaceScene(it) { place = null } }
+        FullScreenHost(layers)
+        if (head != null) {
+            // A number of its own for each one, so two alike in a row still both start from the beginning.
+            key(celebrated) { CelebrationOverlay(head) { celebrated += 1; app.model.dismissCelebration() } }
+        }
     }
 
     if (showGoal) {
@@ -113,10 +134,5 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
             onPick = { g -> scope.launch { app.model.setGoal(g) } },
             onDismiss = { showGoal = false },
         )
-    }
-
-    val head = celebrations.firstOrNull()
-    if (head != null) {
-        CelebrationOverlay(head) { app.model.dismissCelebration() }
     }
 }

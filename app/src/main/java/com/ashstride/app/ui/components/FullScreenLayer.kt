@@ -1,0 +1,68 @@
+package com.ashstride.app.ui.components
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import com.ashstride.app.ui.theme.Ui
+
+/**
+ * The pages that cover the whole screen, bars included. They are drawn by AppRoot in the window of the app itself. A Dialog
+ * will not do for this: it makes itself as tall as the display, is then placed below the clock, and loses its lower edge
+ * (with the button on it) behind the navigation bar.
+ */
+class FullScreenLayers {
+    internal class Layer(val onBack: State<() -> Unit>, val content: State<@Composable () -> Unit>)
+
+    internal val open = mutableStateListOf<Layer>()
+    val any: Boolean get() = open.isNotEmpty()
+}
+
+val LocalFullScreenLayers = staticCompositionLocalOf<FullScreenLayers?> { null }
+
+/** Shows [content] over everything for as long as this is in the composition. */
+@Composable
+fun FullScreenLayer(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val layers = LocalFullScreenLayers.current
+    if (layers == null) {
+        content()
+        return
+    }
+    val back = rememberUpdatedState(onBack)
+    val body = rememberUpdatedState(content)
+    DisposableEffect(layers) {
+        val layer = FullScreenLayers.Layer(back, body)
+        layers.open.add(layer)
+        onDispose { layers.open.remove(layer) }
+    }
+}
+
+/** Where the open layers are drawn, the last one on top. */
+@Composable
+fun FullScreenHost(layers: FullScreenLayers) {
+    for (layer in layers.open) {
+        key(layer) {
+            val still = rememberReduceMotion()
+            val shown = remember { Animatable(if (still) 1f else 0f) }
+            LaunchedEffect(Unit) { shown.animateTo(1f, tween(220)) }
+            BackHandler { layer.onBack.value() }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
+                CompositionLocalProvider(LocalContentColor provides Ui.Text) { layer.content.value() }
+            }
+        }
+    }
+}

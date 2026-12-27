@@ -153,7 +153,8 @@ Known quirks carried over: picking a card late in the week can lock in progress 
 - **Card:** the place you are at is in the window of the card and behind the whole saved image; stars are the new shader stars and the showcase shows the real badges. `CardExport.kt` saves at 3072x1728; it draws the star with a `HardwareRenderer` first, because `RuntimeShader` cannot be drawn on a software canvas, and falls back to the drawn star.
 - **Lifetime steps** rise through the metals (`BadgeCatalog.rimForSteps`): bronze, silver from 500k, gold from 2.5M, prismatic from 10M. Badge pictures are 768 px and are read at the size they are shown.
 - **0.13.1 (versionCode 53):** all 24 place pictures are rendered again at 2560x1600, the same scenes as approved (lantern positions unchanged). The picture cache is 80 MB.
-- **Still open:** the owner picks a new Supernova from two drafts.
+- **0.13.2 (versionCode 54):** the owner picked the Supernova called Shock wave (`S06`, with a drawn twin in `StarArt.supernova` for phones without shaders). A pixel asks only its nearest ray and spark, which makes it about 8 times cheaper than looping over all of them.
+- **Full-screen pages are no longer Dialogs.** Reported from the phone: the Continue button of a level-up was cut off behind the navigation bar. A Compose `Dialog` with `usePlatformDefaultWidth = false` makes itself as tall as the display and is then placed below the clock, so its lower edge is lost. Celebrations and the star page are now drawn by `AppRoot` in the window of the app (`FullScreenLayer.kt`). A celebration waits while a dialog is open, because the dialog would hide it. `EXIT_LIFT` and `exitRoom()` in `Stage.kt` place the button above the bar.
 
 ## 0.12.1: the Marathon that disappeared
 - **Reported twice:** after an Android update a day of 52,651 steps with a 10 km jog (26 Nov 2026, 44.4 km on the step app) lost The Marathon.

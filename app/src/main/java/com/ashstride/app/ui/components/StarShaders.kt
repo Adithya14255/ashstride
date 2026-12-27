@@ -340,17 +340,18 @@ float4 main(float2 xy) {
 """
 
     private const val S06 = """
+// A supernova: the flash itself. Long clean rays, the star's shell thrown off in two crisp waves, a white heart.
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float4 b = float4(0.); b.rgb += glow(float3(.66, .16, .90), d, .30, 3.2) * .42; float br = 1. + .025 * sin(t * 1.1);
-  b = layer(b, d, br * (.60 + .28 * petals(an + t * .035, 9., t * .5, .3)), float3(.40, .10, .72), float3(.26, .07, .52), .78);
-  b = layer(b, d, br * (.46 + .24 * petals(an - t * .05, 11., t * .6, 1.2)), float3(.66, .13, .78), float3(.48, .11, .72), .84);
-  // Splinters thrown outwards, again and again
-  for (int i = 0; i < 18; i++) { float k = float(i); float f = fract(t * .16 + h11(k)); float a = k * TAU / 18. + .12 * sin(k * 5.); float2 q = rot(p, -a); float r = mix(.26, .92, f); float L = .055 + .05 * h11(k + 4.); float s = (1. - smoothstep(.006, .006 + px(), abs(q.y))) * (1. - smoothstep(L * .5, L * .5 + .01, abs(q.x - r))); b = over(b, mix(float3(1., .82, 1.), float3(.74, .56, 1.), f), s * smoothstep(0., .12, f) * (1. - smoothstep(.6, 1., f)) * .9); }
-  b = layer(b, d, br * (.28 + .16 * petals(an + t * .07, 8., t * .8, 2.1)), float3(1., .62, .94), float3(.94, .30, .82), .92);
-  float ring = .56 + .015 * sin(t * .9); if (uFlaw < .5) b = over(b, float3(1., .60, .95), line(d - ring, .0085) * .80);
-  b = layer(b, d, .17 + .055 * petals(an - t * .09, 7., t, .9), float3(1., .95, 1.), float3(1., .76, .96), .95);
-  b = over(b, float3(1.), cross_(p, .66 + .03 * sin(t * 1.5), .016)); b = over(b, float3(1.), disc(d, .105)); b.rgb += float3(1., .86, 1.) * .8 * exp(-d * d * 42.);
-  b = flawless(b, p, ring, t); return shine(b, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float4 b = float4(0.); float br = 1. + .02 * sin(t * 1.2);
+  b.rgb += glow(float3(.74, .18, .86), d, .30, 3.) * .50;
+  b = over(b, mix(float3(.46, .10, .74), float3(.20, .06, .44), smoothstep(.25, .74, d)), disc(d, .70 * br) * .80); b = over(b, float3(.74, .42, 1.), line(d - .70 * br, .0055) * .9);
+  // Sixteen rays, but a pixel only asks the one it is nearest to; the sparks below do the same.
+  { float sw = .02 * sin(t * .4); float k = mod(floor((an - sw) * 16. / TAU + .5), 16.); float m = mod(k, 4.); float a = k * TAU / 16. + sw; float L = m < .5 ? .93 : m > 1.5 && m < 2.5 ? .80 : .62; float w = m < .5 ? .070 : .050; L *= .97 + .03 * sin(t * 1.4 + k * 2.); float2 q = rot(p, -a); float r = ray(p, a, .16, L, w); b = over(b, q.y > 0. ? float3(.90, .22, .74) : float3(1., .62, .90), min(r * 1.9, 1.)); }
+  b = over(b, mix(float3(1., .42, .78), float3(.80, .14, .70), smoothstep(.2, .46, d)), disc(d, .40 * br) * .94); b = over(b, float3(1., .80, .94), line(d - .40 * br, .006));
+  { float a = (floor(an * 16. / TAU) + .5) * TAU / 16.; float2 q = rot(p, -a); b = over(b, q.y > 0. ? float3(1., .74, .52) : float3(1., .90, .70), ray(p, a, .12, .385, .040)); }
+  b = over(b, float3(1., .95, .90), disc(d, .185)); b = over(b, float3(1.), disc(d, .15)); b.rgb += float3(1., .84, .92) * .7 * exp(-d * d * 28.);
+  { float k = mod(floor(an * 12. / TAU), 12.); float f = fract(t * .09 + h11(k + 2.)); float a = (k + .5) * TAU / 12. + .1 * sin(k * 9.); float2 q = p - mix(.46, .92, f) * float2(cos(a), sin(a)); b = over(b, float3(1., .86, .96), disc(length(q), .013 - .006 * f) * smoothstep(0., .12, f) * (1. - smoothstep(.7, 1., f))); }
+  b = flawless(b, p, .70 * br + .012, t); return shine(b, p);
 }
 """
 

@@ -3,6 +3,9 @@ package com.ashstride.app.ui.celebrate
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -16,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
@@ -57,6 +61,13 @@ fun rememberStageClock(key: Any, end: Float, beat: Float): StageClock {
     }
     return stage
 }
+
+/** How far the button that leaves a full-screen page stands above the navigation bar. */
+internal val EXIT_LIFT = 48.dp
+
+/** The room to keep free at the bottom of such a page, so its words never run under that button: bar, lift, button and a gap. */
+@Composable
+internal fun exitRoom(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + EXIT_LIFT + 50.dp + 16.dp
 
 internal fun easeOut(x: Float): Float { val u = 1f - x; return 1f - u * u * u }
 internal fun easeIn(x: Float): Float = x * x * x

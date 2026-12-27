@@ -355,27 +355,41 @@ private fun DrawScope.cloud(c: Offset, rad: Float, seed: Int, color: Color, a: F
     drawPath(p, Brush.radialGradient(0f to color.copy(alpha = a), 0.65f to color.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rad * 1.2f))
 }
 
+/** The flash of a dying giant: long two-tone rays, two crisp waves of its shell and a white heart. The drawn twin of S06. */
 private fun DrawScope.supernova(k: K) {
     val c = k.c
     val u = k.u
-    val pulse = 0.94f + 0.06f * k.flicker
-    val violet = Color(0xFF6B22C9); val magenta = Color(0xFFD62BAA); val pink = Color(0xFFFF7FCB)
-    glow(c, u, violet, 0.55f)
-    cloud(c, u * 0.82f * pulse, 11, violet, 0.75f, TAU * k.spin)
-    cloud(c, u * 0.62f * pulse, 57, magenta, 0.80f, -TAU * k.spin)
-    cloud(c, u * 0.42f * pulse, 91, pink, 0.90f, TAU * k.spin)
-    for (i in 0 until 64) {
-        val p = (k.rise + hash(i)) % 1f
-        val a = TAU * hash(i + 300)
-        val d0 = u * (0.12f + 0.62f * p)
-        val d1 = d0 + u * (0.08f + 0.20f * hash(i + 400)) * (1f - p * 0.5f)
-        val col = if (i % 4 == 0) Color.White else if (i % 2 == 0) pink else Color(0xFFB78BFF)
-        drawLine(col.copy(alpha = (1f - p) * 0.9f), Offset(c.x + cos(a) * d0, c.y + sin(a) * d0), Offset(c.x + cos(a) * min(d1, u), c.y + sin(a) * min(d1, u)), k.lw * (0.6f + 1.2f * hash(i)), StrokeCap.Round)
+    val swell = 1f + 0.03f * (k.flicker - 0.5f)
+    fun ray(a: Float, from: Float, to: Float, half: Float, lit: Color, shade: Color) {
+        fun at(d: Float, side: Float) = Offset(c.x + u * (cos(a) * d - sin(a) * side), c.y + u * (sin(a) * d + cos(a) * side))
+        for ((side, col) in listOf(half to shade, -half to lit)) {
+            val p = Path()
+            val foot = at(from, 0f); val edge = at(from, side); val tip = at(to, 0f)
+            p.moveTo(foot.x, foot.y); p.lineTo(edge.x, edge.y); p.lineTo(tip.x, tip.y); p.close()
+            drawPath(p, col)
+        }
     }
-    drawCircle(pink.copy(alpha = (1f - k.rise) * 0.7f), u * (0.2f + 0.76f * k.rise), c, style = Stroke(k.lw * 2f))
-    glow(c, u * 0.42f, Color.White, 1f)
-    drawCircle(Color.White, u * 0.11f * pulse, c)
-    sparkle4(c.x, c.y, u * 0.55f, 0.9f, Color.White, k.lw * 1.2f)
+    glow(c, u, Color(0xFFBD2EDB), 0.40f)
+    val outer = u * 0.70f * swell
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF751ABD), Color(0xFF330F70)), c, outer), outer, c, alpha = 0.80f)
+    drawCircle(Color(0xFFBD6BFF), outer, c, style = Stroke(maxOf(k.lw, u * 0.011f)), alpha = 0.9f)
+    for (i in 0 until 16) {
+        val reach = if (i % 4 == 0) 0.93f else if (i % 4 == 2) 0.80f else 0.62f
+        ray(TAU * i / 16f, 0.16f, reach * (0.97f + 0.03f * sin(TAU * (k.spin + i * 0.3f))), if (i % 4 == 0) 0.045f else 0.032f, Color(0xFFFF9EE6), Color(0xFFE638BD))
+    }
+    val inner = u * 0.40f * swell
+    drawCircle(Brush.radialGradient(0f to Color(0xFFFF6BC7), 0.5f to Color(0xFFFF6BC7), 1f to Color(0xFFCC24B3), center = c, radius = inner), inner, c, alpha = 0.94f)
+    drawCircle(Color(0xFFFFCCF0), inner, c, style = Stroke(maxOf(k.lw, u * 0.012f)))
+    for (i in 0 until 16) ray(TAU * (i + 0.5f) / 16f, 0.12f, 0.385f, 0.028f, Color(0xFFFFE6B3), Color(0xFFFFBD85))
+    glow(c, u * 0.34f, Color.White, 0.8f)
+    drawCircle(Color(0xFFFFF2E6), u * 0.185f, c)
+    drawCircle(Color.White, u * 0.15f, c)
+    for (i in 0 until 12) {
+        val f = (k.rise + hash(i)) % 1f
+        val a = TAU * (i + 0.5f) / 12f + 0.1f * sin(i * 9f)
+        val d = u * (0.46f + 0.46f * f)
+        drawCircle(Color(0xFFFFDBF5).copy(alpha = minOf(1f, f * 8f) * (1f - f)), u * (0.013f - 0.006f * f), Offset(c.x + cos(a) * d, c.y + sin(a) * d))
+    }
 }
 
 private fun DrawScope.whiteDwarf(k: K) {
