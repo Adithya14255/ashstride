@@ -75,6 +75,8 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
 
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
+            // Read before the source itself: a source picked while this sync runs is then left for the next one.
+            val replace = prefs.replaceDays()
             // Only the primary source counts: other apps writing the same walk are ignored, not added.
             val origins = resolveOrigins(client)
             // Distance has its own source: a watch or GPS app often writes distance while the phone sensor writes the steps.
@@ -92,7 +94,6 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
                 ChangesTokenRequest(setOf(StepsRecord::class, DistanceRecord::class)),
             )
 
-            val replace = prefs.replaceDays()
             val jogReread = prefs.jogReread()
             val rereadJogs = jogReread != SyncPrefs.JOG_REREAD_DONE && jogReread != today.toString()
             if (rereadJogs) prefs.setJogReread(today.toString())
