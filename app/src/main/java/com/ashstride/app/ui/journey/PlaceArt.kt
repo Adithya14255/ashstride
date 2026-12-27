@@ -65,7 +65,9 @@ private val UNSEEN_FILTER = ColorFilter.colorMatrix(
 /** The picture of place [index]. Until the pictures are in the app it shows the drawn view of the chapter instead. */
 @Composable
 fun PlacePicture(index: Int, chapterId: String, modifier: Modifier = Modifier, large: Boolean = false, unseen: Boolean = false, zoom: () -> Float = { 1f }) {
-    val picture = rememberArt(NewArt.place(index), if (large) 1600 else 400)
+    val small = rememberArt(NewArt.place(index), 400)
+    // The small picture stands in while the big one is read.
+    val picture = (if (large) rememberArt(NewArt.place(index), 1600) else null) ?: small
     Canvas(modifier.clipToBounds()) {
         if (picture == null) {
             drawChapterPanorama(chapterId, fogged = unseen)
@@ -77,7 +79,7 @@ fun PlacePicture(index: Int, chapterId: String, modifier: Modifier = Modifier, l
                 dstOffset = IntOffset(f.left.toInt(), f.top.toInt()),
                 dstSize = IntSize(f.width.toInt() + 1, f.height.toInt() + 1),
                 colorFilter = if (unseen) UNSEEN_FILTER else null,
-                filterQuality = FilterQuality.Medium,
+                filterQuality = FilterQuality.High,
             )
         }
     }

@@ -72,15 +72,40 @@ class StarChartTest {
                     val d = hypot(st[i].x - st[j].x, st[i].y - st[j].y)
                     check(d >= minClear, "${beast.latin}/$n: stars ${i + 1} and ${j + 1} are only $d apart")
                 }
-                for (i in st.indices) for (k in 0 until st.size - 1) {
-                    if (i == k || i == k + 1) continue
-                    val d = pointToSegment(st[i], st[k], st[k + 1])
-                    check(d >= minClear, "${beast.latin}/$n: star ${i + 1} is only $d from the line ${k + 1}-${k + 2}")
+                // The lines are pieces of the outline itself, from each star to the next.
+                val lines = Constellations.outline(beast, n)
+                assertEquals(n - 1, lines.size)
+                for (k in lines.indices) {
+                    assertEquals(st[k], lines[k].first())
+                    assertEquals(st[k + 1], lines[k].last())
+                    for (i in st.indices) {
+                        if (i == k || i == k + 1) continue
+                        val d = lines[k].zipWithNext { a, b -> pointToSegment(st[i], a, b) }.min()
+                        check(d >= minClear, "${beast.latin}/$n: star ${i + 1} is only $d from the line ${k + 1}-${k + 2}")
+                    }
                 }
-                for (k in 0 until st.size - 1) for (l in k + 2 until st.size - 1) {
-                    check(!segmentsCross(st[k], st[k + 1], st[l], st[l + 1]), "${beast.latin}/$n: lines ${k + 1} and ${l + 1} cross")
+                for (k in lines.indices) for (l in k + 2 until lines.size) {
+                    val hit = lines[k].zipWithNext().any { (a, b) -> lines[l].zipWithNext().any { (c, d) -> segmentsCross(a, b, c, d) } }
+                    check(!hit, "${beast.latin}/$n: lines ${k + 1} and ${l + 1} cross")
                 }
             }
+        }
+    }
+
+    @Test
+    fun everyStarHasASideForItsNumber() {
+        for (beast in Constellations.ALL) for (n in 28..31) {
+            val sides = Constellations.numberSides(beast, n)
+            assertEquals(n, sides.size)
+            for (s in sides) assertEquals(1f, hypot(s.x, s.y), 0.001f)
+        }
+    }
+
+    @Test
+    fun theOutlineBetweenTheStarsIsTheWholeOutline() {
+        fun length(p: List<SkyPoint>) = p.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum()
+        for (beast in Constellations.ALL) for (n in 28..31) {
+            assertEquals(beast.latin, length(beast.path), Constellations.outline(beast, n).map { length(it) }.sum(), 0.001f)
         }
     }
 

@@ -73,7 +73,7 @@ private fun starPath(cx: Float, cy: Float, rOuter: Float, rInner: Float): Path {
     return p
 }
 
-private fun medalName(kind: BadgeKind, rim: BadgeRim, locked: Boolean): String {
+internal fun medalName(kind: BadgeKind, rim: BadgeRim, locked: Boolean): String {
     val shape = when (kind) {
         BadgeKind.STREAK -> "streak"
         BadgeKind.STEPS -> "steps"
@@ -90,7 +90,7 @@ private fun medalName(kind: BadgeKind, rim: BadgeRim, locked: Boolean): String {
 }
 
 /** Ink for a number on the ribbon of a badge: the darkest shade of its own metal. */
-private fun inkOf(rim: BadgeRim): Color = when (rim) {
+internal fun inkOf(rim: BadgeRim): Color = when (rim) {
     BadgeRim.BRONZE -> Color(0xFF3A140A)
     BadgeRim.SILVER -> Color(0xFF17213F)
     BadgeRim.GOLD -> Color(0xFF472203)
@@ -102,7 +102,7 @@ private fun inkOf(rim: BadgeRim): Color = when (rim) {
 private fun Medal(picture: ImageBitmap, glyph: String, ink: Color, modifier: Modifier, badgeSize: Dp) {
     val sz = badgeSize.value
     Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
-        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.Medium)
+        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.High)
         if (glyph.isNotEmpty()) {
             // The size follows the badge, not the phone's text size, so the number always fits its ribbon.
             val textSize = with(LocalDensity.current) { (sz * minOf(0.118f, 0.56f / (0.62f * glyph.length))).dp.toSp() }
@@ -121,9 +121,9 @@ private fun Medal(picture: ImageBitmap, glyph: String, ink: Color, modifier: Mod
 }
 
 /**
- * Badge art drawn in code. The rim says how it was earned: gold Flawless, silver stitched Mended, bronze Lifetime,
- * and bronze / silver / gold / prismatic for Easy / Medium / Hard / Legendary challenges.
- * The centre shows a flame (streaks), a pair of peaks (lifetime steps), a star (challenges) or a spark (great feats).
+ * A badge. The rim says how it was earned: gold Flawless, silver stitched Mended,
+ * bronze to prismatic by size for Lifetime steps, and bronze / silver / gold / prismatic for Easy / Medium / Hard / Legendary challenges.
+ * The centre shows a constellation (streaks), a road (lifetime steps), the seven nights of a moon (vigils) or a star (great feats).
  */
 @Composable
 fun BadgeArt(
@@ -136,7 +136,7 @@ fun BadgeArt(
     badgeSize: Dp = 56.dp,
 ) {
     val sz = badgeSize.value
-    val medal = rememberArt(NewArt.badge(medalName(kind, rim, locked)), 384)
+    val medal = rememberArt(NewArt.badge(medalName(kind, rim, locked)), with(LocalDensity.current) { badgeSize.roundToPx() })
     if (medal != null) {
         Medal(medal, if (kind == BadgeKind.CHALLENGE) "" else glyph, if (locked) Smoke else inkOf(rim), modifier, badgeSize)
         return

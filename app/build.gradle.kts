@@ -13,8 +13,8 @@ android {
         applicationId = "com.ashstride.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 51
-        versionName = "0.12.1"
+        versionCode = 52
+        versionName = "0.13.0"
     }
 
     // One fixed key for every build, so a new APK installs over the old one

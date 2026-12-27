@@ -3,7 +3,18 @@ package com.ashstride.app.ui
 import com.ashstride.app.ui.theme.Ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.dp
+import com.ashstride.app.ui.journey.OpenPlace
+import com.ashstride.app.ui.journey.PlaceScene
+import com.ashstride.app.ui.theme.Sky
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +50,18 @@ enum class Tab(val label: String, val glyph: NavGlyph) {
     PROFILE("Profile", NavGlyph.PROFILE),
 }
 
+/** The pages scroll the whole height of the screen; this keeps what slides up behind the clock from being read through it. */
+@Composable
+private fun StatusBarShade() {
+    val bar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    if (bar > 0.dp) {
+        Canvas(Modifier.fillMaxWidth().height(bar + 16.dp)) {
+            val solid = bar.toPx() / size.height
+            drawRect(Brush.verticalGradient(0f to Sky.Zenith, solid * 0.8f to Sky.Zenith.copy(alpha = 0.94f), 1f to Sky.Zenith.copy(alpha = 0f)))
+        }
+    }
+}
+
 /** Pages opened from Profile. NONE means the tab itself is showing. */
 enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS }
 
@@ -52,6 +75,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val goal by app.model.goal.collectAsStateWithLifecycle()
     val celebrations by app.model.celebrations.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var place by remember { mutableStateOf<OpenPlace?>(null) }
     val openGoal = { showGoal = true }
     val go: (Tab) -> Unit = { t -> tab = t; sub = SubScreen.NONE }
 
@@ -74,11 +98,13 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap)
                     Tab.STREAK -> StreakScreen(app, inner, openGoal)
                     Tab.SHRINE -> ShrineScreen(app, inner, openGoal, onOpenBadges = { sub = SubScreen.BADGES }, onOpenTierMap = openTierMap)
-                    Tab.JOURNEY -> JourneyScreen(app, inner, openGoal)
+                    Tab.JOURNEY -> JourneyScreen(app, inner, openGoal) { place = it }
                     Tab.PROFILE -> ProfileScreen(app, inner, openGoal) { sub = it }
                 }
             }
         }
+        StatusBarShade()
+        place?.let { PlaceScene(it) { place = null } }
     }
 
     if (showGoal) {

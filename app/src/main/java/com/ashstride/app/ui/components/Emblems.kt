@@ -151,7 +151,7 @@ private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modi
             val glow = size.minDimension * (0.50f + 0.04f * minOf(level.immortalRank, 4))
             drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent), center, glow), glow, center)
         }
-        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.Medium)
+        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.High)
         val label = "${level.level}"
         val textSize = with(LocalDensity.current) { (sz * (if (label.length > 2) 0.17f else 0.23f)).dp.toSp() }
         Text(
@@ -181,7 +181,7 @@ private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modi
 fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp = 80.dp, bare: Boolean = false) {
     val color = tierColor(level.tier)
     val sz = emblemSize.value
-    val medal = rememberArt(NewArt.badge("rank_${level.tier.ordinal}"), 384)
+    val medal = rememberArt(NewArt.badge("rank_${level.tier.ordinal}"), with(LocalDensity.current) { emblemSize.roundToPx() })
     if (medal != null) {
         RankMedal(medal, level, color, modifier, emblemSize, bare)
         return

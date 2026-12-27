@@ -93,21 +93,24 @@ float hoops(float2 h, float r, float t) {
   float g = (r - 2.6) / .62; float i = floor(g); float f = fract(g); float an = atan(h.y, h.x) - t * 2.2 * pow(r, -1.5) - h11(i) * TAU; float n = 1. + mod(i, 3.); float u = abs(fract(an / TAU * n) - .5) * 2.;
   float open = .24 + .26 * h11(i + 7.); return (smoothstep(open, open + .10, u)) * smoothstep(.06, .30, f) * (1. - smoothstep(.54, .84, f)) * (.75 + .55 * h11(i + 3.) + .5 * smoothstep(.55, 1., u));
 }
-float streaks(float2 h, float r, float t) {
+// Three octaves of noise along the radius, each left out where it is finer than a pixel ([fp] is what one pixel covers), so nothing flickers.
+float thin(float f, float fp) { return 1. - smoothstep(.40, .95, f * fp); }
+float lanes(float3 p, float fp) { return .5 + .5 * (n3(p) - .5) * thin(3.4, fp) + .25 * (n3(p * 2.03 + float3(17.1, 9.2, 3.7)) - .5) * thin(6.9, fp) + .125 * (n3(p * 4.12 + float3(51.8, 27.9, 11.2)) - .5) * thin(14., fp) - .0625; }
+float streaks(float2 h, float r, float t, float fp) {
   float w = 2.6 * pow(r, -1.5);
   float P = 14.;
   float k = fract(t / P); float s = 0.;
   for (int i = 0; i < 2; i++) {
     float f = fract(k + .5 * float(i)); float2 q = rot(h, w * f * P + float(i) * 2.1) / r;
-    float n = fbm3(float3(r * 3.4 + float(i) * 9., q * 2.6)); float fine = n3(float3(r * 15., q * 3.4 + 5.)); 
+    float n = lanes(float3(r * 3.4 + float(i) * 9., q * 2.6), fp); float fine = mix(.5, n3(float3(r * 15., q * 3.4 + 5.)), thin(15., fp));
     s += (1. - abs(2. * f - 1.)) * (n * 1.15 + fine * .42);
   }
   return s;
 }
-float4 diskAt(float3 h, float3 v, float t) {
+float4 diskAt(float3 h, float3 v, float t, float fp) {
   float r0 = length(h.xz);
   float e = smoothstep(2.35, 2.9, r0) * (1. - smoothstep(uOut * .55, uOut, r0));
-  float s = streaks(h.xz, r0, t);
+  float s = streaks(h.xz, r0, t, fp);
   float T = pow(2.9 / r0, 1.35);
   float beta = .62 / sqrt(max(r0 - 1., .6));
   float dop = pow(1. / (1. + beta * dot(float3(-h.z, 0., h.x) / r0, normalize(v))), 3. * uBeam);
@@ -118,6 +121,7 @@ float4 diskAt(float3 h, float3 v, float t) {
 }
 float4 hole(float2 p, float t) {
   float2 q = rot(p, uTilt); q *= 2.6 / uShadow;       // the shadow's edge sits at an impact of 2.6
+  if (length(q) > uOut * 1.08 + .9) return float4(0.);   // light this far out never meets the disk
   float si = sin(uInc); float co = cos(uInc);
   float3 fw = float3(0., -si, co); float3 up = float3(0., co, si);
   float3 v = normalize(fw * 22. + float3(q.x, 0., 0.) - up * q.y);
@@ -142,12 +146,19 @@ float4 hole(float2 p, float t) {
     }
     pos = np;
   }
-  float b = length(q); cap = 1. - smoothstep(2.54, 2.62, b);
+  float b = length(q); float pq = 5.2 / (uShadow * min(uSize.x, uSize.y));   // one pixel, in the units of q
+  cap = 1. - smoothstep(2.54, 2.62, b);
   float3 col = uMid * z1 * .055 * (1. - .7 * cap); float tr = 1.; float rt = 1.;
-  if (hits > .5) { float4 d = diskAt(a1, v1, t); col += d.rgb; tr = 1. - d.a; if (a1.z < 0.) rt = tr; col += (1. - .7 * cap) * tr * uMid * z2 * .055; }
-  float far = uArcs > .5 ? smoothstep(2.75, 3.2, b) : 1.;   // hoops seen the second time round are too fine to draw
-  if (hits > 1.5) { float4 d = diskAt(a2, v2, t) * far; col += tr * d.rgb; tr *= 1. - d.a; }
-  if (hits > 2.5 && b > 2.72 && uArcs < .5) { float4 d = diskAt(a3, v3, t); col += tr * d.rgb; tr *= 1. - d.a; }
+  // Rays that all but circle the hole land anywhere at all: the photon ring stands for them.
+  float calm = smoothstep(2.64, 2.76, b);
+  float far = uArcs > .5 ? 0. : 1.;   // hoops seen the second time round are too fine to draw
+  if (hits > .5) {
+    // Seen straight: the near half below the middle and the far half above it. Anything else was bent round and is squeezed together.
+    float ra = length(a1.xz); float seen = a1.z * q.y < 0. ? 1. : 0.;
+    float fp = seen > .5 ? pq * (abs(a1.x) + abs(a1.z) / max(abs(normalize(v1).y), .08)) / ra : pq * (3. + 2.2 * max(ra - 2.6, 0.));
+    float4 d = diskAt(a1, v1, t, fp) * (a1.z < 0. && q.y > 0. && ra < length(float2(q.x, q.y / si)) ? mix(calm, 1., smoothstep(0., .6, q.y)) : seen > .5 ? calm : calm * far); col += d.rgb; tr = 1. - d.a; if (a1.z < 0.) rt = tr; col += (1. - .7 * cap) * tr * uMid * z2 * .055; }
+  if (hits > 1.5) { float4 d = diskAt(a2, v2, t, pq * (3. + 2.2 * max(length(a2.xz) - 2.6, 0.))) * far * calm; col += tr * d.rgb; tr *= 1. - d.a; }
+  if (hits > 2.5 && b > 2.72 && uArcs < .5) { float4 d = diskAt(a3, v3, t, 1.) * calm; col += tr * d.rgb; tr *= 1. - d.a; }
   // The photon ring: light that went round before it reached us.
   float side = .62 - .38 * q.x / max(b, .01) * uBeam;
   float ring = exp(-sq((b - 2.61) / .050)) + .10 * exp(-sq((b - 2.66) / .14));

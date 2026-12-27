@@ -49,13 +49,18 @@ object BadgeCatalog {
         else -> badgeId
     }
 
+    /** The metal of a lifetime-steps badge rises with the milestone. */
+    fun rimForSteps(milestone: Long): BadgeRim = when {
+        milestone >= 10_000_000L -> BadgeRim.PRISMATIC
+        milestone >= 2_500_000L -> BadgeRim.GOLD
+        milestone >= 500_000L -> BadgeRim.SILVER
+        else -> BadgeRim.BRONZE
+    }
+
     private fun fromAward(a: BadgeAward): BadgeEntry {
         val isStreak = a.badgeId.startsWith("streak_")
-        val glyph = if (isStreak) {
-            a.badgeId.removePrefix("streak_")
-        } else {
-            glyphForSteps(a.badgeId.removePrefix("steps_").toLongOrNull() ?: 0L)
-        }
+        val milestone = a.badgeId.removePrefix("steps_").toLongOrNull() ?: 0L
+        val glyph = if (isStreak) a.badgeId.removePrefix("streak_") else glyphForSteps(milestone)
         return BadgeEntry(
             key = keyOf(a.badgeId, a.variant),
             badgeId = a.badgeId,
@@ -65,7 +70,7 @@ object BadgeCatalog {
             rim = when (a.variant) {
                 BadgeVariant.PURE -> BadgeRim.GOLD
                 BadgeVariant.MENDED -> BadgeRim.SILVER
-                BadgeVariant.STANDARD -> BadgeRim.BRONZE
+                BadgeVariant.STANDARD -> rimForSteps(milestone)
             },
             stitched = a.variant == BadgeVariant.MENDED,
             variantLabel = when (a.variant) {

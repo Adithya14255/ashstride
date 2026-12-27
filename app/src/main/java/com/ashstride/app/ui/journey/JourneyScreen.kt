@@ -4,7 +4,6 @@ import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.theme.LabelSans
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.rememberReduceMotion
-import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SkyBody
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
@@ -19,8 +18,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.border
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
-import com.ashstride.app.ui.components.DialogButton
-import com.ashstride.app.ui.components.AshDialog
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,9 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -72,12 +72,11 @@ import com.ashstride.app.ui.theme.Sky
 private enum class WpState { REACHED, NEXT, FAR }
 
 @Composable
-fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit) {
+fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onOpenPlace: (OpenPlace) -> Unit) {
     val model = app.model
     val journey by model.journey.collectAsStateWithLifecycle()
     val goal by model.goal.collectAsStateWithLifecycle()
     val story = model.story
-    var lore by remember { mutableStateOf<Waypoint?>(null) }
 
     Column(
         modifier = Modifier
@@ -93,7 +92,8 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             Text("Loading the road...", color = Sky.Muted)
         } else {
             JourneyHeader(story, j)
-            WhereYouAre(story, j) { lore = it }
+            val open: (Int, Rect) -> Unit = { index, from -> onOpenPlace(openPlace(story, j, index, from)) }
+            WhereYouAre(story, j, open)
             Text(
                 j.chapter.intro,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DisplaySerif, fontStyle = FontStyle.Italic),
@@ -103,26 +103,9 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             TrackedLabel("The road", color = Sky.Dust)
             RoadStrip(story, j)
             SkyHair()
-            Trail(story, j) { lore = it }
+            Trail(story, j, open)
         }
         Spacer(Modifier.height(8.dp))
-    }
-
-    val w = lore
-    if (w != null) {
-        val index = story.waypoints.indexOf(w)
-        AshDialog(
-            title = w.name,
-            onDismissRequest = { lore = null },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PlacePicture(index, w.chapterId, Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(Ui.RadiusSmall)), large = true)
-                    TrackedLabel("${Fmt.n(Math.round(w.km))} km", color = Sky.Dust)
-                    SkyLore(w.text, maxLines = 12)
-                }
-            },
-            confirmButton = { DialogButton("Close", onClick = { lore = null }, quiet = true) },
-        )
     }
 }
 
@@ -135,25 +118,52 @@ private fun JourneyHeader(story: Story, j: JourneyPosition) {
     }
 }
 
+/** Remembers where a picture is on the screen, so that the place can open out of it. */
+private class Spot {
+    var at: LayoutCoordinates? = null
+
+    /** The whole picture in the pixels of the window, also when part of it is scrolled out of sight. */
+    fun rect(): Rect = at?.takeIf { it.isAttached }?.let { Rect(it.positionInRoot(), it.size.toSize()) } ?: Rect.Zero
+}
+
+private fun openPlace(story: Story, j: JourneyPosition, index: Int, from: Rect): OpenPlace {
+    val w = story.waypoints[index]
+    val last = (j.reached.size - 1).coerceAtLeast(0)
+    val beyond = Math.round(j.km - w.km)
+    return OpenPlace(
+        index, w, story.chapters.firstOrNull { it.id == w.chapterId }?.title ?: "",
+        standing = when {
+            index == last && beyond < 1 -> "You are here"
+            index == last -> "You are here · ${Fmt.n(beyond)} km past"
+            index < last -> "You have been here"
+            else -> "Next · ${Fmt.n(Math.round(w.km - j.km).coerceAtLeast(1))} km to go"
+        },
+        here = index == last, reached = index <= last, from = from,
+    )
+}
+
 /**
  * The place you are at, or the last one you passed, as a picture with a light on the spot where you stand. Under it, the stretch
  * of road to the next place with your light on it.
  */
 @Composable
-private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Waypoint) -> Unit) {
+private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Int, Rect) -> Unit) {
     val index = (j.reached.size - 1).coerceAtLeast(0)
     val here = story.waypoints[index]
     val next = j.next
     val time = rememberShaderTime()
     val beyond = Math.round(j.km - here.km)
+    val spot = remember { Spot() }
+    val nextSpot = remember { Spot() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.32f)
+                .onGloballyPositioned { spot.at = it }
                 .clip(RoundedCornerShape(Ui.Radius))
                 .border(1.dp, Ui.Stroke, RoundedCornerShape(Ui.Radius))
-                .clickable { onPlace(here) },
+                .clickable(onClickLabel = "Open the place") { onPlace(index, spot.rect()) },
         ) {
             PlacePicture(index, here.chapterId, Modifier.fillMaxSize(), large = true)
             Canvas(Modifier.fillMaxSize()) {
@@ -166,7 +176,10 @@ private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Waypoint) ->
             }
         }
         if (next != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.clickable(onClickLabel = "Open the place") { onPlace(index + 1, nextSpot.rect()) },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TrackedLabel("Next", size = 10.5.sp)
                     Text(next.name, style = MaterialTheme.typography.titleMedium, color = Ui.Text)
@@ -175,7 +188,7 @@ private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Waypoint) ->
                 }
                 PlacePicture(
                     index + 1, next.chapterId,
-                    Modifier.size(112.dp, 84.dp).clip(RoundedCornerShape(Ui.RadiusSmall)).border(1.dp, Ui.Stroke, RoundedCornerShape(Ui.RadiusSmall)),
+                    Modifier.size(112.dp, 84.dp).onGloballyPositioned { nextSpot.at = it }.clip(RoundedCornerShape(Ui.RadiusSmall)).border(1.dp, Ui.Stroke, RoundedCornerShape(Ui.RadiusSmall)),
                     unseen = true,
                 )
             }
@@ -261,7 +274,7 @@ private fun RoadStrip(story: Story, j: JourneyPosition) {
 }
 
 @Composable
-private fun Trail(story: Story, j: JourneyPosition, onPlace: (Waypoint) -> Unit) {
+private fun Trail(story: Story, j: JourneyPosition, onPlace: (Int, Rect) -> Unit) {
     val nextKm = j.next?.km
     var lastChapter = ""
     Column {
@@ -284,17 +297,18 @@ private fun Trail(story: Story, j: JourneyPosition, onPlace: (Waypoint) -> Unit)
 }
 
 @Composable
-private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Waypoint) -> Unit) {
+private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Int, Rect) -> Unit) {
+    val spot = remember { Spot() }
     val lit = state != WpState.FAR
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = lit, onClick = { onPlace(w) })
+            .clickable(enabled = lit, onClick = { onPlace(index, spot.rect()) })
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlacePicture(index, w.chapterId, Modifier.size(92.dp, 64.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.Stroke, RoundedCornerShape(12.dp)), unseen = state != WpState.REACHED)
+        PlacePicture(index, w.chapterId, Modifier.size(92.dp, 64.dp).onGloballyPositioned { spot.at = it }.clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.Stroke, RoundedCornerShape(12.dp)), unseen = state != WpState.REACHED)
         Column(Modifier.weight(1f)) {
             Text(
                 if (state == WpState.FAR) "Unseen" else w.name,

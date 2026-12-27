@@ -149,6 +149,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             val equippedEntry = badges.firstOrNull { it.key == equipped }
 
             // The trading card. Touch it and the light moves.
+            val placeIndex = ((journey?.reached?.size ?: 1) - 1).coerceAtLeast(0)
             val cardData = CardData(
                 name = name,
                 title = title.name,
@@ -176,6 +177,8 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                     .map { CardBadge(it.glyph, it.kind, it.rim, it.stitched) },
                 goal = goal,
                 daysWalked = ledger.size,
+                placeIndex = placeIndex,
+                placeName = model.story.waypoints[placeIndex].name,
             )
             AshProfileSuite(cardData)
             AshButton(

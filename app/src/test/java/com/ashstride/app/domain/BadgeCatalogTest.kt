@@ -19,6 +19,15 @@ class BadgeCatalogTest {
     }
 
     @Test
+    fun lifetimeStepsRiseThroughTheMetals() {
+        fun rim(steps: Long) = BadgeCatalog.entries(listOf(BadgeAward("steps_$steps", BadgeVariant.STANDARD, d("2025-09-01"), 1)), emptyList()).single().rim
+        assertEquals(listOf(BadgeRim.BRONZE, BadgeRim.BRONZE), listOf(100_000L, 250_000L).map { rim(it) })
+        assertEquals(listOf(BadgeRim.SILVER, BadgeRim.SILVER), listOf(500_000L, 1_000_000L).map { rim(it) })
+        assertEquals(listOf(BadgeRim.GOLD, BadgeRim.GOLD), listOf(2_500_000L, 5_000_000L).map { rim(it) })
+        assertEquals(BadgeRim.PRISMATIC, rim(10_000_000L))
+    }
+
+    @Test
     fun titles() {
         assertEquals("30-day streak", BadgeCatalog.titleForId("streak_30"))
         assertEquals("1,000,000 lifetime steps", BadgeCatalog.titleForId("steps_1000000"))

@@ -136,9 +136,11 @@ fun BeastChart(
     val gaps = remember(stars) { StarChart.nearestGaps(stars) }
     val finished = StarChart.isFinished(month, today)
     val beast = Constellations.forMonth(month.monthValue)
-    val painted = rememberArt(NewArt.beast(beast.key), 1024)
+    val painted = rememberArt(NewArt.beast(beast.key), 1600)
     val art = painted ?: ImageBitmap.imageResource(beastDrawable(beast.key))
     val frame = beast.frame
+    val outline = remember(beast, stars.size) { Constellations.outline(beast, stars.size) }
+    val sides = remember(beast, stars.size) { Constellations.numberSides(beast, stars.size) }
     val context = LocalContext.current
     val reduce = rememberReduceMotion()
     val transition = rememberInfiniteTransition(label = "chartPulse")
@@ -160,6 +162,7 @@ fun BeastChart(
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Muted.toArgb()
+            textAlign = android.graphics.Paint.Align.CENTER
             typeface = AppFonts.label(context) ?: Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
     }
@@ -212,16 +215,8 @@ fun BeastChart(
 
         drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit }, painted = painted != null)
 
-        // Lines joining consecutive lit days; a mend makes the thread gold.
-        for (l in links) {
-            val a = fit.at(stars[l.from].point)
-            val b = fit.at(stars[l.to].point)
-            // A short link between crowded stars is drawn thinner so neighbouring lines never merge.
-            val len = (b - a).getDistance()
-            val thin = (len / 26.dp.toPx()).coerceIn(0.6f, 1f)
-            if (l.gold) drawLine(Sky.Dust.copy(alpha = 0.9f), a, b, strokeWidth = 1.6.dp.toPx() * thin, cap = StrokeCap.Round)
-            else drawLine(Sky.Fire.copy(alpha = 0.55f), a, b, strokeWidth = 1.2.dp.toPx() * thin, cap = StrokeCap.Round)
-        }
+        // The outline of the animal lights up from each lit day to the next; a mend makes the thread gold.
+        for (l in links) drawThread(outline[l.from].map { fit.at(it) }, l.gold, 1.dp.toPx())
 
         // The stars themselves.
         for ((idx, s) in stars.withIndex()) {
@@ -252,11 +247,12 @@ fun BeastChart(
         // Small day numbers every fifth day, and the Greek letter of the month's brightest star.
         drawIntoCanvas { canvas ->
             digits.textSize = 10.dp.toPx()
-            digits.alpha = 140
+            digits.alpha = 170
             for (s in stars) {
                 if (s.day == 1 || s.day % 5 == 0) {
                     val o = fit.at(s.point)
-                    canvas.nativeCanvas.drawText(s.day.toString(), o.x + 7.dp.toPx(), o.y + 14.dp.toPx(), digits)
+                    val side = sides[s.day - 1]
+                    canvas.nativeCanvas.drawText(s.day.toString(), o.x + side.x * 14.dp.toPx(), o.y + side.y * 13.dp.toPx() + 3.5.dp.toPx(), digits)
                 }
             }
             if (brightest != null) {
@@ -266,6 +262,15 @@ fun BeastChart(
             }
         }
     }
+}
+
+/** A piece of the animal's outline, lit: a soft glow with a bright thread in it. [unit] is one dp of the chart. */
+private fun DrawScope.drawThread(points: List<Offset>, gold: Boolean, unit: Float) {
+    val path = Path()
+    points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+    val color = if (gold) Sky.Dust else Sky.Fire
+    drawPath(path, color.copy(alpha = 0.20f), style = Stroke(5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, color.copy(alpha = if (gold) 0.95f else 0.80f), style = Stroke(1.7f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.litStar(o: Offset, magnitude: StarMagnitude, k: Float) {
@@ -301,6 +306,7 @@ fun Planisphere(
     onMonth: (YearMonth) -> Unit,
 ) {
     val months = remember(year, byDate, today) { (1..12).map { StarChart.stars(YearMonth.of(year, it), byDate, today) } }
+    val outlines = remember(months) { months.mapIndexed { i, stars -> Constellations.outline(Constellations.forMonth(i + 1), stars.size) } }
     val painted = (1..12).map { rememberArt(NewArt.beast(Constellations.forMonth(it).key), 384) }
     val arts = (1..12).map { painted[it - 1] ?: ImageBitmap.imageResource(beastDrawable(Constellations.forMonth(it).key, small = true)) }
     val context = LocalContext.current
@@ -378,9 +384,7 @@ fun Planisphere(
             if (reached) {
                 for (l in StarChart.links(stars)) {
                     if (!stars[l.from].lit && !stars[l.to].lit) continue
-                    val a = fit.at(stars[l.from].point)
-                    val b = fit.at(stars[l.to].point)
-                    drawLine(if (l.gold) Sky.Dust.copy(alpha = 0.85f) else Sky.Fire.copy(alpha = 0.45f), a, b, strokeWidth = 0.8.dp.toPx())
+                    drawThread(outlines[m - 1][l.from].map { fit.at(it) }, l.gold, 0.6.dp.toPx())
                 }
                 for (s in stars) {
                     val q = fit.at(s.point)
