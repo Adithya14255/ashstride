@@ -152,13 +152,13 @@ fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = tr
 /** One line per star, in the order of [STAR_NAMES]. */
 val STAR_DESCRIPTIONS: List<String> = listOf(
     "A cloud of gas and dust, turning, drawing itself into a core. Nothing has lit yet, but everything will.",
-    "Too small to burn for real, glowing with the heat it was born with. A banded, dim ember.",
+    "Too small to burn for real, glowing with the heat it was born with. Banded, dim and calm.",
     "A small, red, patient star. It burns slowly and it will burn for a very long time.",
     "Steady, warm and golden, with a world in orbit. The kind of star a life can be built around.",
     "Young, enormous and blindingly blue. It burns fast, and it is not afraid of it.",
     "Swollen and red, its surface boiling in vast cells. Near the end, and magnificent.",
     "The explosion at the end of a giant's life. For a few weeks it outshines a galaxy.",
-    "What the fire leaves behind: a small, white-hot ember the size of a world, cooling for ever.",
+    "What a star leaves behind: a small, white-hot heart the size of a world, cooling for ever.",
     "A spinning neutron star sweeping the dark with twin beams of light, keeping time like a lighthouse.",
     "The star falls in on itself. Nothing can hold the weight, and the collapse has begun.",
     "About as wide as a city, and still a black hole. The smallest one you will meet here.",

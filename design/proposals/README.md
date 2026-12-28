@@ -15,4 +15,4 @@ Run from inside `source/`:
 
 `beasts_v4/` holds the twelve month animals as they are in the app now: the first drawings of `source/`, redrawn as white light with fur, wings and star dust (`python ghost.py` draws them, `python snap4.py` lays the star paths and zoom boxes of `StarChart.kt` on them, `sheet.webp` shows all twelve). `beasts_v3/` is the earlier set drawn by hand as curves; the owner found it plain, so it is no longer used.
 
-`quiet/letters.js` holds the drafts of the moving lettering (chosen: Comet, Rising light, one motif for each title). `stars_v2/` holds the shader sources of the new Red Dwarf, Yellow Dwarf and Blue Giant, which are not approved yet and not in the app.
+`quiet/letters.js` holds the drafts of the moving lettering (chosen: Comet, Rising light, one motif for each title). `stars_v2/` holds the shader sources of the new Red Dwarf, Yellow Dwarf and Blue Giant, the drafts of the ones in the app since 0.16.0 (`StarShaders.kt`).
