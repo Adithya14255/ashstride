@@ -71,7 +71,7 @@ fun Page(contentPadding: PaddingValues, gap: Dp = 22.dp, content: @Composable Co
 @Composable
 fun ScreenHeader(title: String, subtitle: String? = null) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = Ui.Text, modifier = Modifier.semantics { heading() })
+        TitleLettering(title)
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ui.Text2)
     }
 }

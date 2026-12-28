@@ -1,0 +1,8 @@
+<resources>
+    <!-- The system shows the eclipse first; ui/Opening.kt goes on from the same picture in the same place. -->
+    <style name="Theme.Ashstride" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/ash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

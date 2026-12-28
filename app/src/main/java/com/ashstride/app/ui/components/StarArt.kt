@@ -22,6 +22,7 @@ import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.theme.Gold
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -352,35 +353,26 @@ private fun DrawScope.cloud(c: Offset, rad: Float, seed: Int, color: Color, a: F
     drawPath(p, Brush.radialGradient(0f to color.copy(alpha = a), 0.65f to color.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rad * 1.2f))
 }
 
-/** The flash of a dying giant: long two-tone rays, two crisp waves of its shell and a white heart. The drawn twin of S06. */
+/** A nebula bursting out of a white heart, warm inside and cold at its edge. The drawn twin of S06. */
 private fun DrawScope.supernova(k: K) {
     val c = k.c
     val u = k.u
-    val swell = 1f + 0.03f * (k.flicker - 0.5f)
-    fun ray(a: Float, from: Float, to: Float, half: Float, lit: Color, shade: Color) {
-        fun at(d: Float, side: Float) = Offset(c.x + u * (cos(a) * d - sin(a) * side), c.y + u * (sin(a) * d + cos(a) * side))
-        for ((side, col) in listOf(half to shade, -half to lit)) {
-            val p = Path()
-            val foot = at(from, 0f); val edge = at(from, side); val tip = at(to, 0f)
-            p.moveTo(foot.x, foot.y); p.lineTo(edge.x, edge.y); p.lineTo(tip.x, tip.y); p.close()
-            drawPath(p, col)
+    val warm = listOf(Color(0xFF2E7BF5), Color(0xFF7A35E0), Color(0xFFE040C0), Color(0xFFFF6E86), Color(0xFFFFD69A))
+    glow(c, u, Color(0xFF8A35DB), 0.42f)
+    // Clouds in five shells, each turned a little against the next. A cloud swells and settles in its own time.
+    for ((shell, color) in warm.withIndex()) {
+        val far = u * (0.66f - 0.135f * shell)
+        val n = 13 - 2 * shell
+        for (i in 0 until n) {
+            val h = hash(i + 17 * shell)
+            val a = TAU * (i + 0.6f * h) / n + 0.35f * shell
+            val d = far * (0.80f + 0.34f * hash(i + 5 + 17 * shell)) * (1f + 0.03f * sin(TAU * (k.spin * 2f + h)))
+            glow(Offset(c.x + cos(a) * d, c.y + sin(a) * d), u * (0.20f + 0.12f * hash(i + 9 + 17 * shell)), color, 0.62f)
         }
     }
-    glow(c, u, Color(0xFFBD2EDB), 0.40f)
-    val outer = u * 0.70f * swell
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF751ABD), Color(0xFF330F70)), c, outer), outer, c, alpha = 0.80f)
-    drawCircle(Color(0xFFBD6BFF), outer, c, style = Stroke(maxOf(k.lw, u * 0.011f)), alpha = 0.9f)
-    for (i in 0 until 16) {
-        val reach = if (i % 4 == 0) 0.93f else if (i % 4 == 2) 0.80f else 0.62f
-        ray(TAU * i / 16f, 0.16f, reach * (0.97f + 0.03f * sin(TAU * (k.spin + i * 0.3f))), if (i % 4 == 0) 0.045f else 0.032f, Color(0xFFFF9EE6), Color(0xFFE638BD))
-    }
-    val inner = u * 0.40f * swell
-    drawCircle(Brush.radialGradient(0f to Color(0xFFFF6BC7), 0.5f to Color(0xFFFF6BC7), 1f to Color(0xFFCC24B3), center = c, radius = inner), inner, c, alpha = 0.94f)
-    drawCircle(Color(0xFFFFCCF0), inner, c, style = Stroke(maxOf(k.lw, u * 0.012f)))
-    for (i in 0 until 16) ray(TAU * (i + 0.5f) / 16f, 0.12f, 0.385f, 0.028f, Color(0xFFFFE6B3), Color(0xFFFFBD85))
-    glow(c, u * 0.34f, Color.White, 0.8f)
-    drawCircle(Color(0xFFFFF2E6), u * 0.185f, c)
-    drawCircle(Color.White, u * 0.15f, c)
+    glow(c, u * 0.36f, Color(0xFFFFF0DC), 0.95f)
+    sparkle4(c.x, c.y, u * 0.50f, 0.85f, Color.White, k.lw)
+    drawCircle(Color.White, u * 0.07f, c)
     for (i in 0 until 12) {
         val f = (k.rise + hash(i)) % 1f
         val a = TAU * (i + 0.5f) / 12f + 0.1f * sin(i * 9f)
@@ -557,21 +549,31 @@ private fun DrawScope.arc(c: Offset, rad: Float, start: Float, sweep: Float, col
     drawArc(color.copy(alpha = a.coerceIn(0f, 1f)), start, sweep, false, Offset(c.x - rad, c.y - rad), Size(rad * 2f, rad * 2f), style = Stroke(sw(w), cap = StrokeCap.Round))
 }
 
-/** V723 Mon: no disk at all. It shows only by bending starlight into paired arcs. */
+/** V723 Mon: seven arms of cool gas, no two alike, that wind thin into a small, quiet hole. */
 private fun DrawScope.lensHole(k: K, h: Hole) {
     val c = k.c
     val r = k.r
     halo(c, r, r * 2f, h.mid, 0.30f)
-    for (i in 0 until 11) {
-        val rad = r * 1.22f + (k.u * 0.90f - r * 1.22f) * i / 10f
-        val start = 360f * k.spin * (if (i % 3 == 0) 2f else 1f) + 360f * hash(i)
-        val sweep = 18f + 55f * hash(i + 40)
-        for (m in 0..1) arc(c, rad, start + 180f * m, sweep * (1f - 0.4f * m), if (i % 2 == 0) h.hot else h.mid, 0.95f - 0.06f * i - 0.2f * m, r * (0.07f - 0.004f * i))
+    rotate(-8f, c) {
+        scale(1f, 0.66f, c) {
+            for (arm in 0 until 7) {
+                val far = (k.u * 0.94f - r) * (0.62f + 0.38f * hash(arm + 4))
+                val wide = r * (0.10f + 0.22f * hash(arm + 8))
+                val from = TAU * (arm + 0.5f * hash(arm + 1)) / 7f + TAU * k.spin
+                var last = Offset.Unspecified
+                for (i in 0..26) {
+                    val q = i / 26f
+                    val d = r * 1.04f + far * q
+                    val a = from - 2.5f * ln(d / r)
+                    val p = Offset(c.x + cos(a) * d, c.y + sin(a) * d)
+                    if (i > 0) drawLine(lerp(h.hot, h.mid, minOf(1f, q * 2f)).copy(alpha = (1f - q) * (0.55f + 0.45f * hash(arm + 2))), last, p, sw(wide * (0.25f + 0.75f * q)), StrokeCap.Round)
+                    last = p
+                }
+            }
+        }
     }
     drawCircle(VOID, r, c)
-    drawCircle(h.mid.copy(alpha = 0.5f), r * 1.05f, c, style = Stroke(r * 0.12f))
     drawCircle(h.hot, r * 1.02f, c, style = Stroke(sw(r * 0.035f)))
-    sparkle4(c.x + r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.6f + 0.4f * k.flicker, Color.White, k.lw)
 }
 
 /** Sagittarius A*: smooth ribbons of fire flowing round the hole, each fading in and out with no hard ends. */

@@ -110,10 +110,14 @@ uniform float uOut;     // outer edge of the disk, in shadow radii of the hole i
 uniform float3 uHot; uniform float3 uMid; uniform float3 uDeep;
 uniform float uBeam;
 uniform float uSharp;
-uniform float uArcs;    // 1: the disk is a set of separate broken hoops instead of one sheet of gas
-float hoops(float2 h, float r, float t) {
-  float g = (r - 2.6) / .62; float i = floor(g); float f = fract(g); float an = atan(h.y, h.x) - t * 2.2 * pow(r, -1.5) - h11(i) * TAU; float n = 1. + mod(i, 3.); float u = abs(fract(an / TAU * n) - .5) * 2.;
-  float open = .24 + .26 * h11(i + 7.); return (smoothstep(open, open + .10, u)) * smoothstep(.06, .30, f) * (1. - smoothstep(.54, .84, f)) * (.75 + .55 * h11(i + 3.) + .5 * smoothstep(.55, 1., u));
+uniform float uArcs;    // 1: the gas has gathered into separate arms instead of one sheet
+// Seven arms, no two alike: each has its own place, width, reach and light, and all of them wind thin on the way in.
+float arms(float2 h, float r, float t) {
+  float an = atan(h.y, h.x) + 3.1 * log(r) - t * .22; float w = n3(float3(h * .8, t * .05)) - .5; float s = .04;
+  for (int i = 0; i < 7; i++) { float k = float(i); float a = h11(k * 3.7 + 1.); float b = h11(k * 5.3 + 8.); float at = (k + .55 * (a - .5)) * TAU / 7.; float d = (fract((an - at) / TAU + .5) - .5) * TAU + w * .22;
+    float wide = mix(.20, .66, b); float far = uOut * mix(.60, 1.04, h11(k * 2.9 + 4.)); float u = 1. - abs(d) / wide; float on = 1. - smoothstep(far * .62, far, r);
+    s = max(s, on * mix(.55, 1., a) * (smoothstep(0., .60, u) * .58 + .62 * exp(-sq((d - wide * .42) / (wide * .20 + .02))))); }
+  return s;
 }
 // Three octaves of noise along the radius, each left out where it is finer than a pixel ([fp] is what one pixel covers), so nothing flickers.
 float thin(float f, float fp) { return 1. - smoothstep(.40, .95, f * fp); }
@@ -136,7 +140,7 @@ float4 diskAt(float3 h, float3 v, float t, float fp) {
   float T = pow(2.9 / r0, 1.35);
   float beta = .62 / sqrt(max(r0 - 1., .6));
   float dop = pow(1. / (1. + beta * dot(float3(-h.z, 0., h.x) / r0, normalize(v))), 3. * uBeam);
-  float den = e * smoothstep(.30, .98, s + .34 * T); if (uArcs > .5) { s = hoops(h.xz, r0, t); den = e * clamp(max(s, .10), 0., 1.); }
+  float den = e * smoothstep(.30, .98, s + .34 * T); if (uArcs > .5) { s = arms(h.xz, r0, t); den = e * clamp(max(s, .10), 0., 1.); }
   float br = T * dop * (.35 + 1.75 * pow(s, uSharp));
   float3 c = mix(uDeep, uMid, clamp(br * 1.25, 0., 1.)); c = mix(c, uHot, clamp((br - .85) * .55, 0., 1.));
   return float4(c * br / (1. + .22 * br) * den * 2.0, clamp(den * (.55 + .4 * T), 0., .96));
@@ -173,7 +177,7 @@ float4 hole(float2 p, float t) {
   float3 col = uMid * z1 * .055 * (1. - .7 * cap); float tr = 1.; float rt = 1.;
   // Rays that all but circle the hole land anywhere at all: the photon ring stands for them.
   float calm = smoothstep(2.64, 2.76, b);
-  float far = uArcs > .5 ? 0. : 1.;   // hoops seen the second time round are too fine to draw
+  float far = uArcs > .5 ? 0. : 1.;   // arms seen the second time round are too fine to draw
   if (hits > .5) {
     // Seen straight: the near half below the middle and the far half above it. Anything else was bent round and is squeezed together.
     float ra = length(a1.xz); float seen = a1.z * q.y < 0. ? 1. : 0.;
@@ -369,18 +373,23 @@ float4 main(float2 xy) {
 """
 
     private const val S06 = """
-// A supernova: the flash itself. Long clean rays, the star's shell thrown off in two crisp waves, a white heart.
+// A supernova: a nebula bursting out of a white heart, warm inside and cold at its edge.
+// Gas thrown out of the middle. The noise is read along the direction and the logarithm of the distance, so it streams outwards for ever and keeps its shape.
+float2 burst(float2 p, float d, float t) {
+  float2 u = p / max(d, .001); float z = log(max(d, .02)) * 1.35 - t * .050; float w = fbm3(float3(u * 1.9, z * 1.5 + 3.)) - .45;
+  float2 v = rot(u, w * 1.5); float a = fbm(float3(v * 1.65, z * 1.9 + w * 1.7)); float b = n3(float3(v * 4.6, z * 4.6 + a * 2.6 + 9.));
+  return float2(a, 1. - abs(2. * b - 1.));
+}
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float4 b = float4(0.); float br = 1. + .02 * sin(t * 1.2);
-  b.rgb += glow(float3(.74, .18, .86), d, .30, 3.) * .50;
-  b = over(b, mix(float3(.46, .10, .74), float3(.20, .06, .44), smoothstep(.25, .74, d)), disc(d, .70 * br) * .80); b = over(b, float3(.74, .42, 1.), line(d - .70 * br, .0055) * .9);
-  // Sixteen rays, but a pixel only asks the one it is nearest to; the sparks below do the same.
-  { float sw = .02 * sin(t * .4); float k = mod(floor((an - sw) * 16. / TAU + .5), 16.); float m = mod(k, 4.); float a = k * TAU / 16. + sw; float L = m < .5 ? .93 : m > 1.5 && m < 2.5 ? .80 : .62; float w = m < .5 ? .070 : .050; L *= .97 + .03 * sin(t * 1.4 + k * 2.); float2 q = rot(p, -a); float r = ray(p, a, .16, L, w); b = over(b, q.y > 0. ? float3(.90, .22, .74) : float3(1., .62, .90), min(r * 1.9, 1.)); }
-  b = over(b, mix(float3(1., .42, .78), float3(.80, .14, .70), smoothstep(.2, .46, d)), disc(d, .40 * br) * .94); b = over(b, float3(1., .80, .94), line(d - .40 * br, .006));
-  { float a = (floor(an * 16. / TAU) + .5) * TAU / 16.; float2 q = rot(p, -a); b = over(b, q.y > 0. ? float3(1., .74, .52) : float3(1., .90, .70), ray(p, a, .12, .385, .040)); }
-  b = over(b, float3(1., .95, .90), disc(d, .185)); b = over(b, float3(1.), disc(d, .15)); b.rgb += float3(1., .84, .92) * .7 * exp(-d * d * 28.);
-  { float k = mod(floor(an * 12. / TAU), 12.); float f = fract(t * .09 + h11(k + 2.)); float a = (k + .5) * TAU / 12. + .1 * sin(k * 9.); float2 q = p - mix(.46, .92, f) * float2(cos(a), sin(a)); b = over(b, float3(1., .86, .96), disc(length(q), .013 - .006 * f) * smoothstep(0., .12, f) * (1. - smoothstep(.7, 1., f))); }
-  b = flawless(b, p, .70 * br + .012, t); return shine(b, p);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float4 b = float4(0.);
+  float2 g = burst(p, d, t); float n = smoothstep(.26, .70, g.x); float R = .46 + .44 * n;
+  float den = 1. - smoothstep(R * .70, R * 1.06, d); float k = d / .86;
+  float3 c = mix(float3(1., .84, .56), float3(1., .42, .46), smoothstep(.12, .34, k)); c = mix(c, float3(.88, .20, .72), smoothstep(.30, .52, k)); c = mix(c, float3(.42, .16, .88), smoothstep(.48, .74, k)); c = mix(c, float3(.12, .48, .98), smoothstep(.72, 1., k));
+  c *= mix(.92, .40, smoothstep(.12, .55, k)) + .80 * smoothstep(.10, .95, n); float rim = smoothstep(R * .60, R * .92, d) * den; c += c * rim * 1.1 + float3(1., .78, .90) * pow(g.y, 5.) * .24 * smoothstep(.16, .36, d) * (1. - k * .7);
+  b.rgb += glow(float3(.46, .16, .84), d, .46, 4.2) * .30; b = over(b, c, den * (.72 + .28 * n));
+  b = over(b, float3(1., .93, .84), exp(-d * d * 60.) * .96); b.rgb += float3(1., .66, .56) * .42 * exp(-d * d * 15.); b = over(b, float3(1.), disc(d, .070)); b = over(b, float3(1., .97, .95), cross_(p, .58, .010) * .9);
+  { float q0 = mod(floor(an * 13. / TAU), 13.); float f = fract(t * .06 + h11(q0 + 2.)); float a = (q0 + .5) * TAU / 13. + .12 * sin(q0 * 9.); float2 q = p - mix(.44, .97, f) * float2(cos(a), sin(a)); b = over(b, float3(1., .92, .98), glint(q, .040 - .018 * f) * smoothstep(0., .12, f) * (1. - smoothstep(.7, 1., f))); }
+  b = flawless(b, p, .84, t); return shine(b, p);
 }
 """
 
@@ -436,7 +445,7 @@ float4 main(float2 xy) {
 """
 
     private const val S10 = """
-// V723 Mon: small, quiet and close by. Its gas has gathered into separate hoops, broken where the hole has swept them clean.
+// V723 Mon: small, quiet and close by. Seven arms of cool gas, no two alike, wind into it.
 float4 main(float2 xy) {
   float2 p = toUnit(xy); float t = uTime; float4 h = hole(p, t); float3 c = h.rgb; float a = h.a; float d = length(p);
   c += uMid * .20 * exp(-max(d - uShadow, 0.) * 4.2) * (1. - a);

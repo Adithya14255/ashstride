@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +61,7 @@ import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.LocalCurtain
 import com.ashstride.app.ui.ShrineState
 import com.ashstride.app.ui.Tab
 import com.ashstride.app.ui.components.DISK_TILT_DEG
@@ -71,7 +72,7 @@ import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.RingWaveform
-import com.ashstride.app.ui.components.SerifNumber
+import com.ashstride.app.ui.components.RisingNumber
 import com.ashstride.app.ui.components.ShaderRing
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SkyHair
@@ -144,11 +145,12 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             } else {
                 val worn = chosenFlame ?: s.flame
                 val left = (todayGoal - steps).coerceAtLeast(0)
-                val shownSteps by animateIntAsState(steps, tween(1100, easing = FastOutSlowInEasing), label = "steps")
+                val curtain = LocalCurtain.current
+                val shownSteps by animateIntAsState(if (curtain) 0 else steps, tween(1100, easing = FastOutSlowInEasing), label = "steps")
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     OrbitHero(worn, steps, todayGoal, onClick = { showFlame = true })
-                    SerifNumber(Fmt.n(shownSteps), 92.sp, Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                    RisingNumber(Fmt.n(shownSteps), if (todayGoal <= 0) 0f else steps / todayGoal.toFloat(), 92.sp)
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(50))

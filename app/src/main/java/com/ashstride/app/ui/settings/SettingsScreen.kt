@@ -22,6 +22,9 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.ashstride.app.ui.components.AstrideName
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -257,7 +260,8 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             SkyBody("Write-back of imported history is off and stays off: writing old steps back would be counted twice by other apps.")
         }
 
-        SkyBody("Astride $version · no account, no ads, no cloud", color = Sky.Muted)
+        AstrideName(44.sp, Modifier.padding(top = 20.dp))
+        SkyBody("Version $version. No account, no ads, no cloud.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
     }
 
     if (showSources) {

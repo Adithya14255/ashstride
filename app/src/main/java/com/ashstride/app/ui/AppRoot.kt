@@ -77,7 +77,7 @@ private fun StatusBarShade() {
 enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS }
 
 @Composable
-fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE) {
+fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE, quiet: Boolean = false) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var sub by rememberSaveable { mutableStateOf(initialSub) }
     var tierTab by rememberSaveable { mutableStateOf(0) }
@@ -93,7 +93,8 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
 
     BackHandler(enabled = sub != SubScreen.NONE) { sub = SubScreen.NONE }
 
-    val head = celebrations.firstOrNull()
+    // [quiet]: the opening is still on, so a celebration waits until it can be seen.
+    val head = if (quiet) null else celebrations.firstOrNull()
     val layers = remember { FullScreenLayers() }
     val covered = layers.any || place != null || head != null
 

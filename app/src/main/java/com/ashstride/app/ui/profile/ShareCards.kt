@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -22,6 +23,8 @@ import androidx.compose.ui.unit.IntSize
 import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeRim
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.GlyphLine
+import com.ashstride.app.ui.components.drawAstride
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.weigh
@@ -160,7 +163,12 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         moveTo(l, t); lineTo(l + w - c, t); lineTo(l + w, t + c); lineTo(l + w, t + h); lineTo(l + c, t + h); lineTo(l, t + h - c); close()
     }
 
-    fun signature(color: Color = Faint) = write("Astride", s.size.width - 52f, s.size.height - 26f, 19f, color, serif = true, align = Paint.Align.RIGHT)
+    /** The name of the app as it is written everywhere, with the comet at rest. */
+    fun signature() {
+        val px = s.size.minDimension * 0.040f
+        val line = GlyphLine.of("Astride", display, px)
+        s.translate(s.size.width - 52f - line.width, s.size.height - 26f) { drawAstride(line, px, 6f) }
+    }
 
     fun record(f: ShareFacts): List<Pair<String, String>> = listOf(
         "Total steps" to Fmt.n(f.steps),

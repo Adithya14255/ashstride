@@ -30,13 +30,13 @@ import kotlin.math.sin
 private class HoleLook(
     val inc: Float, val tilt: Float, val shadow: Float, val out: Float, val beam: Float, val sharp: Float,
     val hot: Long, val mid: Long, val deep: Long,
-    /** The disk is a set of separate broken hoops instead of one sheet of gas. */
-    val hoops: Boolean = false,
+    /** The gas has gathered into separate arms instead of one sheet. */
+    val arms: Boolean = false,
 )
 
 private val HOLES = listOf(
     HoleLook(0.88f, 0.14f, 0.17f, 7.4f, 0.45f, 1.3f, 0xFFF0E0, 0x9A6BFF, 0x3A1A90), // Collapse
-    HoleLook(0.62f, 0.14f, 0.215f, 7.6f, 0.35f, 1.0f, 0xF0FFFF, 0x2FD8C4, 0x0A5A78, hoops = true), // V723 Mon
+    HoleLook(0.70f, 0.14f, 0.205f, 9.0f, 0.35f, 1.0f, 0xF0FFFF, 0x2FD8C4, 0x0A5A78, arms = true), // V723 Mon
     HoleLook(0.95f, 0.10f, 0.27f, 6.4f, 0.7f, 1.2f, 0xFFF0D0, 0xFF7A24, 0xB02A08), // Sagittarius A*
     HoleLook(0.36f, -0.26f, 0.215f, 6.6f, 1.1f, 1.4f, 0xFFFFFF, 0x5AA0FF, 0x1A3AB8), // M87*
     HoleLook(0.215f, 0.14f, 0.235f, 8.6f, 0.55f, 1.5f, 0xFFF5FF, 0xB070FF, 0x4A18C0), // TON 618
@@ -143,7 +143,7 @@ fun DrawScope.drawShaderStar(shader: ShaderPaint, info: FlameInfo, seconds: Floa
         shader.set("uOut", h.out)
         shader.set("uBeam", h.beam)
         shader.set("uSharp", h.sharp)
-        shader.set("uArcs", if (h.hoops) 1f else 0f)
+        shader.set("uArcs", if (h.arms) 1f else 0f)
         shader.setColor("uHot", h.hot)
         shader.setColor("uMid", h.mid)
         shader.setColor("uDeep", h.deep)

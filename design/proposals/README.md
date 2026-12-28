@@ -14,3 +14,5 @@ Run from inside `source/`:
 - `badge.sksl` draws the badges and rank medals. It goes after `COMMON` and `SURFACE` of `StarShaders.kt` (one runtime shader). Inputs: `uSize`, `uKind` (0 streak, 1 steps, 2 vigil, 3 feat, 10 to 17 the ranks), `uRim` (0 bronze, 1 silver, 2 gold, 3 prismatic) `uLock` (0 or 1) and `uStyle` (streak 5, steps 1, vigil 4, Immortal 5, everything else 0; the other numbers are designs that were not chosen). Each was drawn at 768 px with a clear background and saved as WebP at that size.
 
 `beasts_v3/` holds the twelve month animals, drawn by hand as curves: `python vec.py` draws them to `beast_v3/` (1600 px, white with a faint glow), and `python snap.py` lays the star paths and zoom boxes of `StarChart.kt` on the new outlines. It replaces the traced and coloured animals of `source/outlines.py` and `source/beasts.py`.
+
+`quiet/letters.js` holds the drafts of the moving lettering (chosen: Comet, Rising light, one motif for each title). `stars_v2/` holds the shader sources of the new Red Dwarf, Yellow Dwarf and Blue Giant, which are not approved yet and not in the app.
