@@ -1,4 +1,10 @@
 <resources>
     <string name="app_name">Astride</string>
-    <string name="widget_description">Today\'s steps, goal ring and streak flame</string>
+    <string name="widget_name">Steps and star</string>
+    <string name="widget_description">Today\'s steps, the goal ring and your star</string>
+    <string name="star_widget_name">Star</string>
+    <string name="star_widget_description">Only your star, which stirs now and then</string>
+    <string name="heat_widget_name">Your days</string>
+    <string name="heat_widget_description">One light for each day, from two weeks to a year</string>
+    <string name="wallpaper_description">Your star behind your apps. Its ring fills as you walk.</string>
 </resources>

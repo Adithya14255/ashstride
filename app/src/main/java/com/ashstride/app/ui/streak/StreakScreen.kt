@@ -37,6 +37,9 @@ import com.ashstride.app.domain.SkyDays
 import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StreakEngine
 import com.ashstride.app.domain.Words
+import com.ashstride.app.domain.YearRecapEngine
+import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.year.YearStory
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.Chevron
 import com.ashstride.app.ui.components.Choice
@@ -72,6 +75,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     var monthMode by rememberSaveable { mutableIntStateOf(0) }
     val yearView = mode == 2
     var selected by remember { mutableStateOf<LocalDate?>(null) }
+    var story by rememberSaveable { mutableStateOf<Int?>(null) }
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
     val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
     val lastMend = remember(ledger) { ledger.filter { it.mended }.maxByOrNull { it.date }?.date }
@@ -152,6 +156,8 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
                 SerifNumber("${month.year}", 24.sp)
                 Arrow(left = false, enabled = month.year < today.year) { month = month.plusYears(1) }
             }
+            val recap = remember(ledger, month.year, today) { YearRecapEngine.of(month.year, ledger, model.story.waypoints.map { it.km }, today) }
+            if (recap != null) AshButton("Play your ${month.year}", { story = month.year }, Modifier.align(Alignment.CenterHorizontally))
             Planisphere(
                 year = month.year,
                 byDate = byDate,
@@ -170,6 +176,10 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
         }
     }
 
+    story?.let { year ->
+        val recap = remember(ledger, year, today) { YearRecapEngine.of(year, ledger, model.story.waypoints.map { it.km }, today) }
+        if (recap != null) FullScreenLayer({ story = null }) { YearStory(app, recap) { story = null } }
+    }
     val sel = selected
     if (sel != null) {
         FullScreenLayer({ selected = null }) { DayPage(app, sel, onDate = { selected = it }) { selected = null } }

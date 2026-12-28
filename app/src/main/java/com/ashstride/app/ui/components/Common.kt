@@ -272,7 +272,7 @@ fun DialogButton(text: String, onClick: () -> Unit, enabled: Boolean = true, qui
     }
 }
 
-private val GOAL_CHOICES = listOf(5_000, 7_500, 10_000, 12_500, 15_000, 20_000)
+internal val GOAL_CHOICES = listOf(5_000, 7_500, 10_000, 12_500, 15_000, 20_000)
 
 @Composable
 fun GoalDialog(current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {

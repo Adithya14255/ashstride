@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.ashstride.app.domain.Constellations
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
@@ -20,6 +21,9 @@ import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.widget.WidgetFacts
 import com.ashstride.app.ui.widget.drawWidgetStar
 import com.ashstride.app.ui.widget.drawWidgetStarPlain
+import com.ashstride.app.ui.year.YearCard
+import com.ashstride.app.ui.year.YearPictures
+import com.ashstride.app.ui.year.drawYearCard
 
 /** Paints the cards and saves them as PNG in Pictures/Astride. Nothing leaves the phone unless you share it. */
 object CardExport {
@@ -56,16 +60,33 @@ object CardExport {
         }
     }
 
-    fun save(context: Context, card: ShareCardData, which: ShareCard): Boolean {
-        return try {
-            val picture = render(context, card, which, which.w * SCALE).asAndroidBitmap()
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "astride_${which.name.lowercase(java.util.Locale.ROOT)}_${System.currentTimeMillis()}.png")
-                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Astride")
+    fun save(context: Context, card: ShareCardData, which: ShareCard): Boolean =
+        keep(context, which.name.lowercase(java.util.Locale.ROOT)) { render(context, card, which, which.w * SCALE) }
+
+    /** The picture of a year, [width] pixels wide. */
+    fun renderYear(context: Context, year: YearCard, width: Int): ImageBitmap {
+        val art = YearPictures(starPicture(year.star, 1080, 772), Constellations.ALL.map { NewArt.load(context, NewArt.beast(it.key), 200) })
+        val height = width * YearCard.H / YearCard.W
+        return ImageBitmap(width, height).also {
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(width.toFloat(), height.toFloat())) {
+                drawYearCard(year, art, AppFonts.display(context), AppFonts.label(context))
             }
-            val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+        }
+    }
+
+    fun saveYear(context: Context, year: YearCard): Boolean = keep(context, year.recap.year.toString()) { renderYear(context, year, YearCard.W) }
+
+    /** Puts a picture into Pictures/Astride. False when that did not work. */
+    private fun keep(context: Context, name: String, draw: () -> ImageBitmap): Boolean = try {
+        val picture = draw().asAndroidBitmap()
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "astride_${name}_${System.currentTimeMillis()}.png")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Astride")
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        if (uri == null) false else {
             val written = try {
                 resolver.openOutputStream(uri)?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
             } catch (e: Exception) {
@@ -74,8 +95,8 @@ object CardExport {
             // Nothing half written stays behind in the photos.
             if (!written) resolver.delete(uri, null, null)
             written
-        } catch (e: Exception) {
-            false
         }
+    } catch (e: Exception) {
+        false
     }
 }

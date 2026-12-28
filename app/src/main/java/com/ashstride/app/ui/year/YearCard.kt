@@ -1,0 +1,126 @@
+package com.ashstride.app.ui.year
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.ashstride.app.domain.Words
+import com.ashstride.app.domain.YearRecap
+import com.ashstride.app.domain.YearRecapEngine
+import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.GlyphLine
+import com.ashstride.app.ui.components.STAR_NAMES
+import com.ashstride.app.ui.components.drawAstride
+import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.components.starPalette
+import com.ashstride.app.ui.theme.Accent
+import com.ashstride.app.ui.widget.WidgetFacts
+import com.ashstride.app.ui.widget.text
+import java.time.Month
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** A year on one upright picture: what the story ends with and what is saved. [farthest] is the furthest place that was reached. */
+class YearCard(val recap: YearRecap, val name: String, val farthest: String, val star: WidgetFacts) {
+    companion object {
+        const val W = 1080
+        const val H = 1920
+    }
+}
+
+class YearPictures(val star: ImageBitmap, val beasts: List<ImageBitmap?>)
+
+fun DrawScope.drawYearCard(card: YearCard, art: YearPictures, display: Typeface?, label: Typeface?) {
+    val k = size.width / YearCard.W
+    val all = drawContext.size
+    scale(k, k, Offset.Zero) {
+        drawContext.size = Size(YearCard.W.toFloat(), YearCard.H.toFloat())
+        paint(card, art, display, label)
+        drawContext.size = all
+    }
+}
+
+private fun DrawScope.paint(card: YearCard, art: YearPictures, display: Typeface?, label: Typeface?) {
+    val r = card.recap
+    val tones = Accent.tones(starPalette(r.star).base)
+    // The picture has the colours of its own star, whichever one the app wears just now.
+    val night = Color(0xFF06070F)
+    val pale = lerp(Color(0xFFC6CADB), tones.hot, 0.20f)
+    val dim = lerp(Color(0xFF7C8198), tones.hot, 0.10f)
+    val mid = Offset(540f, 760f)
+    drawRect(night)
+    drawRect(Brush.radialGradient(0f to tones.tint, 0.55f to lerp(night, tones.tint, 0.45f), 1f to night, center = mid, radius = 1150f))
+    val rnd = java.util.Random(r.year.toLong())
+    repeat(210) { drawCircle(Color.White.copy(alpha = 0.10f + 0.5f * rnd.nextFloat()), 0.8f + 1.9f * rnd.nextFloat() * rnd.nextFloat(), Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)) }
+    fun line(s: String, y: Float, px: Float, color: Color, face: Typeface?, weight: Int = 0, x: Float = 540f, room: Float = 940f, align: Paint.Align = Paint.Align.CENTER) = text(s, x, y, px, color, face, weight, align, room)
+
+    if (card.name.isNotEmpty()) line(card.name, 118f, 40f, pale, label, 500)
+    line("My ${r.year}", if (card.name.isNotEmpty()) 226f else 200f, 104f, Color.White, display)
+
+    // The year as a wheel: each month's animal shines as brightly as the month was kept. The star of the last day stands in the middle.
+    val wheel = 392f
+    drawCircle(tones.hot.copy(alpha = 0.22f), wheel, mid, style = Stroke(2f))
+    drawImage(art.star, dstOffset = IntOffset(540 - 330, 760 - 236), dstSize = IntSize(660, 472), filterQuality = FilterQuality.High)
+    for (m in r.months) {
+        val a = (-PI / 2 + 2 * PI * (m.month - 1) / 12).toFloat()
+        val at = Offset(mid.x + wheel * cos(a), mid.y + wheel * sin(a))
+        drawCircle(Brush.radialGradient(listOf(night.copy(alpha = 0.9f), Color.Transparent), at, 92f), 92f, at)
+        if (m.light > 0f) drawCircle(Brush.radialGradient(listOf(tones.mid.copy(alpha = 0.26f * m.light), Color.Transparent), at, 96f), 96f, at)
+        art.beasts.getOrNull(m.month - 1)?.let { drawImage(it, dstOffset = IntOffset((at.x - 62f).toInt(), (at.y - 74f).toInt()), dstSize = IntSize(124, 124), alpha = 0.14f + 0.86f * m.light, filterQuality = FilterQuality.High) }
+        text(Month.of(m.month).getDisplayName(TextStyle.SHORT, Locale.getDefault()), at.x, at.y + 80f, 24f, if (m.days > 0) pale else dim, label, 400, Paint.Align.CENTER, 120f)
+    }
+
+    line(Fmt.n(r.steps), 1420f, 148f, Color.White, display)
+    line("steps, ${Fmt.n(r.average)} a day", 1474f, 38f, pale, label, 400)
+    drawLine(Color.White.copy(alpha = 0.16f), Offset(90f, 1524f), Offset(990f, 1524f), 2f)
+    val figures = listOf(Fmt.n(r.km.toLong()) to "kilometres", Fmt.n(r.goalsMet) to "goals met", Fmt.n(r.longestStreak) to "days in a row")
+    figures.forEachIndexed { i, (n, what) ->
+        line(n, 1612f, 72f, tones.hot, display, x = 230f + 310f * i, room = 290f)
+        line(what, 1658f, 32f, pale, label, 400, x = 230f + 310f * i, room = 290f)
+    }
+    drawLine(Color.White.copy(alpha = 0.16f), Offset(90f, 1704f), Offset(990f, 1704f), 2f)
+    val best = "Best day: ${DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()).format(r.best.date)}, ${Fmt.n(r.best.steps)} steps"
+    line(best, 1764f, 34f, Color.White, label, 500, x = 90f, room = 900f, align = Paint.Align.LEFT)
+    line("As far as ${card.farthest}", 1816f, 34f, pale, label, 400, x = 90f, room = 680f, align = Paint.Align.LEFT)
+    val name = GlyphLine.of("Astride", display, 46f)
+    translate(990f - name.width, 1862f) { drawAstride(name, 46f, 6f, tones = tones) }
+}
+
+/** The words of the story, page by page. Kept together so that they can be read, and tested, as one text. */
+class YearWords(r: YearRecap, card: YearCard) {
+    val began = if (r.days >= 365) "Every single day of it is here." else "${Words.count(r.days, "day")} of walking."
+    val kept = "${Words.count(r.goalsMet, "goal")} met"
+    val brightest = r.months.filter { it.days > 0 }.maxWith(compareBy({ it.light }, { it.steps })).let { Month.of(it.month).getDisplayName(TextStyle.FULL, Locale.getDefault()) + " shone brightest." }
+    val far = YearRecapEngine.compare(r.km)
+    val best = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(r.best.date)
+    val weekday = r.bestWeekday?.let { it.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " was your day of the week, with ${Fmt.n(r.bestWeekdaySteps)} steps on average." }.orEmpty()
+    val places = when (r.places.size) { 0 -> "You are on your way to the next place."; 1 -> "One new place reached."; else -> "${r.places.size} new places reached." }
+    val star = if (r.endStreak == 0) "Your longest streak of the year." else if (r.endStreak == r.longestStreak) "Your longest streak, and it is still going: ${STAR_NAMES[r.star]}." else "Your longest streak. Today you stand at ${Words.count(r.endStreak, "day")}: ${STAR_NAMES[r.star]}."
+    val farthest = card.farthest
+}
+
+/** A few glints round a point, for the pages that celebrate a number. */
+internal fun DrawScope.drawGlints(at: Offset, r: Float, color: Color, seconds: Float) {
+    for (i in 0 until 9) {
+        val a = i * 2.399f + 0.4f
+        val far = r * (0.55f + 0.45f * ((i * 0.618f) % 1f))
+        val x = 0.5f + 0.5f * sin(seconds * (1.1f + 0.23f * i) + i)
+        val p = sparklePath(at.x + far * cos(a), at.y + far * sin(a) * 0.62f, r * (0.05f + 0.06f * x), r * 0.018f)
+        drawPath(p, color.copy(alpha = 0.25f + 0.65f * x))
+    }
+}

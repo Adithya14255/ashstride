@@ -60,7 +60,7 @@ import com.ashstride.app.domain.toLedger
 import com.ashstride.app.sync.ConfirmedDays
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.celebrate.Celebration
-import com.ashstride.app.widget.AshWidgetProvider
+import com.ashstride.app.widget.Widgets
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -355,7 +355,7 @@ class AppModel(private val app: AshstrideApp) {
             combine(ledger, _today) { l, t -> l to t }.collectLatest {
                 delay(1_500)
                 try {
-                    AshWidgetProvider.refresh(app)
+                    Widgets.refresh(app)
                 } catch (e: Exception) {
                     // Decoration; the 15-minute job redraws it anyway.
                 }

@@ -1,6 +1,8 @@
 package com.ashstride.app.ui
 
 import com.ashstride.app.ui.components.MeteorSky
+import com.ashstride.app.ui.welcome.GuideScreen
+import com.ashstride.app.ui.welcome.WelcomeScreen
 import com.ashstride.app.ui.world.WorldScreen
 import com.ashstride.app.ui.shrine.VigilsPage
 import com.ashstride.app.ui.shrine.HonorPage
@@ -76,7 +78,7 @@ private fun StatusBarShade() {
 }
 
 /** Pages opened from one of the tabs. NONE means the tab itself is showing. */
-enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS, WORLD }
+enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS, WORLD, GUIDE }
 
 @Composable
 fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE, quiet: Boolean = false) {
@@ -89,6 +91,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val celebrations by app.model.celebrations.collectAsStateWithLifecycle()
     val meteor by app.model.meteor.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val welcomed by app.model.uiPrefs.welcomedFlow.collectAsStateWithLifecycle(true)
     var place by remember { mutableStateOf<OpenPlace?>(null) }
     var celebrated by remember { mutableIntStateOf(0) }
     val openGoal = { showGoal = true }
@@ -97,9 +100,9 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     BackHandler(enabled = sub != SubScreen.NONE) { sub = SubScreen.NONE }
 
     // [quiet]: the opening is still on, so a celebration waits until it can be seen.
-    val head = if (quiet) null else celebrations.firstOrNull()
+    val head = if (quiet || !welcomed) null else celebrations.firstOrNull()
     val layers = remember { FullScreenLayers() }
-    val covered = layers.any || place != null || head != null
+    val covered = layers.any || place != null || head != null || !welcomed
 
     Box(Modifier.fillMaxSize()) {
         StarfieldBackground(Modifier.fillMaxSize())
@@ -123,6 +126,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     SubScreen.HONOR -> HonorPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.VIGILS -> VigilsPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.WORLD -> WorldScreen(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.GUIDE -> GuideScreen(app, inner, onRanks = { openTierMap(1) }) { sub = SubScreen.NONE }
                     SubScreen.NONE -> when (tab) {
                         Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap) { sub = SubScreen.WORLD }
                         Tab.STREAK -> StreakScreen(app, inner)
@@ -136,6 +140,8 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
         StatusBarShade()
         place?.let { PlaceScene(it) { place = null } }
         FullScreenHost(layers)
+        // Before anything else, once: what all of this is about.
+        if (!welcomed) WelcomeScreen(app) { scope.launch { app.model.uiPrefs.setWelcomed() } }
         if (head != null) {
             // A number of its own for each one, so two alike in a row still both start from the beginning.
             key(celebrated) { CelebrationOverlay(head) { celebrated += 1; app.model.dismissCelebration() } }

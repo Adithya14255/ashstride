@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -72,22 +73,23 @@ fun StarfieldBackground(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
         label = "twinkleClock",
     )
-    Canvas(modifier) {
-        // A soft glow behind the middle of the page, wider than the screen and fading into the dark above and below.
-        val middle = Offset(size.width / 2f, size.height * 0.42f)
-        val reach = size.height * 0.60f
-        drawRect(Sky.Zenith)
-        scale(size.width * 1.2f / reach, 1f, middle) {
-            drawRect(
-                Brush.radialGradient(0f to Sky.Horizon, 0.48f to Sky.Mid, 1f to Sky.Zenith, center = middle, radius = reach),
-                topLeft = Offset(middle.x - reach, middle.y - reach), size = Size(2f * reach, 2f * reach),
-            )
-        }
-        val t = if (reduce) 0f else clock.value
-        for (s in SPECKS) {
-            val wave = 0.7f + 0.3f * sin(2.0 * PI * (t + s.phase)).toFloat()
-            drawCircle(Sky.Bright.copy(alpha = s.alpha * wave), s.radiusDp.dp.toPx(), Offset(s.x * size.width, s.y * size.height))
-        }
-    }
+    Canvas(modifier) { drawNight(if (reduce) 0f else clock.value) }
 }
 
+/** The night behind everything; [t] runs from 0 to 1 while the stars twinkle once. */
+fun DrawScope.drawNight(t: Float) {
+    // A soft glow behind the middle of the page, wider than the screen and fading into the dark above and below.
+    val middle = Offset(size.width / 2f, size.height * 0.42f)
+    val reach = size.height * 0.60f
+    drawRect(Sky.Zenith)
+    scale(size.width * 1.2f / reach, 1f, middle) {
+        drawRect(
+            Brush.radialGradient(0f to Sky.Horizon, 0.48f to Sky.Mid, 1f to Sky.Zenith, center = middle, radius = reach),
+            topLeft = Offset(middle.x - reach, middle.y - reach), size = Size(2f * reach, 2f * reach),
+        )
+    }
+    for (s in SPECKS) {
+        val wave = 0.7f + 0.3f * sin(2.0 * PI * (t + s.phase)).toFloat()
+        drawCircle(Sky.Bright.copy(alpha = s.alpha * wave), s.radiusDp.dp.toPx(), Offset(s.x * size.width, s.y * size.height))
+    }
+}

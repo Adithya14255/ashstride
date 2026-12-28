@@ -20,6 +20,7 @@ import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
+import com.ashstride.app.ui.components.drawNight
 import com.ashstride.app.ui.components.drawShaderRing
 import com.ashstride.app.ui.components.drawShaderStar
 import com.ashstride.app.ui.components.drawStar
@@ -53,25 +54,38 @@ class WidgetPlan(w: Float, h: Float, dp: Float) {
     }
 }
 
-/** Today's star with the steps ring round it, exactly as on the Home page. */
-fun DrawScope.drawWidgetStar(shader: ShaderPaint, ring: RingShaders, f: WidgetFacts) {
+/** Today's star with the steps ring round it, exactly as on the Home page, as it looks after [seconds]; [filled] is how far the ring has come. */
+fun DrawScope.drawWidgetStar(shader: ShaderPaint, ring: RingShaders, f: WidgetFacts, seconds: Float = 7f, filled: Float = f.fraction) {
     val u = minOf(size.width / 330f, size.height / 236f)
     val star = f.flame.star
     val side = u * (if (star == FlameEngine.STAR_COUNT - 1) 300f else 244f)
     val rx = 146f * u
-    drawShaderRing(ring, star, f.fraction, 1f, front = false, seconds = 7f, rx = rx)
-    inset((size.width - side) / 2f, (size.height - side) / 2f) { drawShaderStar(shader, f.flame, 7f) }
-    drawShaderRing(ring, star, f.fraction, 1f, front = true, seconds = 7f, rx = rx)
+    drawShaderRing(ring, star, filled, 1f, front = false, seconds = seconds, rx = rx)
+    inset((size.width - side) / 2f, (size.height - side) / 2f) { drawShaderStar(shader, f.flame, seconds) }
+    drawShaderRing(ring, star, filled, 1f, front = true, seconds = seconds, rx = rx)
 }
 
 /** The same for phones that cannot run the star programs: the drawn star inside a plain ring. */
-fun DrawScope.drawWidgetStarPlain(f: WidgetFacts) {
+fun DrawScope.drawWidgetStarPlain(f: WidgetFacts, filled: Float = f.fraction) {
     val side = size.minDimension * 0.92f
     val w = side * 0.028f
     inset((size.width - side) / 2f, (size.height - side) / 2f) {
         drawArc(Color.White.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(w * 0.6f))
-        drawArc(starPalette(f.flame.star).light, -90f, 360f * f.fraction.coerceAtMost(1f), false, style = Stroke(w, cap = StrokeCap.Round))
+        drawArc(starPalette(f.flame.star).light, -90f, 360f * filled.coerceAtMost(1f), false, style = Stroke(w, cap = StrokeCap.Round))
         inset(side * 0.14f) { drawStar(f.flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false) }
+    }
+}
+
+/** The star and the ring of today's steps on the whole screen, in the upper middle, where apps leave the most room. */
+fun DrawScope.drawWallpaper(facts: WidgetFacts, star: ShaderPaint?, ring: RingShaders?, seconds: Float, filled: Float) {
+    drawNight((seconds / 9f) % 1f)
+    val w = minOf(size.width, size.height * 0.62f)
+    val h = w * 236f / 330f
+    val top = size.height * 0.40f - h / 2f
+    val middle = Offset(size.width / 2f, top + h / 2f)
+    drawCircle(Brush.radialGradient(listOf(starPalette(facts.flame.star).base.copy(alpha = 0.16f), Color.Transparent), middle, w * 0.75f), w * 0.75f, middle)
+    inset((size.width - w) / 2f, top, (size.width - w) / 2f, size.height - top - h) {
+        if (star != null && ring != null) drawWidgetStar(star, ring, facts, seconds, filled) else drawWidgetStarPlain(facts, filled)
     }
 }
 
@@ -106,7 +120,7 @@ fun DrawScope.drawWidgetFace(f: WidgetFacts, display: Typeface?, label: Typeface
     }
 }
 
-private fun DrawScope.text(s: String, x: Float, y: Float, px: Float, color: Color, face: Typeface?, weight: Int, align: Paint.Align, room: Float) = drawIntoCanvas { c ->
+internal fun DrawScope.text(s: String, x: Float, y: Float, px: Float, color: Color, face: Typeface?, weight: Int, align: Paint.Align, room: Float) = drawIntoCanvas { c ->
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     p.typeface = face
     if (weight > 0) p.weigh(weight)

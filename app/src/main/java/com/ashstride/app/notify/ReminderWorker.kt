@@ -7,7 +7,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ashstride.app.AshstrideApp
-import com.ashstride.app.widget.AshWidgetProvider
+import com.ashstride.app.widget.Widgets
 import java.util.concurrent.TimeUnit
 
 /** Every 15 minutes (the WorkManager minimum): check what alerts are due and refresh the widget. */
@@ -18,7 +18,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             // Pull fresh steps first: without this the widget only redrew what the 30-minute sync had already stored.
             app.healthSync.sync(background = true)
             NotificationEngine.run(app)
-            AshWidgetProvider.refresh(app)
+            Widgets.refresh(app)
         } catch (e: Exception) {
             return Result.retry()
         }

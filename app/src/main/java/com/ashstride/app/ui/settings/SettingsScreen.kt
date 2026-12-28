@@ -1,5 +1,13 @@
 package com.ashstride.app.ui.settings
 
+import com.ashstride.app.ui.components.LinkRow
+import com.ashstride.app.widget.StarWidgetProvider
+import com.ashstride.app.widget.HeatWidgetProvider
+import com.ashstride.app.widget.AshWidgetProvider
+import com.ashstride.app.wallpaper.StarWallpaper
+import android.content.ComponentName
+import android.appwidget.AppWidgetManager
+import android.app.WallpaperManager
 import com.ashstride.app.domain.MeteorRules
 import android.Manifest
 import android.content.Context
@@ -169,8 +177,21 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             }
         }
 
-        Section("Home-screen widget") {
-            SkyBody("Press and hold an empty spot on the home screen, choose Widgets, then Astride. It shows today's steps, the goal ring and your star, and refreshes with every sync.")
+        Section("On your home screen") {
+            SkyBody("Everything here follows your star and today's steps.")
+            Column {
+                fun pin(widget: Class<*>) {
+                    val mgr = AppWidgetManager.getInstance(context)
+                    val asked = try { mgr.isRequestPinAppWidgetSupported && mgr.requestPinAppWidget(ComponentName(context, widget), null, null) } catch (e: RuntimeException) { false }
+                    if (!asked) toast(context, "Press and hold an empty spot on the home screen, then choose Widgets and Astride")
+                }
+                LinkRow("Live wallpaper", "Your star behind your apps. Its ring fills as you walk.") {
+                    if (!openWallpaper(context)) toast(context, "Choose Astride under Wallpaper, Live wallpapers in the phone's settings")
+                }
+                LinkRow("Star widget", "Only your star. It stirs now and then.") { pin(StarWidgetProvider::class.java) }
+                LinkRow("Your days widget", "One light for each day, from two weeks to a year.") { pin(HeatWidgetProvider::class.java) }
+                LinkRow("Steps and star widget", "Today's steps, the goal ring and your streak.") { pin(AshWidgetProvider::class.java) }
+            }
         }
 
         Section("Backup and export") {
@@ -402,4 +423,16 @@ private fun TimeRow(label: String, minutes: Int, onChange: (Int) -> Unit) {
         Text(NotificationRules.clockText(minutes), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp))
         AshGhostButton("+30", onClick = { onChange(NotificationRules.shift(minutes, 30)) })
     }
+}
+
+/** Opens the phone's own page that shows the wallpaper and asks whether to use it. */
+private fun openWallpaper(context: Context): Boolean {
+    val direct = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, StarWallpaper::class.java))
+    for (way in listOf(direct, Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))) try {
+        context.startActivity(way)
+        return true
+    } catch (e: RuntimeException) {
+        // This phone has no such page: try the next one.
+    }
+    return false
 }
