@@ -239,7 +239,7 @@ fun FlameShowcase(
                     Spacer(Modifier.height(4.dp))
                     BlackHoleStrip(total, info.star, onPick = if (onUse != null) { s -> onUse(s, false) } else null)
                 }
-                if (seam) {
+                if (seam && unlocked) {
                     Text(
                         "The gold dust round the star is the work of a Mender. It holds the star steady: this streak was repaired once.",
                         style = MaterialTheme.typography.bodySmall,

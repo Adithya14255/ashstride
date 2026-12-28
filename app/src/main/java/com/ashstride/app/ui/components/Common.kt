@@ -131,7 +131,7 @@ fun Figure(value: String, label: String, modifier: Modifier = Modifier, onClick:
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        SerifNumber(value, 28.sp, textAlign = TextAlign.Center)
+        SerifNumber(value, 22.sp, textAlign = TextAlign.Center)
         SmallLabel(if (onClick != null) "$label\u00A0›" else label, textAlign = TextAlign.Center)
     }
 }
@@ -145,7 +145,7 @@ fun FigureRow(modifier: Modifier = Modifier, content: @Composable RowScope.() ->
 /** The thin line between two figures. */
 @Composable
 fun FigureLine() {
-    Box(Modifier.padding(top = 10.dp).width(1.dp).height(44.dp).background(Ui.Stroke))
+    Box(Modifier.padding(top = 10.dp).width(1.dp).height(38.dp).background(Ui.Stroke))
 }
 
 /** A line of a list of figures: what it is on the left, the figure on the right, a remark under what it is. */

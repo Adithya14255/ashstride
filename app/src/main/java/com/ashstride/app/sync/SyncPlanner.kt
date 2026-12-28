@@ -160,6 +160,26 @@ object SyncPlanner {
         else existing.copy(steps = newSteps, distanceKm = newKm)
     }
 
+    /**
+     * What the phone's recorder counted, joined with the buckets already stored, day by day. The recorder's own reading stands,
+     * since a later reading of the same day may move steps from one quarter of an hour to the next. But it may also have been
+     * started again in the middle of the day: what is stored from before its first steps stays, and where it now has less than is
+     * stored, each quarter keeps the fuller of the two.
+     */
+    fun joinBuckets(stored: List<StepBucket>, fresh: List<StepBucket>, dayOf: (Long) -> LocalDate): List<StepBucket> {
+        val old = stored.groupBy { dayOf(it.startMs) }
+        val new = fresh.filter { it.steps > 0 }.groupBy { dayOf(it.startMs) }
+        return (old.keys + new.keys).sorted().flatMap { d ->
+            val n = new[d].orEmpty().sortedBy { it.startMs }
+            if (n.isEmpty()) return@flatMap old[d].orEmpty().sortedBy { it.startMs }
+            val (before, during) = old[d].orEmpty().sortedBy { it.startMs }.partition { it.startMs < n.first().startMs }
+            if (during.sumOf { it.steps.toLong() } <= n.sumOf { it.steps.toLong() }) return@flatMap before + n
+            val fuller = java.util.TreeMap<Long, Int>()
+            for (x in during + n) fuller[x.startMs] = maxOf(fuller[x.startMs] ?: 0, x.steps)
+            before + fuller.map { (at, steps) -> StepBucket(at, steps) }
+        }
+    }
+
     /** Of two readings of the same day's 15-minute buckets, the one that holds more of the day. */
     fun fullerDay(a: List<Int>, b: List<Int>): List<Int> = if (b.sumOf { it.toLong() } > a.sumOf { it.toLong() }) b else a
 

@@ -2,7 +2,7 @@ package com.ashstride.app.sync
 
 import android.content.Context
 
-/** Readable names for the apps that write steps to Health Connect. */
+/** Readable names for whatever the steps are read from. */
 object SourceLabels {
     private val known: Map<String, String> = mapOf(
         "com.google.android.apps.fitness" to "Google Fit",
@@ -16,6 +16,8 @@ object SourceLabels {
     )
 
     fun label(context: Context, packageName: String): String {
+        if (SourceRules.isPhone(packageName)) return "This phone"
+        if (packageName == SourceRules.RECORDER) return "This phone's own step counter"
         known[packageName]?.let { return it }
         return try {
             val pm = context.packageManager

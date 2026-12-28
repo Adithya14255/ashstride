@@ -39,6 +39,7 @@ import com.ashstride.app.domain.LevelCurve
 import com.ashstride.app.domain.LevelInfo
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.fadeUnderHeader
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.Choice
 import com.ashstride.app.ui.components.HairBar
@@ -133,7 +134,7 @@ private fun RankMap(level: LevelInfo, modifier: Modifier) {
     val curIndex = nodes.indexOfFirst { n -> level.level >= n.startLevel && (n.endLevel == null || level.level <= n.endLevel) }
     val state = rememberLazyListState()
     LaunchedEffect(Unit) { state.scrollToItem((curIndex - 1).coerceAtLeast(0)) }
-    LazyColumn(state = state, modifier = modifier, contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(state = state, modifier = modifier.fadeUnderHeader(state), contentPadding = PaddingValues(bottom = 88.dp)) {
         items(nodes.size) { i ->
             RankRow(nodes[i], level, current = i == curIndex, first = i == 0, last = i == nodes.size - 1, aboveReached = i - 1 >= 0 && level.level >= nodes[i - 1].startLevel, isNext = i == curIndex - 1)
             SkyHair(Modifier.padding(vertical = 8.dp))

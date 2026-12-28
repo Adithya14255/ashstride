@@ -4,10 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -36,9 +33,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -119,8 +119,12 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
             .background(Sky.Zenith)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { scope.launch { stage.finish() } },
     ) {
-        val prize = minOf(maxWidth * 0.62f, maxHeight * 0.34f, 300.dp)
-        val middle = maxHeight * 0.34f
+        val height = remember(c) { mutableIntStateOf(0) }
+        val want = minOf(maxWidth * 0.62f, maxHeight * 0.34f, 300.dp)
+        val gap = (if (c is Celebration.ChallengeWon) want * 0.15f else 0.dp) + 22.dp
+        val room = prizeRoom(want, maxHeight, maxHeight - exitRoom(), clockRoom(), gap, with(LocalDensity.current) { height.intValue.toDp() })
+        val prize = room.prize
+        val middle = room.middle
         Canvas(Modifier.fillMaxSize()) {
             val at = Offset(size.width / 2f, middle.toPx())
             val reach = maxOf(size.width, size.height) * 0.62f
@@ -180,16 +184,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
             val hit = if (c is Celebration.FeatEarned) BEAT + 170f else BEAT
             drawShock(at, size.height * 0.46f, light, stage.part(hit, hit + 1200f))
         }
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = middle + prize / 2 + (if (c is Celebration.ChallengeWon) prize * 0.15f else 0.dp) + 22.dp, bottom = exitRoom())
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        StageWords(room.top, room.most, height) {
             StageText(words, light, stage, BEAT + 450f)
         }
         AshButton(
@@ -239,14 +234,16 @@ internal fun LitTitle(text: String, light: Color, x: Float) {
             withStyle(SpanStyle(color = lerp(light, Ui.Text, easeInOut(a)).copy(alpha = a))) { append(text[i]) }
         }
     }
-    Text(
-        line,
-        fontFamily = DisplaySerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = if (text.length > 22) 30.sp else 36.sp,
-        lineHeight = if (text.length > 22) 36.sp else 42.sp,
-        textAlign = TextAlign.Center,
-    )
+    // A name that is only a little too long is set smaller, so that it stays on one line; a longer one is broken in two.
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val room = constraints.maxWidth
+        val size = remember(text, room, LocalDensity.current) {
+            val wide = measurer.measure(text, TextStyle(fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = 36.sp), softWrap = false).size.width
+            if (wide <= room) 36f else (36f * 0.985f * room / wide).let { if (it >= 27f) it else 30f }
+        }
+        Text(line, fontFamily = DisplaySerif, fontWeight = FontWeight.Medium, fontSize = size.sp, lineHeight = (size * 1.18f).sp, textAlign = TextAlign.Center)
+    }
 }
 
 /** A band of light that passes once across whatever is drawn, as when a medal is tilted. */

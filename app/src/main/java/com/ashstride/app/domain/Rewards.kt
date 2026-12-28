@@ -61,7 +61,7 @@ object RewardRules {
         }
         for (d in DISTANCE) {
             if (totalKm >= d.km) {
-                out.add(ShardReward("road_" + d.km, d.shards, d.title, "${d.km} km walked along the road."))
+                out.add(ShardReward("road_" + d.km, d.shards, d.title, "${d.km} km walked on the journey."))
             }
         }
         return out

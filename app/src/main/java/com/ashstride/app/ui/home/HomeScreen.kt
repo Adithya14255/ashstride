@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,9 +51,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -130,11 +133,16 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
     // Everything stands on one screen. Where the phone is short or its text large, the page scrolls instead of squeezing.
     BoxWithConstraints(Modifier.fillMaxSize().padding(contentPadding)) {
         val room = maxHeight
+        // The words take the height they need and the star has the rest, within what it needs to stand whole.
+        val words = remember { mutableStateMapOf<Int, Int>() }
+        fun Modifier.counted(part: Int) = onSizeChanged { words[part] = it.height }
+        val rest = with(LocalDensity.current) { words.values.sum().toDp() }
+        val heroHeight = (room - 28.dp - rest).coerceIn(HERO_LEAST, HERO_MOST)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room).padding(horizontal = 24.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.counted(0), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
                 SyncLine(app, syncedAt, nowMs)
             }
@@ -149,31 +157,33 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 val shownSteps by animateIntAsState(if (curtain) 0 else steps, tween(1100, easing = FastOutSlowInEasing), label = "steps")
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    OrbitHero(worn, steps, todayGoal, onClick = { showFlame = true })
-                    RisingNumber(Fmt.n(shownSteps), if (todayGoal <= 0) 0f else steps / todayGoal.toFloat(), 92.sp)
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(role = Role.Button, onClickLabel = "Change your daily goal", onClick = onGoalClick)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            (if (left == 0) "Goal met" else "${Fmt.n(left)} to go") + "  ·  goal ${Fmt.n(todayGoal)}",
-                            style = MaterialTheme.typography.bodyLarge, color = Ui.Text2,
-                        )
-                        Pencil(Ui.Text3)
-                    }
-                    if (s.streak.atRisk) {
-                        Text(
-                            "Walk them today to keep your ${Fmt.n(s.streak.total)}-day streak.",
-                            style = MaterialTheme.typography.bodyMedium, color = Ui.Gold, textAlign = TextAlign.Center,
-                        )
+                    OrbitHero(worn, steps, todayGoal, heroHeight, onClick = { showFlame = true })
+                    Column(Modifier.counted(1), horizontalAlignment = Alignment.CenterHorizontally) {
+                        RisingNumber(Fmt.n(shownSteps), if (todayGoal <= 0) 0f else steps / todayGoal.toFloat(), 60.sp)
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(role = Role.Button, onClickLabel = "Change your daily goal", onClick = onGoalClick)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                (if (left == 0) "Goal met" else "${Fmt.n(left)} to go") + "  ·  goal ${Fmt.n(todayGoal)}",
+                                style = MaterialTheme.typography.bodyLarge, color = Ui.Text2,
+                            )
+                            Pencil(Ui.Text3)
+                        }
+                        if (s.streak.atRisk) {
+                            Text(
+                                "Walk them today to keep your ${Fmt.n(s.streak.total)}-day streak.",
+                                style = MaterialTheme.typography.bodyMedium, color = Ui.Gold, textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
 
-                Column(Modifier.padding(top = 18.dp)) {
+                Column(Modifier.counted(2).padding(top = 18.dp)) {
                     SkyHair()
                     FigureRow(Modifier.padding(top = 8.dp)) {
                         Figure(Fmt.n(s.streak.total), "day streak", Modifier.weight(1f)) { onNavigate(Tab.STREAK) }
@@ -409,7 +419,7 @@ private fun OrbitRings(fraction: Float, openness: Float, shadow: Float, front: B
 }
 
 @Composable
-private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Unit) {
+private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, height: Dp, onClick: () -> Unit) {
     val target = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 10f)
     val fraction by animateFloatAsState(target, tween(1100, easing = FastOutSlowInEasing), label = "orbit")
     val phase by rememberInfiniteTransition(label = "moons").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "moons")
@@ -418,13 +428,13 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
     val starSize = if (rippleStrength(star) > 0f) TON_HERO_SIZE else 224.dp
     val shaders = remember { RingShaders.compile() }
     if (shaders != null) {
-        ShaderHero(shaders, info, fraction, onClick)
+        ShaderHero(shaders, info, fraction, height, onClick)
         return
     }
     Box(
         Modifier
             .fillMaxWidth()
-            .height(330.dp)
+            .height(height)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -439,7 +449,7 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, onClick: () -> Uni
 
 /** The star inside its ring, both drawn by shaders. */
 @Composable
-private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, onClick: () -> Unit) {
+private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, height: Dp, onClick: () -> Unit) {
     val time = rememberShaderTime()
     // A flash of light runs once round the ring at the moment the goal is met, and never on a day that opens already met.
     val flash = remember { Animatable(1f) }
@@ -456,7 +466,7 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, o
     Box(
         Modifier
             .fillMaxWidth()
-            .height(330.dp)
+            .height(height)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -465,5 +475,9 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, o
         ShaderRing(shaders, info.star, fraction, flash.value, front = true, time = time, modifier = Modifier.fillMaxSize())
     }
 }
+
+/** The height of the star with its ring: as much as there is, but never less than it needs. */
+private val HERO_MOST = 330.dp
+private val HERO_LEAST = 290.dp
 
 private val TON_HERO_SIZE = 300.dp

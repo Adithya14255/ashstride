@@ -15,9 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,6 +52,9 @@ import kotlinx.coroutines.launch
 private const val ARRIVE = 2100f
 private const val DONE = 5200f
 
+/** How far the words reach up into the lower edge of the picture. */
+private val OVERLAP = 26.dp
+
 /**
  * Reaching a place. The screen starts dark with only the traveller's lantern on it. It comes up the road while the kilometres
  * count, and where it stops the light opens and the place is there, with the lantern standing in the picture.
@@ -68,7 +71,11 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
             .background(Sky.Zenith)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { scope.launch { stage.finish() } },
     ) {
-        val sceneHeight = maxHeight * 0.60f
+        // The words take the height they need and the picture has the rest.
+        val words = remember(c) { mutableIntStateOf(0) }
+        val floor = maxHeight - exitRoom()
+        val least = maxHeight * 0.34f
+        val sceneHeight = (floor - with(LocalDensity.current) { words.intValue.toDp() } + OVERLAP).coerceIn(least, maxHeight * 0.60f)
         Box(
             Modifier
                 .fillMaxWidth()
@@ -118,16 +125,7 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
                 SmallLabel("On the road", color = Sky.Dust)
             }
         }
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = sceneHeight - 26.dp, bottom = exitRoom())
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        StageWords(sceneHeight - OVERLAP, floor - least + OVERLAP, words) {
             val from = ARRIVE + 1100f
             SmallLabel("You have arrived", color = Sky.Dust, modifier = Modifier.rise(stage, from))
             LitTitle(c.waypoint.name, Sky.Dust, stage.part(from + 150f, from + 950f))

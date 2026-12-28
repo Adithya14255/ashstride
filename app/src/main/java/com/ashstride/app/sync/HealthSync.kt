@@ -28,10 +28,19 @@ import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** An app that has written steps to Health Connect, with how many in the lookback window. */
-data class StepSource(val packageName: String, val steps: Long)
-
 private const val SOURCE_LOOKBACK_DAYS = 14L
+
+/** The way to Health Connect: whether it is there, and the client that reads it. */
+interface HealthDoor {
+    fun status(context: Context): Int
+    fun open(context: Context): HealthConnectClient
+
+    /** The phone's own Health Connect. */
+    object Phone : HealthDoor {
+        override fun status(context: Context): Int = HealthConnectClient.getSdkStatus(context)
+        override fun open(context: Context): HealthConnectClient = HealthConnectClient.getOrCreate(context)
+    }
+}
 
 /** Health Connect answers with at most 5,000 slices at once; 30 days of 15 minutes are 2,880. */
 private const val BUCKET_READ_DAYS = 30L
@@ -45,7 +54,12 @@ private const val BUCKET_READ_DAYS = 30L
  * - A changes token is taken BEFORE reading, so nothing written during a sync is missed next time.
  * - Imported history is never overwritten, and a stored day is never lowered (see [SyncPlanner.buildRow]).
  */
-class HealthSync(private val context: Context, private val db: AshDatabase) {
+class HealthSync(
+    private val context: Context,
+    private val db: AshDatabase,
+    private val health: HealthDoor = HealthDoor.Phone,
+    val recorder: StepRecorder = PhoneRecorder(context),
+) {
     private val prefs = SyncPrefs(context)
 
     private val syncLock = kotlinx.coroutines.sync.Mutex()
@@ -62,13 +76,14 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
     private suspend fun syncInner(background: Boolean): SyncResult = withContext(Dispatchers.IO) {
         try {
             db.withTransaction { ConfirmedDays.apply(db.dayDao()) }
-            val status = HealthConnectClient.getSdkStatus(context)
+            if (prefs.primarySource() == SourceRules.RECORDER) return@withContext syncRecorder()
+            val status = health.status(context)
             if (status != HealthConnectClient.SDK_AVAILABLE) {
                 return@withContext SyncResult.Unavailable(
                     updateRequired = status == HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED,
                 )
             }
-            val client = HealthConnectClient.getOrCreate(context)
+            val client = health.open(context)
             val granted = client.permissionController.getGrantedPermissions()
             if (!granted.containsAll(HealthPermissions.required)) return@withContext SyncResult.NeedsPermission
             if (background && HealthPermissions.READ_BACKGROUND !in granted) return@withContext SyncResult.Skipped
@@ -78,7 +93,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             // Read before the source itself: a source picked while this sync runs is then left for the next one.
             val replace = prefs.replaceDays()
             // Only the primary source counts: other apps writing the same walk are ignored, not added.
-            val origins = resolveOrigins(client)
+            val origins = resolveOrigins(client, today)
             // Distance has its own source: a watch or GPS app often writes distance while the phone sensor writes the steps.
             val prevDistance = prefs.distanceChoice()?.split("|")?.getOrNull(2)
             val distOrigins = resolveDistanceOrigins(client, origins)
@@ -86,7 +101,9 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val distanceSourceChanged = prevDistance != prefs.distanceChoice()?.split("|")?.getOrNull(2)
             val newestImported = db.dayDao().newestDateBySource(SyncPlanner.SOURCE_IMPORTED)?.let(LocalDate::parse)
             val historyGranted = HealthPermissions.READ_HISTORY in granted
-            val windowStart = SyncPlanner.windowStart(today, newestImported, historyGranted)
+            // When Auto has gone over to another source, the days before that belong to the one it had.
+            val since = if (prefs.primarySource() == null) prefs.autoSince()?.let(LocalDate::parse) else null
+            val windowStart = SyncPlanner.windowStart(today, newestImported, historyGranted).let { if (since != null && since.isAfter(it)) since else it }
 
             // Token first, data second.
             val oldToken = prefs.token()
@@ -129,7 +146,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val days = SyncPlanner.daysToSync(today, windowStart, fullResync, lastSyncDate, changed, deletionSeen)
             // Hourly-ish data for Continuous Run (and for telling a jog from a walk when estimating distance). Read before the days so they can use it. Optional: a failure here must never fail the daily sync.
             try {
-                syncBuckets(client, zone, today, origins, replace)
+                syncBuckets(client, zone, today, since, origins, replace)
             } catch (e: Exception) {
                 // Buckets are best effort; the next sync tries again.
             }
@@ -146,7 +163,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
 
             val now = System.currentTimeMillis()
             prefs.saveSync(newToken, today.toString(), now)
-            SyncResult.Synced(daysChecked = days.size, daysWritten = written, atEpochMs = now)
+            SyncResult.Synced(daysChecked = days.size, daysWritten = written, atEpochMs = now, noSource = origins.isEmpty())
         } catch (e: Exception) {
             SyncResult.Failed(e.message ?: e.javaClass.simpleName)
         }
@@ -268,8 +285,9 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
      * Captures 15-minute step buckets for the previous and current challenge weeks. A day that comes back with less than is
      * stored keeps what is stored. Older buckets are pruned.
      */
-    private suspend fun syncBuckets(client: HealthConnectClient, zone: ZoneId, today: LocalDate, origins: Set<DataOrigin>, replace: Boolean) {
-        val from = bucketsFrom(today).atStartOfDay(zone).toInstant()
+    private suspend fun syncBuckets(client: HealthConnectClient, zone: ZoneId, today: LocalDate, since: LocalDate?, origins: Set<DataOrigin>, replace: Boolean) {
+        val first = bucketsFrom(today)
+        val from = (if (since != null && since.isAfter(first)) since else first).atStartOfDay(zone).toInstant()
         val to = Instant.now()
         if (!to.isAfter(from)) return
         val fromMs = from.toEpochMilli()
@@ -279,7 +297,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val rows = SyncPlanner.mergeBuckets(stored, fresh, replace) { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
             db.bucketDao().deleteFrom(fromMs)
             if (rows.isNotEmpty()) db.bucketDao().upsertAll(rows)
-            db.bucketDao().deleteBefore(fromMs - SyncPlanner.BUCKET_KEEP_DAYS * 24L * 3_600_000L)
+            db.bucketDao().deleteBefore(first.atStartOfDay(zone).toInstant().toEpochMilli() - SyncPlanner.BUCKET_KEEP_DAYS * 24L * 3_600_000L)
         }
     }
 
@@ -331,16 +349,82 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
     }
 
     /**
-     * The one source steps come from: the person's choice, else the source Auto picked earlier, else the source with the
-     * most steps over the last two weeks (kept from then on so it cannot flip around). Empty means no source was found yet,
-     * which falls back to Health Connect's own de-duplicated total.
+     * The one source steps come from: the person's choice, else what Auto reads (see [SourceRules.auto]), looked at once a day.
+     * Empty means no source was found yet, which falls back to Health Connect's own de-duplicated total. The phone's own steps
+     * are asked for under every name they have had, so nothing is missed when Health Connect renames them.
      */
-    private suspend fun resolveOrigins(client: HealthConnectClient): Set<DataOrigin> {
-        prefs.primarySource()?.let { return setOf(DataOrigin(it)) }
-        prefs.autoSource()?.let { return setOf(DataOrigin(it)) }
-        val best = readSources(client, SOURCE_LOOKBACK_DAYS).firstOrNull()?.packageName ?: return emptySet()
-        prefs.setAutoSource(best)
-        return setOf(DataOrigin(best))
+    private suspend fun resolveOrigins(client: HealthConnectClient, today: LocalDate): Set<DataOrigin> {
+        val chosen = prefs.primarySource()
+        if (chosen != null) {
+            if (SourceRules.isPhone(chosen)) learnPhoneNames(client)
+            return originsOf(chosen)
+        }
+        val had = prefs.autoSource()?.let(SourceRules::family)
+        if (had == null || prefs.autoChecked() != today.toString()) {
+            val now = SourceRules.auto(had, readSources(client, SOURCE_LOOKBACK_DAYS)) ?: return emptySet()
+            val moved = had != null && now != had
+            prefs.setAutoSource(now, today.toString(), if (moved) today.minusDays(SourceRules.QUIET_DAYS - 1).toString() else null)
+            return originsOf(now)
+        }
+        if (SourceRules.isPhone(had)) learnPhoneNames(client)
+        return originsOf(had)
+    }
+
+    private suspend fun originsOf(source: String): Set<DataOrigin> =
+        SourceRules.names(source, prefs.phoneNames()).mapTo(HashSet()) { DataOrigin(it) }
+
+    /** Looks at the last day's records for a name of this phone that is not known yet. */
+    private suspend fun learnPhoneNames(client: HealthConnectClient) {
+        readSources(client, 1L)
+    }
+
+    /**
+     * Reads the phone's own step recorder instead of Health Connect. Its quarters of an hour are joined with the stored ones, and a
+     * day is their sum, so a recorder that had to be started again in the middle of a day takes nothing away.
+     */
+    private suspend fun syncRecorder(): SyncResult {
+        if (!recorder.supported()) return SyncResult.Failed("this phone's step counter needs an up-to-date Google Play services.")
+        if (!recorder.allowed()) return SyncResult.NeedsStepPermission
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val first = today.minusDays(PhoneRecorder.KEEPS_DAYS)
+        val fromMs = first.atStartOfDay(zone).toInstant().toEpochMilli()
+        val now = System.currentTimeMillis()
+        val fresh = recorder.read(fromMs, now)
+        // Nothing for a whole day: the recorder may have been stopped (an update, a restart). Starting it again loses nothing then.
+        if (fresh.none { it.startMs > now - 86_400_000L }) recorder.start()
+        val goal = prefs.goal()
+        val written = db.withTransaction {
+            val dayOf = { ms: Long -> Instant.ofEpochMilli(ms).atZone(zone).toLocalDate() }
+            val joined = SyncPlanner.joinBuckets(db.bucketDao().getAll().filter { it.startMs >= fromMs }, fresh, dayOf)
+            db.bucketDao().deleteFrom(fromMs)
+            if (joined.isNotEmpty()) db.bucketDao().upsertAll(joined)
+            db.bucketDao().deleteBefore(bucketsFrom(today).atStartOfDay(zone).toInstant().toEpochMilli() - SyncPlanner.BUCKET_KEEP_DAYS * 86_400_000L)
+            val byDay = joined.groupBy { dayOf(it.startMs) }
+            val counted = fresh.mapTo(HashSet<LocalDate>()) { dayOf(it.startMs) } + today
+            val existing = db.dayDao().getRange(first.toString(), today.toString()).associateBy { it.date }
+            val rows = counted.sorted().mapNotNull { d ->
+                val parts = byDay[d].orEmpty().map { it.steps }
+                val steps = parts.sum()
+                SyncPlanner.buildRow(d, existing[d.toString()], steps, SyncPlanner.kmOrEstimate(steps, 0.0, parts), goal, today = today)
+            }
+            if (rows.isNotEmpty()) db.dayDao().upsertAll(rows)
+            rows.size
+        }
+        prefs.saveRecorderSync(today.toString(), now)
+        return SyncResult.Synced(daysChecked = (PhoneRecorder.KEEPS_DAYS + 1).toInt(), daysWritten = written, atEpochMs = now)
+    }
+
+    /** Makes the phone's own recorder the source and starts it. Call it once Astride may count steps. */
+    suspend fun useRecorder(): SyncResult {
+        try {
+            withContext(Dispatchers.IO) { recorder.start() }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            return SyncResult.Failed(e.message ?: e.javaClass.simpleName)
+        }
+        syncLock.withLock { prefs.useRecorder() }
+        return sync()
     }
 
     /**
@@ -349,11 +433,11 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
      * records anywhere the filter is empty and the day falls back to an estimate from its steps. Worked out once a day.
      */
     private suspend fun resolveDistanceOrigins(client: HealthConnectClient, stepOrigins: Set<DataOrigin>): Set<DataOrigin> {
-        val primary = stepOrigins.firstOrNull()?.packageName
+        val primary = stepOrigins.firstOrNull()?.packageName?.let(SourceRules::family)
         val today = LocalDate.now().toString()
         prefs.distanceChoice()?.split("|")?.let { p ->
             if (p.size == 3 && p[0] == (primary ?: "-") && p[1] == today) {
-                return if (p[2] == "-") emptySet() else setOf(DataOrigin(p[2]))
+                return if (p[2] == "-") emptySet() else originsOf(p[2])
             }
         }
         val sources = readDistanceSources(client, SOURCE_LOOKBACK_DAYS)
@@ -364,7 +448,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             else -> top.first
         }
         prefs.setDistanceChoice((primary ?: "-") + "|" + today + "|" + (chosen ?: "-"))
-        return if (chosen == null) emptySet() else setOf(DataOrigin(chosen))
+        return if (chosen == null) emptySet() else originsOf(chosen)
     }
 
     /** (package, km) for every app that wrote distance in the last [days] days, most first. Manual entries are not counted. */
@@ -377,7 +461,7 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
             val r = client.readRecords(ReadRecordsRequest(DistanceRecord::class, range, pageSize = 1000, pageToken = page))
             for (rec in r.records) {
                 if (rec.metadata.recordingMethod == Metadata.RECORDING_METHOD_MANUAL_ENTRY) continue
-                val pkg = rec.metadata.dataOrigin.packageName
+                val pkg = SourceRules.family(rec.metadata.dataOrigin.packageName)
                 totals[pkg] = (totals[pkg] ?: 0.0) + rec.distance.inKilometers
             }
             page = r.pageToken
@@ -388,8 +472,8 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
     /** Apps that wrote steps in the last [days] days, most steps first. Manual entries are not counted. */
     suspend fun listSources(days: Long = SOURCE_LOOKBACK_DAYS): List<StepSource> = withContext(Dispatchers.IO) {
         try {
-            if (HealthConnectClient.getSdkStatus(context) != HealthConnectClient.SDK_AVAILABLE) return@withContext emptyList()
-            readSources(HealthConnectClient.getOrCreate(context), days)
+            if (health.status(context) != HealthConnectClient.SDK_AVAILABLE) return@withContext emptyList()
+            readSources(health.open(context), days)
         } catch (e: Exception) {
             emptyList()
         }
@@ -398,18 +482,21 @@ class HealthSync(private val context: Context, private val db: AshDatabase) {
     private suspend fun readSources(client: HealthConnectClient, days: Long): List<StepSource> {
         val to = Instant.now()
         val range = TimeRangeFilter.between(to.minus(Duration.ofDays(days)), to)
-        val totals = HashMap<String, Long>()
+        val quiet = LocalDate.now().minusDays(SourceRules.QUIET_DAYS - 1).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val totals = HashMap<String, StepSource>()
         var page: String? = null
         do {
             val r = client.readRecords(ReadRecordsRequest(StepsRecord::class, range, pageSize = 1000, pageToken = page))
             for (rec in r.records) {
                 if (rec.metadata.recordingMethod == Metadata.RECORDING_METHOD_MANUAL_ENTRY) continue
                 val pkg = rec.metadata.dataOrigin.packageName
-                totals[pkg] = (totals[pkg] ?: 0L) + rec.count
+                val t = totals[pkg] ?: StepSource(pkg, 0L, 0L)
+                totals[pkg] = StepSource(pkg, t.steps + rec.count, t.recent + if (rec.endTime.isAfter(quiet)) rec.count else 0L)
             }
             page = r.pageToken
         } while (page != null)
-        return totals.entries.map { StepSource(it.key, it.value) }.sortedByDescending { it.steps }
+        prefs.addPhoneNames(totals.keys.filterTo(HashSet(), SourceRules::isPhone))
+        return SourceRules.group(totals.values.toList())
     }
 
     private fun dateOf(t: Instant, offset: ZoneOffset?, zone: ZoneId): LocalDate =

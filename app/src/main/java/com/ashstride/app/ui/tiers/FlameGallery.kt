@@ -39,6 +39,7 @@ import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.STAR_NAMES
 import com.ashstride.app.ui.components.SkyHair
 import com.ashstride.app.ui.components.SmallLabel
+import com.ashstride.app.ui.components.fadeUnderHeader
 import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.components.starPreviewInfo
 import com.ashstride.app.ui.theme.Ui
@@ -57,7 +58,11 @@ data class FlameGalleryEntry(
     val accent: Color,
 )
 
-fun flameGalleryEntries(total: Int, hasMend: Boolean, bestPure: Int = 0): List<FlameGalleryEntry> {
+/**
+ * [mended] draws every star the way it looks on a mended streak. It holds for the whole list or for none of it: which stars carry the
+ * gold dust says nothing about the star itself, only about the streak they would all be worn on.
+ */
+fun flameGalleryEntries(total: Int, mended: Boolean, bestPure: Int = 0): List<FlameGalleryEntry> {
     val newest = FlameEngine.autoStar(total)
     return (0 until FlameEngine.STAR_COUNT).map { star ->
         val form = star - FlameEngine.FIRST_FORM
@@ -67,7 +72,7 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean, bestPure: Int = 0): List<F
             subtitle = if (star < FlameEngine.FIRST_FORM) "Tier ${star + 1} of ${FLAME_TIER_NAMES.size}"
             else "${FLAME_TIER_NAMES.last()} ${form + 1} of ${FlameEngine.FORM_COUNT}",
             unlockDay = FlameEngine.starUnlockDay(star),
-            info = starPreviewInfo(star, hasMend && star == newest),
+            info = starPreviewInfo(star).copy(pure = false, hasMendSeam = mended),
             reached = FlameEngine.isUnlocked(star, total),
             pureOwned = FlameEngine.isPureUnlocked(star, bestPure),
             newest = star == newest,
@@ -84,16 +89,17 @@ fun flameGalleryEntries(total: Int, hasMend: Boolean, bestPure: Int = 0): List<F
 fun FlameGallery(s: ProgressSnapshot, chosen: Int, chosenPure: Boolean, onPick: (star: Int, pure: Boolean) -> Unit, onForm: (pure: Boolean) -> Unit, modifier: Modifier = Modifier) {
     val total = s.flame.total
     val bestPure = s.streak.bestPure
-    val entries = remember(total, s.streak.runHasMend, bestPure) { flameGalleryEntries(total, s.streak.runHasMend, bestPure) }
     val newest = FlameEngine.autoStar(total)
     val (wearing, wearingPure) = FlameEngine.resolve(total, s.streak.pure, bestPure, chosen, chosenPure)
+    val mended = s.streak.runHasMend && !wearingPure
+    val entries = remember(total, mended, bestPure) { flameGalleryEntries(total, mended, bestPure) }
     val state = rememberLazyListState()
     LaunchedEffect(newest) { state.scrollToItem((newest - 1).coerceAtLeast(0) + 1) }
     var showcase by remember { mutableStateOf<FlameGalleryEntry?>(null) }
 
     LazyColumn(
         state = state,
-        modifier = modifier,
+        modifier = modifier.fadeUnderHeader(state),
         contentPadding = PaddingValues(bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -132,6 +138,7 @@ fun FlameGallery(s: ProgressSnapshot, chosen: Int, chosenPure: Boolean, onPick: 
             wearing = wearing to wearingPure,
             bestPure = bestPure,
             onForm = onForm,
+            mended = s.streak.runHasMend,
         )
     }
 }
@@ -145,7 +152,7 @@ private fun GalleryRow(e: FlameGalleryEntry, wearing: Boolean, wearingPure: Bool
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(76.dp).alpha(if (e.reached || e.pureOwned) 1f else 0.30f)) {
-            FlameView(if (wearing && wearingPure) e.info.copy(pure = true, hasMendSeam = false) else e.info, Modifier.size(76.dp), halo = e.reached || e.pureOwned)
+            FlameView(e.info, Modifier.size(76.dp), halo = e.reached || e.pureOwned)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(

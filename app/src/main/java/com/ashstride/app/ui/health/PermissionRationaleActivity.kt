@@ -35,7 +35,8 @@ class PermissionRationaleActivity : ComponentActivity() {
                     Spacer(Modifier.height(16.dp))
                     Text(
                         "Astride reads your daily step count and walking distance from Health Connect so every step " +
-                            "feeds your star, streak and challenges.",
+                            "feeds your star, streak and vigils. On phones where no app writes steps there, it can count them with the " +
+                            "phone's own step sensor instead, but only if you ask it to.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Spacer(Modifier.height(12.dp))

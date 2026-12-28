@@ -15,7 +15,7 @@ open class AshstrideApp : Application() {
             .addMigrations(AshDatabase.MIGRATION_1_2)
             .build()
     }
-    val healthSync: HealthSync by lazy { HealthSync(this, db) }
+    open val healthSync: HealthSync by lazy { HealthSync(this, db) }
     val model: AppModel by lazy { AppModel(this) }
 
     override fun onCreate() {

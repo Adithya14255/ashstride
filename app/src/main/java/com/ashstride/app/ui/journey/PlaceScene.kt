@@ -7,21 +7,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -45,6 +41,7 @@ import com.ashstride.app.domain.Waypoint
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.celebrate.EXIT_LIFT
 import com.ashstride.app.ui.celebrate.LitTitle
+import com.ashstride.app.ui.celebrate.StageWords
 import com.ashstride.app.ui.celebrate.drawEmbers
 import com.ashstride.app.ui.celebrate.easeInOut
 import com.ashstride.app.ui.celebrate.easeOut
@@ -77,6 +74,9 @@ class OpenPlace(
 
 private const val ALL_SHOWN = 2600f
 
+/** How far the words reach up into the lower edge of the picture, where it melts into the page. */
+private val OVERLAP = 34.dp
+
 /**
  * A place, opened. The tapped picture grows out of the list until it fills the top of the screen, the lantern in it is lit and
  * its light runs over the scene, and then the name and the words rise. Back, a tap or the button sends it back into the list.
@@ -105,7 +105,11 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
             .drawBehind { drawRect(Sky.Zenith.copy(alpha = open.value)) }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = close),
     ) {
-        val sceneHeight = maxHeight * 0.68f
+        // The words take the height they need and the picture has the rest, so the whole place is there without scrolling.
+        val words = remember(place) { mutableIntStateOf(0) }
+        val floor = maxHeight - exitRoom()
+        val least = maxHeight * 0.36f
+        val sceneHeight = (floor - with(LocalDensity.current) { words.intValue.toDp() } + OVERLAP).coerceIn(least, maxHeight * 0.68f)
         val full = with(LocalDensity.current) { Rect(0f, 0f, maxWidth.toPx(), sceneHeight.toPx()) }
         val corner = with(LocalDensity.current) { 14.dp.toPx() }
         Box(
@@ -150,17 +154,7 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
             }
             if (place.reached) drawEmbers(size, Sky.Dust, 0.75f * stage.part(700f, 1700f), seconds.value)
         }
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = sceneHeight - 34.dp, bottom = exitRoom())
-                .fillMaxWidth()
-                .graphicsLayer { alpha = open.value * open.value }
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        StageWords(sceneHeight - OVERLAP, floor - least + OVERLAP, words, Modifier.graphicsLayer { alpha = open.value * open.value }) {
             SmallLabel(place.standing, color = Sky.Dust, modifier = Modifier.rise(stage, 550f))
             LitTitle(place.waypoint.name, Sky.Dust, stage.part(700f, 1500f))
             SmallLabel(
@@ -175,6 +169,6 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
                 .padding(bottom = EXIT_LIFT)
                 .graphicsLayer { alpha = open.value * open.value }
                 .rise(stage, 1700f),
-        ) { DialogButton("Back to the road", onClick = close, quiet = true) }
+        ) { DialogButton("Back to the journey", onClick = close, quiet = true) }
     }
 }

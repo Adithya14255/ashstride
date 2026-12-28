@@ -66,7 +66,7 @@ private fun fitFrame(f: SkyFrame, left: Float, top: Float, w: Float, h: Float): 
 /** Wide enough for the chart on any phone. */
 private const val BEAST_PX = 1600
 
-/** The animal as a fine white drawing. The bright stars are the days you lit. Months not yet reached are fainter. */
+/** The animal, drawn in white light. The bright stars are the days you lit. Months not yet reached are fainter. */
 private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean) {
     drawImage(
         art,

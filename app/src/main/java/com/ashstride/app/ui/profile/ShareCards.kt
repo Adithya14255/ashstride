@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -26,6 +27,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.GlyphLine
 import com.ashstride.app.ui.components.drawAstride
 import com.ashstride.app.ui.components.rimColor
+import com.ashstride.app.ui.journey.PlaceFrame
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.weigh
 import com.ashstride.app.ui.widget.WidgetFacts
@@ -106,6 +108,9 @@ fun DrawScope.drawShareCard(card: ShareCard, f: ShareFacts, p: SharePictures, di
 private val Ink = Color(0xFFF6F3FC)
 private val Soft = Color(0xFFBDB6D0)
 private val Faint = Color(0xFF8F88A6)
+
+/** The left part of the Place card, which stays open for the picture and the traveller in it. */
+private const val OPEN_W = 1000f
 
 private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?) {
     /** Night with a breath of the star's colour in it. */
@@ -218,14 +223,32 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         signature()
     }
 
+    /**
+     * The place over the whole card. The traveller stays in the open left part; where the picture ends it runs on as its own
+     * reflection, so there is no edge, and the night slowly thickens to the right until the figures can be read on it.
+     */
+    fun scenery(b: ImageBitmap, index: Int) {
+        val frame = PlaceFrame(Size(OPEN_W, s.size.height), index)
+        val end = (frame.left + frame.width).roundToInt().toFloat()
+        val left = end - frame.width
+        s.clipRect {
+            picture(b, left, frame.top, frame.width, frame.height)
+            s.scale(-1f, 1f, Offset(end, 0f)) { picture(b, left, frame.top, frame.width, frame.height) }
+        }
+        s.drawRect(
+            Brush.horizontalGradient(
+                0f to night.copy(alpha = 0f), 0.30f to night.copy(alpha = 0.06f), 0.42f to night.copy(alpha = 0.30f), 0.54f to night.copy(alpha = 0.60f),
+                0.70f to night.copy(alpha = 0.68f), 1f to night.copy(alpha = 0.70f),
+            ),
+        )
+    }
+
     /** The showcase: the place where you stand on the left, the star, the figures and the badges on the right. */
     fun place(f: ShareFacts, p: SharePictures) {
         s.drawRect(night)
-        if (p.place != null) s.drawPlace(CardScene(p.place, f.placeIndex, null), 0f, 0f, 1000f, 864f) else backdrop(380f, 430f, 800f, 160)
-        s.drawRect(Brush.horizontalGradient(0f to night.copy(alpha = 0f), 0.52f to night.copy(alpha = 0.10f), 0.76f to night, startX = 0f, endX = 1000f))
-        s.drawRect(night, Offset(999f, 0f), Size(537f, 864f))
-        s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0.85f), night.copy(alpha = 0f)), 0f, 270f), size = Size(790f, 270f))
-        s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0f), night.copy(alpha = 0.90f)), 620f, 864f), Offset(0f, 620f), Size(790f, 244f))
+        if (p.place != null) scenery(p.place, f.placeIndex) else backdrop(380f, 430f, 800f, 160)
+        s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0.85f), night.copy(alpha = 0f)), 0f, 270f), size = Size(s.size.width, 270f))
+        s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0f), night.copy(alpha = 0.90f)), 620f, 864f), Offset(0f, 620f), Size(s.size.width, 244f))
 
         write(f.name, 50f, 98f, 62f, serif = true, room = 660f)
         write("${f.rank}, level ${f.level}", 52f, 136f, 23f, Color(0xFFE7E2F4))
@@ -234,13 +257,12 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         f.months.take(4).forEachIndexed { i, m ->
             val c = Offset(94f, 238f + i * 100f)
             s.drawCircle(night.copy(alpha = 0.88f), 42f, c)
-            // The animals are fine white lines; laid over each other three times they hold up at this size.
-            repeat(3) { picture(p.months.getOrNull(i), c.x - 33f, c.y - 33f, 66f, 66f) }
+            picture(p.months.getOrNull(i), c.x - 35f, c.y - 35f, 70f, 70f)
             s.drawCircle(Color.White.copy(alpha = 0.28f), 42f, c, style = Stroke(2f))
             s.drawArc(Color(0xFFF0D9A0), -90f, 360f * m.lit, false, Offset(c.x - 42f, c.y - 42f), Size(84f, 84f), style = Stroke(3f))
         }
 
-        s.drawRoundRect(Brush.linearGradient(listOf(lerp(glow, Accent.mid, 0.16f), glow), Offset(792f, 46f), Offset(1484f, 300f)), Offset(792f, 46f), Size(692f, 252f), CornerRadius(20f))
+        s.drawRoundRect(Brush.linearGradient(listOf(lerp(glow, Accent.mid, 0.16f).copy(alpha = 0.62f), glow.copy(alpha = 0.46f)), Offset(792f, 46f), Offset(1484f, 300f)), Offset(792f, 46f), Size(692f, 252f), CornerRadius(20f))
         picture(p.star, 794f, 44f, 325f)
         write(f.starName, 1140f, 108f, 36f, serif = true, room = 320f)
         write(Fmt.n(f.streak), 1136f, 212f, 104f, serif = true, room = 320f)
@@ -249,7 +271,7 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         record(f).forEachIndexed { i, (what, value) ->
             val x = 792f + (i % 2) * 368f
             val y = 362f + (i / 2) * 58f
-            write(what, x, y, 19f, Soft)
+            write(what, x, y, 19f, Color(0xFFD9D3E8))
             write(value, x + 324f, y + 1f, 27f, serif = true, align = Paint.Align.RIGHT, room = 150f)
             if (i < 4) s.drawRect(Color.White.copy(alpha = 0.13f), Offset(x, y + 21f), Size(324f, 1.2f))
         }
@@ -258,12 +280,13 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         f.badges.take(5).forEachIndexed { i, b ->
             val x = 792f + i * 141f
             val tint = rimColor(b.rim)
-            s.drawRoundRect(Color.White.copy(alpha = 0.065f), Offset(x, 528f), Size(128f, 270f), CornerRadius(16f))
+            s.drawRoundRect(night.copy(alpha = 0.40f), Offset(x, 528f), Size(128f, 270f), CornerRadius(16f))
+            s.drawRoundRect(Color.White.copy(alpha = 0.075f), Offset(x, 528f), Size(128f, 270f), CornerRadius(16f))
             val top = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(x, 528f, x + 128f, 676f, topLeftCornerRadius = CornerRadius(16f), topRightCornerRadius = CornerRadius(16f))) }
-            s.drawPath(top, Brush.linearGradient(listOf(lerp(night, tint, 0.62f), lerp(night, tint, 0.26f)), Offset(x, 528f), Offset(x + 60f, 676f)))
+            s.drawPath(top, Brush.linearGradient(listOf(lerp(night, tint, 0.62f).copy(alpha = 0.86f), lerp(night, tint, 0.26f).copy(alpha = 0.72f)), Offset(x, 528f), Offset(x + 60f, 676f)))
             picture(p.badges.getOrNull(i), x + 9f, 546f, 110f)
             val y = centred(b.name, x + 64f, 710f, 23f, 112f, serif = true)
-            centred(b.detail, x + 64f, y + 2f, 17f, 112f, Soft)
+            centred(b.detail, x + 64f, y + 2f, 17f, 112f, Color(0xFFD9D3E8))
         }
         signature()
     }

@@ -36,8 +36,9 @@ import com.ashstride.app.ui.theme.Ui
 fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, onPick: ((Int) -> Unit)? = null) {
     val unlocked = FlameEngine.formsUnlocked(total)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val scroll = rememberScrollState()
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+            Modifier.fillMaxWidth().fadeWhereMore(scroll, sideways = true).horizontalScroll(scroll).padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             for (i in 0 until FlameEngine.FORM_COUNT) {

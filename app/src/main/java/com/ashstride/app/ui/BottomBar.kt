@@ -38,7 +38,7 @@ fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
         Modifier
             .fillMaxWidth()
             // The page fades out above the bar, so nothing is read through the names.
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.30f to Ui.BgBottom.copy(alpha = 0.97f), 1f to Ui.BgBottom))
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.24f to Ui.BgBottom, 1f to Ui.BgBottom))
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(top = 18.dp, bottom = 4.dp),
     ) {

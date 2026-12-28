@@ -855,7 +855,7 @@ fun DrawScope.drawStatPanel(
     val xpFrac = if (d.xpFor <= 0L) 0f else d.xpInto.toFloat() / d.xpFor.toFloat()
     val labels = listOf(
         "Streak  ${Fmt.n(d.streakTotal)}",
-        "Road  ${Fmt.n(Math.round(d.totalKm))} km (${d.journeyPct}%)",
+        "Journey  ${Fmt.n(Math.round(d.totalKm))} km (${d.journeyPct}%)",
         "Steps  ${Fmt.n(d.totalSteps)}",
         "Vigils  ${d.trialsWon} won",
         "XP  ${Fmt.n(d.totalXp)}",

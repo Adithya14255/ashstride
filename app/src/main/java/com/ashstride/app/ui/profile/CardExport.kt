@@ -66,7 +66,14 @@ object CardExport {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
-            resolver.openOutputStream(uri)?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
+            val written = try {
+                resolver.openOutputStream(uri)?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
+            } catch (e: Exception) {
+                false
+            }
+            // Nothing half written stays behind in the photos.
+            if (!written) resolver.delete(uri, null, null)
+            written
         } catch (e: Exception) {
             false
         }

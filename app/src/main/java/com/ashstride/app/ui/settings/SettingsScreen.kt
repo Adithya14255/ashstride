@@ -44,9 +44,13 @@ import com.ashstride.app.domain.CsvResult
 import com.ashstride.app.domain.NotificationRules
 import com.ashstride.app.domain.NotifySettings
 import com.ashstride.app.notify.NotificationEngine
+import com.ashstride.app.sync.PhoneCare
 import com.ashstride.app.sync.SourceLabels
+import com.ashstride.app.sync.SourceRules
 import com.ashstride.app.sync.StepSource
 import com.ashstride.app.sync.SyncPrefs
+import com.ashstride.app.sync.SyncResult
+import com.ashstride.app.sync.describe
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshDialog
@@ -57,6 +61,7 @@ import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.Pill
 import com.ashstride.app.ui.components.Section
 import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.health.rememberPhoneCounting
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Sky
 import java.time.LocalDate
@@ -209,14 +214,9 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            SkyBody("OxygenOS and ColorOS stop background apps aggressively, and a system update can switch your settings back. If your steps only appear when you open Astride, or alerts arrive late, work through these (wording differs between versions):")
-            val steps = listOf(
-                "Tap Open app info below, then Battery usage, and choose Allow background activity (Unrestricted).",
-                "In the same app info page, turn on Auto-launch if you see it.",
-                "Open the recent-apps screen and lock Astride (pull its card down, or tap the lock icon) so clearing recents does not kill it.",
-                "In Health Connect, open App permissions, then Astride, and allow Access data in the background.",
-            )
-            for ((i, s) in steps.withIndex()) {
+            val care = remember { PhoneCare.forPhone(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) }
+            SkyBody(care.intro)
+            for ((i, s) in care.steps.withIndex()) {
                 SkyBody("${i + 1}.  $s")
             }
             AshButton("Open app info", onClick = {
@@ -229,13 +229,13 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             AshGhostButton("Check again", onClick = { unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true })
         }
 
-        Section("Health Connect") {
-            SkyBody("Steps are read from one primary source only, so a phone and a watch (or two apps) recording the same walk are never added together.")
+        Section("Where your steps come from") {
+            SkyBody("Steps are read from one source only, so a phone and a watch (or two apps) recording the same walk are never added together.")
             val syncPrefs = remember { SyncPrefs(context) }
             val chosen by syncPrefs.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
             val auto by syncPrefs.autoSourceFlow.collectAsStateWithLifecycle(initialValue = null)
             Text(
-                "Primary source: " + when {
+                "Source: " + when {
                     chosen != null -> SourceLabels.label(context, chosen!!)
                     auto != null -> SourceLabels.label(context, auto!!) + " (auto)"
                     else -> "Auto, picked on the next sync"
@@ -246,18 +246,19 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             val distPkg = distChoice?.split("|")?.getOrNull(2)
             SkyBody(
                 "Distance: " + when {
+                    chosen == SourceRules.RECORDER -> "worked out from your steps"
                     distChoice == null -> "worked out on the next sync"
                     distPkg == null || distPkg == "-" -> "estimated from your steps (no app has written distance)"
                     else -> "from " + SourceLabels.label(context, distPkg) + ", never below your steps at 0.77 m each"
                 },
             )
-            AshGhostButton("Choose primary source", onClick = {
+            AshGhostButton("Choose the source", onClick = {
                 scope.launch {
                     sourceList = app.healthSync.listSources()
                     showSources = true
                 }
             }, modifier = Modifier.fillMaxWidth())
-            SkyBody("Write-back of imported history is off and stays off: writing old steps back would be counted twice by other apps.")
+            SkyBody("Astride only reads. It never writes steps to Health Connect.")
         }
 
         AstrideName(44.sp, Modifier.padding(top = 20.dp))
@@ -267,21 +268,25 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
     if (showSources) {
         val prefsForPick = SyncPrefs(context)
         val current by prefsForPick.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
+        val countHere = rememberPhoneCounting(app) {
+            showSources = false
+            toast(context, if (it is SyncResult.Synced) "This phone counts your steps from now on" else it.describe(background = false))
+        }
         fun pick(pkg: String?) {
             showSources = false
             scope.launch {
                 prefsForPick.setPrimarySource(pkg)
                 app.healthSync.sync()
-                toast(context, "Primary source updated")
+                toast(context, "Source changed")
             }
         }
         AshDialog(
             onDismissRequest = { showSources = false },
-            title = "Primary step source",
+            title = "Step source",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Only this app's steps are counted. Steps from last 14 days shown. Days already synced are re-read from the new source.",
+                        "Only the one you choose is counted. The numbers are the steps of the last 14 days. Days already stored are read again from it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -302,9 +307,22 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                             }
                         }
                     }
+                    if (app.healthSync.recorder.supported()) {
+                        Row(Modifier.fillMaxWidth().clickable { if (current == SourceRules.RECORDER) showSources = false else countHere() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = current == SourceRules.RECORDER, onClick = null)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(SourceLabels.label(context, SourceRules.RECORDER))
+                                Text(
+                                    "Works without Health Connect. Counts from the day you choose it.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                     if (sourceList.isEmpty()) {
                         Text(
-                            "No step sources found yet. Allow Health Connect access first, then try again.",
+                            "No app has written steps to Health Connect in the last 14 days, or Astride may not read them yet.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

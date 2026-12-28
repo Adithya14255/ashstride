@@ -46,6 +46,7 @@ import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.TitleEngine
 import com.ashstride.app.ui.SubScreen
+import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.BadgeArt
@@ -205,7 +206,8 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (Sub
             onDismissRequest = { pickTitle = false },
             title = "Your title",
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                val scroll = rememberScrollState()
+                Column(Modifier.fadeWhereMore(scroll).verticalScroll(scroll)) {
                     for (t in TitleEngine.all(c)) {
                         Row(
                             Modifier
@@ -289,8 +291,9 @@ private fun BadgePickerDialog(
         onDismissRequest = onDismiss,
         title = title,
         text = {
+            val scroll = rememberScrollState()
             Column(
-                Modifier.verticalScroll(rememberScrollState()),
+                Modifier.fadeWhereMore(scroll).verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (entries.isEmpty()) Text("No badges earned yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)

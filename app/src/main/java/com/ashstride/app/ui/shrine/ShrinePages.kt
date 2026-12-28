@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 @Composable
 private fun PageFigure(value: String, label: String) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SerifNumber(value, 72.sp, textAlign = TextAlign.Center)
+        SerifNumber(value, 52.sp, textAlign = TextAlign.Center)
         SkyBody(label, textAlign = TextAlign.Center)
     }
 }

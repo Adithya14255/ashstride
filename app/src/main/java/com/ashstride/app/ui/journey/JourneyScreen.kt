@@ -1,13 +1,21 @@
 package com.ashstride.app.ui.journey
 
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -40,10 +49,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
@@ -60,12 +66,13 @@ import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SmallLabel
+import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
-import com.ashstride.app.ui.theme.LabelSans
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import kotlin.math.round
 
 private enum class WpState { REACHED, NEXT, FAR }
 
@@ -79,13 +86,13 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpenPlace:
         ScreenHeader("Journey", story.title)
         val j = journey
         if (j == null) {
-            Text("Loading the road...", color = Sky.Muted)
+            Text("Loading your journey...", color = Sky.Muted)
         } else {
             JourneyHeader(j)
             val open: (Int, Rect) -> Unit = { index, from -> onOpenPlace(openPlace(story, j, index, from)) }
             WhereYouAre(story, j, open)
             SkyLore(j.chapter.intro)
-            Section("The whole road") { RoadStrip(story, j) }
+            Section("Your route") { RouteStrip(story, j) }
             Section("Places") { Trail(story, j, open) }
         }
     }
@@ -94,7 +101,7 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpenPlace:
 @Composable
 private fun JourneyHeader(j: JourneyPosition) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SerifNumber("${Fmt.n(Math.round(j.km))} km", 44.sp)
+        SerifNumber("${Fmt.n(Math.round(j.km))} km", 36.sp)
         SkyBody("${(j.fraction * 100f).toInt()}% of ${Fmt.n(Math.round(j.routeKm))} km · ${j.chapter.title}")
     }
 }
@@ -174,7 +181,7 @@ private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Int, Rect) -
                 )
             }
         } else {
-            SkyBody("You have reached the end of the road.")
+            SkyBody("You have reached the last place. The journey is complete.")
         }
     }
 }
@@ -185,7 +192,13 @@ private fun LegBar(fraction: Float) {
     Canvas(Modifier.fillMaxWidth().height(18.dp)) {
         val r = 8.dp.toPx()
         val y = size.height / 2f
-        val x = r + (size.width - 2f * r) * fraction.coerceIn(0f, 1f)
+        // The light keeps clear of the two points until it is there, so it never sits half on one of them.
+        val clear = 2.6f * r
+        val x = when {
+            fraction <= 0f -> r
+            fraction >= 1f -> size.width - r
+            else -> (r + (size.width - 2f * r) * fraction).coerceIn(clear, size.width - clear)
+        }
         drawLine(Ui.StrokeHi, Offset(r, y), Offset(size.width - r, y), 2.dp.toPx(), StrokeCap.Round)
         drawLine(Sky.Dust, Offset(r, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
         drawCircle(Sky.Dust, 3.dp.toPx(), Offset(r, y))
@@ -195,62 +208,92 @@ private fun LegBar(fraction: Float) {
     }
 }
 
-/** Dp of road for every kilometre on the strip, and the space at each end. */
-private const val STRIP_DP_PER_KM = 0.125f
-private const val STRIP_PAD = 28f
+/** The least width of one place on the route, and where the line runs. */
+private val STOP_WIDTH = 104.dp
+private val LINE_TOP = 40.dp
 
-/** The whole road drawn to scale. It opens scrolled to where you are. */
+/**
+ * The whole journey as one line with its places at even distances, each with its name under its dot. Your light is between the
+ * two you are walking between. As many places as fit are shown whole, and it always comes to rest on whole places, so no name is
+ * ever cut at the edge. It opens where you are.
+ */
 @Composable
-private fun RoadStrip(story: Story, j: JourneyPosition) {
+private fun RouteStrip(story: Story, j: JourneyPosition) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val least = STOP_WIDTH * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+        val shown = (maxWidth / least).toInt().coerceIn(1, story.waypoints.size)
+        RouteStops(story, j, shown, constraints.maxWidth / shown)
+    }
+}
+
+/** The route with [shown] places in view, each [stopPx] pixels wide. */
+@Composable
+private fun RouteStops(story: Story, j: JourneyPosition, shown: Int, stopPx: Int) {
     val scroll = rememberScrollState()
-    val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val you = with(density) { (STRIP_PAD + STRIP_DP_PER_KM * j.km.toFloat()).dp.toPx() }
+    val stop = stopPx.toFloat()
+    val stopWidth = with(LocalDensity.current) { stopPx.toDp() }
+    val last = (j.reached.size - 1).coerceAtLeast(0)
+    val beyond = j.km - (story.waypoints.getOrNull(last)?.km ?: 0.0)
+    // Between two dots the light keeps clear of both, so it never sits half on one of them.
+    val along = if (j.next == null || beyond < 0.5) 0f else j.legFraction.coerceIn(0.24f, 0.76f)
+    val you = stop * (last + 0.5f + along)
     val still = rememberReduceMotion()
     LaunchedEffect(scroll.maxValue, scroll.viewportSize) {
         if (scroll.maxValue == Int.MAX_VALUE || scroll.viewportSize == 0) return@LaunchedEffect
-        val target = (you - scroll.viewportSize / 2f).toInt().coerceIn(0, scroll.maxValue)
+        // The place you left is in view with the next one, and the one before it when there is room for three.
+        val target = ((last - (shown - 1) / 2) * stopPx).coerceIn(0, scroll.maxValue)
         if (still) scroll.scrollTo(target) else scroll.animateScrollTo(target, tween(1200, easing = FastOutSlowInEasing))
     }
     val time = rememberShaderTime(everyFrame = false)
-    val label = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(scroll)
-            .width((STRIP_PAD * 2 + STRIP_DP_PER_KM * story.routeKm.toFloat()).dp)
-            .height(92.dp),
-    ) {
-        fun at(km: Double) = (STRIP_PAD + STRIP_DP_PER_KM * km.toFloat()).dp.toPx()
-        val y = size.height * 0.52f
-        drawLine(
-            Ui.Text3.copy(alpha = 0.5f), Offset(you, y), Offset(at(story.routeKm), y), 1.5.dp.toPx(), StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())),
-        )
-        drawLine(Sky.Dust.copy(alpha = 0.22f), Offset(at(0.0), y), Offset(you, y), 7.dp.toPx(), StrokeCap.Round)
-        drawLine(Sky.Dust, Offset(at(0.0), y), Offset(you, y), 2.dp.toPx(), StrokeCap.Round)
-        for (w in story.waypoints) {
-            val p = Offset(at(w.km), y)
-            when {
-                w.km <= j.km -> drawCircle(Sky.Dust, 4.5.dp.toPx(), p)
-                w.km == j.next?.km -> {
-                    drawCircle(Sky.Zenith, 6.dp.toPx(), p)
-                    drawCircle(Sky.Dust, 6.dp.toPx(), p, style = Stroke(1.6.dp.toPx()))
-                }
-                else -> {
-                    drawCircle(Sky.Zenith, 4.dp.toPx(), p)
-                    drawCircle(Ui.Text3, 4.dp.toPx(), p, style = Stroke(1.2.dp.toPx()))
-                }
+    val decay = rememberSplineBasedDecay<Float>()
+    val settle = remember(scroll, stopPx, decay) {
+        object : FlingBehavior {
+            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+                val from = scroll.value.toFloat()
+                val to = (round((from + decay.calculateTargetValue(0f, initialVelocity)) / stop) * stop).coerceIn(0f, scroll.maxValue.toFloat())
+                var done = 0f
+                animate(0f, to - from, initialVelocity, spring(stiffness = Spring.StiffnessMediumLow)) { at, _ -> done += scrollBy(at - done) }
+                return 0f
             }
         }
-        // The chapter names stand under the road where each chapter starts.
-        for (ch in story.chapters) {
-            val t = measurer.measure(ch.title, label)
-            drawText(t, if (ch.startKm <= j.km) Ui.Text2 else Ui.Text3, Offset(at(ch.startKm) - 4.dp.toPx(), y + 18.dp.toPx()))
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .fadeWhereMore(scroll, sideways = true, edge = 8.dp)
+            .horizontalScroll(scroll, flingBehavior = settle)
+            .drawBehind {
+                val y = LINE_TOP.toPx()
+                val start = Offset(stop / 2f, y)
+                val end = Offset(size.width - stop / 2f, y)
+                drawLine(
+                    Ui.Text3.copy(alpha = 0.5f), Offset(you, y), end, 1.5.dp.toPx(), StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx())),
+                )
+                drawLine(Sky.Dust, start, Offset(you, y), 2.dp.toPx(), StrokeCap.Round)
+                for (i in story.waypoints.indices) {
+                    val p = Offset(stop * (i + 0.5f), y)
+                    if (i <= last) {
+                        drawCircle(Sky.Dust, 4.5.dp.toPx(), p)
+                    } else {
+                        val next = i == last + 1
+                        drawCircle(Ui.BgBottom, 5.dp.toPx(), p)
+                        drawCircle(if (next) Sky.Dust else Ui.Text3, 5.dp.toPx(), p, style = Stroke(1.4.dp.toPx()))
+                    }
+                }
+                drawYou(Offset(you, y), (time.value * 0.45f) % 1f)
+            },
+    ) {
+        for ((i, w) in story.waypoints.withIndex()) {
+            Column(
+                Modifier.width(stopWidth).padding(start = 6.dp, end = 6.dp, top = LINE_TOP + 22.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                SmallLabel(if (i <= last + 1) w.name else "Unseen", color = if (i == last) Sky.Dust else if (i <= last) Ui.Text2 else Ui.Text3, textAlign = TextAlign.Center, maxLines = 3)
+                Text("${Fmt.n(Math.round(w.km))} km", style = MaterialTheme.typography.labelSmall, color = Ui.Text3, textAlign = TextAlign.Center)
+            }
         }
-        drawYou(Offset(you, y), (time.value * 0.45f) % 1f)
-        val t = measurer.measure("You", label)
-        drawText(t, Sky.Dust, Offset(you - t.size.width / 2f, y - 34.dp.toPx()))
     }
 }
 
@@ -297,7 +340,7 @@ private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Int, 
                 color = if (lit) Sky.Bright else Sky.Muted,
             )
             Text("${Fmt.n(Math.round(w.km))} km", style = MaterialTheme.typography.bodySmall, color = Ui.Text3)
-            if (lit && w.text.isNotEmpty()) SkyBody(w.text, maxLines = 2)
+            if (lit && w.text.isNotEmpty()) SkyBody(w.text)
         }
         if (state == WpState.NEXT) {
             Canvas(Modifier.size(18.dp)) {

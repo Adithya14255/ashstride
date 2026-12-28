@@ -4,21 +4,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -38,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.LevelCurve
@@ -102,8 +99,11 @@ fun RankScene(c: Celebration.LevelUp, onDone: () -> Unit) {
             .background(Sky.Zenith)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { scope.launch { stage.finish() } },
     ) {
-        val prize = minOf(maxWidth * 0.68f, maxHeight * 0.36f, 320.dp)
-        val middle = maxHeight * 0.34f
+        val height = remember(c) { mutableIntStateOf(0) }
+        val want = minOf(maxWidth * 0.68f, maxHeight * 0.36f, 320.dp)
+        val room = prizeRoom(want, maxHeight, maxHeight - exitRoom(), clockRoom(), 26.dp, with(LocalDensity.current) { height.intValue.toDp() })
+        val prize = room.prize
+        val middle = room.middle
         Canvas(Modifier.fillMaxSize()) {
             val at = Offset(size.width / 2f, middle.toPx())
             val reach = maxOf(size.width, size.height) * 0.62f
@@ -149,16 +149,7 @@ fun RankScene(c: Celebration.LevelUp, onDone: () -> Unit) {
             val at = Offset(size.width / 2f, middle.toPx())
             drawShock(at, size.height * 0.46f, light, stage.part(beat, beat + 1200f))
         }
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = middle + prize / 2 + 26.dp, bottom = exitRoom())
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        StageWords(room.top, room.most, height) {
             StageText(words, light, stage, beat + 650f)
         }
         AshButton(

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -24,6 +25,9 @@ class SyncPrefs(private val context: Context) {
     private val lastResultAtKey = longPreferencesKey("last_result_at")
     private val primaryKey = stringPreferencesKey("primary_source")
     private val autoSourceKey = stringPreferencesKey("auto_source")
+    private val autoCheckedKey = stringPreferencesKey("auto_checked")
+    private val autoSinceKey = stringPreferencesKey("auto_since")
+    private val phoneNamesKey = stringSetPreferencesKey("phone_names")
     private val distanceChoiceKey = stringPreferencesKey("distance_choice")
     private val replaceKey = booleanPreferencesKey("replace_days")
     private val jogRereadKey = stringPreferencesKey("jog_reread")
@@ -69,8 +73,48 @@ class SyncPrefs(private val context: Context) {
         context.syncStore.edit { it[distanceChoiceKey] = v }
     }
 
-    suspend fun setAutoSource(pkg: String) {
-        context.syncStore.edit { it[autoSourceKey] = pkg }
+    /** The day Auto last looked whether its source still writes. */
+    suspend fun autoChecked(): String? = context.syncStore.data.first()[autoCheckedKey]
+
+    /** First day that is read from the source Auto went over to; the days before it belong to the one it had. Null when it never changed. */
+    suspend fun autoSince(): String? = context.syncStore.data.first()[autoSinceKey]
+
+    /**
+     * Keeps what Auto reads, looked at on [checked]. [since] is given when it went over to another source: the change token is then
+     * dropped, so that every day from there on is read from it, by a later sync if this one fails.
+     */
+    suspend fun setAutoSource(pkg: String, checked: String, since: String?) {
+        context.syncStore.edit {
+            it[autoSourceKey] = pkg
+            it[autoCheckedKey] = checked
+            if (since != null) {
+                it[autoSinceKey] = since
+                it.remove(tokenKey)
+            }
+        }
+    }
+
+    /** Every name Health Connect has used on this phone for the phone's own steps. */
+    suspend fun phoneNames(): Set<String> = context.syncStore.data.first()[phoneNamesKey] ?: emptySet()
+    suspend fun addPhoneNames(names: Set<String>) {
+        if (names.isEmpty() || phoneNames().containsAll(names)) return
+        context.syncStore.edit { it[phoneNamesKey] = (it[phoneNamesKey] ?: emptySet()) + names }
+    }
+
+    /** A finished reading of the phone's own recorder, which knows no change token. */
+    suspend fun saveRecorderSync(date: String, epochMs: Long) {
+        context.syncStore.edit {
+            it[lastSyncDateKey] = date
+            it[lastSyncEpochKey] = epochMs
+        }
+    }
+
+    /** From now on the phone's own recorder is read. Every stored day stays as it is: the recorder knows nothing of the past. */
+    suspend fun useRecorder() {
+        context.syncStore.edit {
+            it[primaryKey] = SourceRules.RECORDER
+            it.remove(replaceKey)
+        }
     }
 
     /**
@@ -85,6 +129,8 @@ class SyncPrefs(private val context: Context) {
             } else {
                 it[primaryKey] = pkg
             }
+            it.remove(autoCheckedKey)
+            it.remove(autoSinceKey)
             it.remove(tokenKey)
             it.remove(distanceChoiceKey)
             it[replaceKey] = true

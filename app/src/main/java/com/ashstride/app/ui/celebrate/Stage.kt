@@ -3,12 +3,25 @@ package com.ashstride.app.ui.celebrate
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -18,9 +31,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
 import kotlin.math.PI
@@ -68,6 +83,45 @@ internal val EXIT_LIFT = 48.dp
 /** The room to keep free at the bottom of such a page, so its words never run under that button: bar, lift, button and a gap. */
 @Composable
 internal fun exitRoom(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + EXIT_LIFT + 50.dp + 16.dp
+
+/**
+ * The words under a picture or a prize. They start at [top] and take the height they need, up to [most]; that height goes into
+ * [words], so the picture above can make room and nothing has to be scrolled. Only when the words are longer than [most], as with
+ * a very large text size, do they scroll, and then they fade out at the edge instead of being cut through.
+ */
+@Composable
+internal fun BoxScope.StageWords(top: Dp, most: Dp, words: MutableIntState, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Column(
+        Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = top)
+            .then(modifier)
+            .fillMaxWidth()
+            .heightIn(max = most)
+            .onSizeChanged { words.intValue = it.height }
+            .fadeWhereMore(scroll)
+            .verticalScroll(scroll)
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** Where a prize stands and how large it is, so that [words] below it all fit above [floor]. */
+internal class PrizeRoom(val prize: Dp, val middle: Dp, val top: Dp, val most: Dp)
+
+internal fun prizeRoom(want: Dp, height: Dp, floor: Dp, clock: Dp, gap: Dp, words: Dp): PrizeRoom {
+    val smallest = want * 0.55f
+    val prize = (floor - clock - gap - words).coerceIn(smallest, want)
+    val middle = minOf(height * 0.34f, floor - words - gap - prize / 2).coerceAtLeast(clock + prize / 2)
+    return PrizeRoom(prize, middle, middle + prize / 2 + gap, (floor - clock - gap - smallest).coerceAtLeast(80.dp))
+}
+
+/** The height of the clock's bar and a little air under it. */
+@Composable
+internal fun clockRoom(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 12.dp
 
 internal fun easeOut(x: Float): Float { val u = 1f - x; return 1f - u * u * u }
 internal fun easeIn(x: Float): Float = x * x * x
