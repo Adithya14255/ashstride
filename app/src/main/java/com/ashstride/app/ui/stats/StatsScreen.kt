@@ -84,7 +84,7 @@ fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
                 val bd = s.bestDay
                 if (bd != null) StatRow("Best day", "${Fmt.n(bd.steps)}", note = "${dayFmt.format(bd.date)}")
                 val bw = s.bestWeek
-                if (bw != null) StatRow("Best week", "${Fmt.n(bw.steps)}", note = "from ${dayFmt.format(bw.start)}")
+                if (bw != null) StatRow("Best 7 days in a row", "${Fmt.n(bw.steps)}", note = "from ${dayFmt.format(bw.start)}")
                 val bm = s.bestMonth
                 if (bm != null) StatRow("Best month", "${Fmt.n(bm.steps)}", note = "${monthFmt.format(bm.month)}")
                 val ld = s.longestDay

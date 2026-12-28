@@ -1,5 +1,10 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.ui.theme.Accent
+import com.ashstride.app.ui.components.starPalette
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -57,9 +62,12 @@ private const val PACE = 1.45f
 /**
  * The opening: the eclipse of the app's icon stands where the system has just shown it, light runs round it, and its glint
  * flies off as the comet that becomes the bar of the A in "Astride". Then the app comes through. A tap goes straight on.
+ *
+ * The eclipse has the colour of [star]. It starts in that of [before], the star the system's picture was made for, and turns to the
+ * other one if they differ (null: the violet of the icon).
  */
 @Composable
-fun Opening(onLift: () -> Unit, onDone: () -> Unit) {
+fun Opening(before: Int?, star: Int?, onLift: () -> Unit, onDone: () -> Unit) {
     var t by remember { mutableFloatStateOf(0f) }
     var skipped by remember { mutableStateOf(false) }
     val lift by rememberUpdatedState(onLift)
@@ -77,6 +85,9 @@ fun Opening(onLift: () -> Unit, onDone: () -> Unit) {
         done()
     }
     val context = LocalContext.current
+    val from = remember { eclipseTones(before) }
+    val to = remember(star) { eclipseTones(star) }
+    val turn by animateFloatAsState(if (star == before) 0f else 1f, tween(700), label = "tones")
     Box(
         Modifier
             .fillMaxSize()
@@ -89,12 +100,16 @@ fun Opening(onLift: () -> Unit, onDone: () -> Unit) {
         val px = width / 4.9f
         val line = remember(px) { if (px > 0f) GlyphLine.of("Astride", AppFonts.display(context), px) else null }
         val most = with(LocalDensity.current) { 520.dp.toPx() }
-        Canvas(Modifier.fillMaxSize().onSizeChanged { width = it.width.toFloat().coerceAtMost(most) }) { drawOpening(t, line, px) }
+        Canvas(Modifier.fillMaxSize().onSizeChanged { width = it.width.toFloat().coerceAtMost(most) }) { drawOpening(t, line, px, from, to, turn) }
     }
 }
 
+/** The colours of the eclipse: the ones of [star], or those of the app's icon. */
+private fun eclipseTones(star: Int?): Accent.Tones =
+    if (star == null) Accent.Tones(Color(0xFF8A4DFF), Color(0xFFC79BFF), Color(0xFF5A2FD6), Color(0xFF1B0F38)) else Accent.tones(starPalette(star).base)
+
 /** One moment of the opening. */
-private fun DrawScope.drawOpening(t: Float, line: GlyphLine?, px: Float) {
+private fun DrawScope.drawOpening(t: Float, line: GlyphLine?, px: Float, from: Accent.Tones, to: Accent.Tones, turn: Float) {
     // The colour behind the icon of the system, gone as the stars come out.
     drawRect(Ui.BgBottom, alpha = 1f - settle(t / 0.6f))
     val rise = 104.dp.toPx() * ease((t - LEAVE + 0.1f) / 0.9f)
@@ -102,7 +117,7 @@ private fun DrawScope.drawOpening(t: Float, line: GlyphLine?, px: Float) {
     val c = Offset(size.width / 2f, size.height / 2f - rise)
     val glint = c + Offset(-17.5f, -17.55f) * (0.9f * unit)
     val left = settle((t - LEAVE) / 0.35f)
-    drawEclipse(c, unit, t, left)
+    drawEclipse(c, unit, t, left, lerp(from.mid, to.mid, turn), lerp(from.hot, to.hot, turn), lerp(from.deep, to.deep, turn))
     if (line == null) return
     val k = px / 2048f
     val origin = Offset((size.width - line.width) / 2f, size.height / 2f + px * 0.62f)
@@ -125,15 +140,14 @@ private fun cubic(a: Offset, b: Offset, c: Offset, d: Offset, u: Float): Offset 
 }
 
 /** The eclipse of the icon round [c], [unit] pixels to a unit of the icon. [left]: how far its glint has gone, 0..1. */
-private fun DrawScope.drawEclipse(c: Offset, unit: Float, t: Float, left: Float) {
+private fun DrawScope.drawEclipse(c: Offset, unit: Float, t: Float, left: Float, mid: Color, hot: Color, deep: Color) {
     val r = 27f * 0.9f * unit
-    val violet = Color(0xFF8A4DFF)
     val breath = 1f + 0.10f * settle(t / 0.7f) + 0.02f * sin(t * 3f)
     val halo = 37f * 0.9f * unit * breath
-    drawCircle(Brush.radialGradient(0f to violet.copy(alpha = 0.55f), 0.6f / breath to violet.copy(alpha = 0.55f), 1f to violet.copy(alpha = 0f), center = c, radius = halo), halo, c)
+    drawCircle(Brush.radialGradient(0f to mid.copy(alpha = 0.55f), 0.6f / breath to mid.copy(alpha = 0.55f), 1f to mid.copy(alpha = 0f), center = c, radius = halo), halo, c)
     val d = r / 27f
     drawCircle(
-        Brush.linearGradient(0f to Color.White, 0.45f to Color(0xFFC79BFF), 1f to Color(0x405A2FD6), start = c + Offset(-23.2f, -30.9f) * d, end = c + Offset(23.2f, 30.9f) * d),
+        Brush.linearGradient(0f to Color.White, 0.45f to hot, 1f to deep.copy(alpha = 0.25f), start = c + Offset(-23.2f, -30.9f) * d, end = c + Offset(23.2f, 30.9f) * d),
         r, c,
     )
     drawCircle(Color(0xFF05040A), 23f * d, c + Offset(2.6f, 1.2f) * d)
@@ -150,7 +164,7 @@ private fun DrawScope.drawEclipse(c: Offset, unit: Float, t: Float, left: Float)
     val swell = 13f * d * (1f + 0.55f * ease((t - 0.30f) / 0.35f)) * (1f - left)
     if (swell > 0f) {
         val shine = 0.60f * settle(t / 0.4f)
-        drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = shine), 0.35f to Color(0xFFD9B8FF).copy(alpha = shine * 0.35f), 1f to violet.copy(alpha = 0f), center = g, radius = swell * 1.5f), swell * 1.5f, g)
+        drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = shine), 0.35f to hot.copy(alpha = shine * 0.35f), 1f to mid.copy(alpha = 0f), center = g, radius = swell * 1.5f), swell * 1.5f, g)
         drawPath(sparklePath(g.x, g.y, swell, swell * 0.17f), Color.White)
     }
 }

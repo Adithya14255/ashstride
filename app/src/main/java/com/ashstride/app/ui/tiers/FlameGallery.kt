@@ -33,7 +33,6 @@ import com.ashstride.app.domain.ProgressSnapshot
 import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshGhostButton
-import com.ashstride.app.ui.components.FLAME_TIER_NAMES
 import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.STAR_NAMES
@@ -65,12 +64,10 @@ data class FlameGalleryEntry(
 fun flameGalleryEntries(total: Int, mended: Boolean, bestPure: Int = 0): List<FlameGalleryEntry> {
     val newest = FlameEngine.autoStar(total)
     return (0 until FlameEngine.STAR_COUNT).map { star ->
-        val form = star - FlameEngine.FIRST_FORM
         FlameGalleryEntry(
             star = star,
             title = STAR_NAMES[star],
-            subtitle = if (star < FlameEngine.FIRST_FORM) "Tier ${star + 1} of ${FLAME_TIER_NAMES.size}"
-            else "${FLAME_TIER_NAMES.last()} ${form + 1} of ${FlameEngine.FORM_COUNT}",
+            subtitle = "Star ${star + 1} of ${FlameEngine.STAR_COUNT}",
             unlockDay = FlameEngine.starUnlockDay(star),
             info = starPreviewInfo(star).copy(pure = false, hasMendSeam = mended),
             reached = FlameEngine.isUnlocked(star, total),

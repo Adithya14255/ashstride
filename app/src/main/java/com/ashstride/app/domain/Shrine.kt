@@ -81,10 +81,10 @@ object ChallengeText {
     }
 
     fun title(c: Challenge): String = when (c.type) {
-        ChallengeType.WEEKLY_TOTAL -> "The Long Road"
+        ChallengeType.WEEKLY_TOTAL -> "The Long Week"
         ChallengeType.DAYS_ABOVE -> "Steady Star"
         ChallengeType.SINGLE_DAY_PEAK -> "One Great Day"
-        ChallengeType.DISTANCE -> "Far Reach"
+        ChallengeType.DISTANCE -> "Far Horizon"
         ChallengeType.WEEKEND_ONLY -> "Weekend Vigil"
         ChallengeType.CONTINUOUS_RUN -> "Comet Run"
     }

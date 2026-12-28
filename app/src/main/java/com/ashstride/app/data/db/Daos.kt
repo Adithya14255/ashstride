@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 data class LedgerSummary(val days: Int, val steps: Long, val km: Double)
@@ -79,6 +80,15 @@ interface XpDao {
 
     @Query("SELECT * FROM xp_event WHERE type = :type")
     suspend fun getByType(type: String): List<XpEvent>
+
+    @Query("SELECT * FROM xp_event WHERE type IN (:types) ORDER BY id")
+    suspend fun getByTypes(types: List<String>): List<XpEvent>
+
+    @Query("SELECT * FROM xp_event WHERE type IN (:types) ORDER BY id")
+    fun observeByTypes(types: List<String>): Flow<List<XpEvent>>
+
+    @Update
+    suspend fun update(row: XpEvent)
 
     @Query("SELECT * FROM xp_event WHERE type = :type")
     fun observeByType(type: String): Flow<List<XpEvent>>

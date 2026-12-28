@@ -95,11 +95,11 @@ fun flameColors(info: FlameInfo): FlameColors {
 /** Name of the star being shown. */
 fun flameName(info: FlameInfo): String = STAR_NAMES[info.star.coerceIn(0, STAR_NAMES.size - 1)]
 
-/** "TIER 7", or "TIER 10 · FORM 3" on the black hole. */
+/** "STAR 7 OF 14". */
 fun flameTierLabel(info: FlameInfo): String = starTierLabel(info.star)
 
 fun starTierLabel(star: Int): String =
-    if (star < FlameEngine.FIRST_FORM) "TIER ${star + 1}" else "TIER 10 · FORM ${star - FlameEngine.FIRST_FORM + 1}"
+    "STAR ${star + 1} OF ${FlameEngine.STAR_COUNT}"
 
 /**
  * The streak star, drawn in code. Fourteen stars: nine of stellar evolution and the five forms of a black hole. Each moves:

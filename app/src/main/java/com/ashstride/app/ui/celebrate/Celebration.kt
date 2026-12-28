@@ -4,6 +4,7 @@ import com.ashstride.app.domain.Challenge
 import com.ashstride.app.domain.FeatRecord
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.LevelInfo
+import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.ShardReward
 import com.ashstride.app.domain.Waypoint
 
@@ -16,4 +17,10 @@ sealed interface Celebration {
     data class ChallengeWon(val challenge: Challenge) : Celebration
     data class ShardsEarned(val reward: ShardReward) : Celebration
     data class FeatEarned(val record: FeatRecord) : Celebration
+
+    /** A shower has just begun, or was found going on when the app was opened. */
+    data class MeteorBegins(val shower: MeteorShower) : Celebration
+
+    /** What a shower that is over has brought. */
+    data class MeteorBrought(val shower: MeteorShower, val steps: Int, val xp: Int, val dust: Int) : Celebration
 }

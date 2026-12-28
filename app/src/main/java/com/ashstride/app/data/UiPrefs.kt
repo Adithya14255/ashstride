@@ -22,6 +22,9 @@ data class SeenMarks(
     val resolvedAt: Long?,
 )
 
+/** The look of a card to share. [place]: a place on the road, -1 for the night, null for what suits the card. [star] -1: the one that is worn. */
+data class CardLook(val place: Int? = null, val star: Int = -1, val pure: Boolean = false)
+
 /** Profile choices and celebration bookkeeping. Everything stays on the device. */
 class UiPrefs(private val context: Context) {
     private val nameKey = stringPreferencesKey("profile_name")
@@ -36,6 +39,13 @@ class UiPrefs(private val context: Context) {
     private val rewardsBaselinedKey = booleanPreferencesKey("rewards_baselined")
     private val seenFeatsKey = stringSetPreferencesKey("seen_feats")
     private val featsRecoveredKey = booleanPreferencesKey("feats_recovered")
+    private val showerSeenKey = stringPreferencesKey("shower_seen")
+    private val showerOverKey = stringPreferencesKey("shower_over")
+    private val welcomedKey = booleanPreferencesKey("welcomed")
+    private val worldMetKey = booleanPreferencesKey("world_met")
+    private val cardStarKey = intPreferencesKey("card_star")
+    private val cardStarPureKey = booleanPreferencesKey("card_star_pure")
+    private val cardPlaceKey = intPreferencesKey("card_place")
     private val indicatorKey = intPreferencesKey("indicator_star")
     private val indicatorPureKey = booleanPreferencesKey("indicator_pure")
 
@@ -76,6 +86,30 @@ class UiPrefs(private val context: Context) {
     /** False until the shard-reward system has run once; that first run marks past rewards as paid without paying them. */
     suspend fun rewardsBaselined(): Boolean = context.uiStore.data.first()[rewardsBaselinedKey] ?: false
     suspend fun setRewardsBaselined(v: Boolean) { context.uiStore.edit { it[rewardsBaselinedKey] = v } }
+
+    /** The last meteor shower that was announced, and the last one that was summed up when it was over. */
+    suspend fun showerSeen(): String? = context.uiStore.data.first()[showerSeenKey]
+    suspend fun setShowerSeen(ref: String) { context.uiStore.edit { it[showerSeenKey] = ref } }
+    suspend fun showerOver(): String? = context.uiStore.data.first()[showerOverKey]
+    suspend fun setShowerOver(ref: String) { context.uiStore.edit { it[showerOverKey] = ref } }
+
+    /** True once the introduction has been seen or skipped. */
+    val welcomedFlow: Flow<Boolean> = context.uiStore.data.map { it[welcomedKey] ?: false }
+    suspend fun setWelcomed() { context.uiStore.edit { it[welcomedKey] = true } }
+
+    /** True once the film of how the own world is born has been shown. */
+    val worldMetFlow: Flow<Boolean> = context.uiStore.data.map { it[worldMetKey] ?: false }
+    suspend fun setWorldMet() { context.uiStore.edit { it[worldMetKey] = true } }
+
+    /** What was last chosen for a card to share: background (-1: the night) and star (-1: the one that is worn). */
+    val cardLookFlow: Flow<CardLook> = context.uiStore.data.map { CardLook(it[cardPlaceKey], it[cardStarKey] ?: AUTO_STAR, it[cardStarPureKey] ?: false) }
+    suspend fun setCardLook(v: CardLook) {
+        context.uiStore.edit {
+            if (v.place == null) it.remove(cardPlaceKey) else it[cardPlaceKey] = v.place
+            it[cardStarKey] = v.star
+            it[cardStarPureKey] = v.pure
+        }
+    }
 
     /** Great feats already shown, or null before the first run (which records the current ones silently). */
     suspend fun seenFeats(): Set<String>? = context.uiStore.data.first()[seenFeatsKey]

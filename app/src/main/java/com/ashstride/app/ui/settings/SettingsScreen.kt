@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.settings
 
+import com.ashstride.app.domain.MeteorRules
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -149,10 +150,11 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                     toast(context, if (NotificationEngine.sendTest(context)) "Test alert sent" else "Notifications are blocked")
                 })
             }
-            ToggleRow("Streak at risk", "One evening nudge if today is still below goal.", settings.atRiskEnabled) { save(settings.copy(atRiskEnabled = it)) }
-            if (settings.atRiskEnabled) TimeRow("Send after", settings.atRiskMinutes) { save(settings.copy(atRiskMinutes = it)) }
+            ToggleRow("Streak at risk", "One nudge while there is still time to walk.", settings.atRiskEnabled) { save(settings.copy(atRiskEnabled = it)) }
+            if (settings.atRiskEnabled) TimeRow("Send by", settings.atRiskMinutes) { save(settings.copy(atRiskMinutes = it)) }
             ToggleRow("New vigils", "Monday: three new vigils to pick from.", settings.shrineEnabled) { save(settings.copy(shrineEnabled = it)) }
             if (settings.shrineEnabled) TimeRow("Send after", settings.shrineMinutes) { save(settings.copy(shrineMinutes = it)) }
+            ToggleRow("Meteor showers", "Rare. Two hours of ${MeteorRules.TIMES} times the XP.", settings.meteorsEnabled) { save(settings.copy(meteorsEnabled = it)) }
             ToggleRow("Milestones", "New streak and lifetime-step badges.", settings.milestonesEnabled) { save(settings.copy(milestonesEnabled = it)) }
             ToggleRow("Quiet hours", "No alerts between these times.", settings.quietEnabled) { save(settings.copy(quietEnabled = it)) }
             if (settings.quietEnabled) {

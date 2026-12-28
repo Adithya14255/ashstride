@@ -1,5 +1,17 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.notify.MeteorAlarm
+import com.ashstride.app.domain.WalkPace
+import com.ashstride.app.domain.SkyDays
+import com.ashstride.app.domain.SkyDay
+import kotlinx.coroutines.CancellationException
+import com.ashstride.app.domain.WorldState
+import com.ashstride.app.domain.WorldRules
+import com.ashstride.app.domain.WorldBook
+import com.ashstride.app.domain.MeteorShower
+import com.ashstride.app.domain.MeteorRules
+import com.ashstride.app.data.toBookRows
+import com.ashstride.app.data.SkyBook
 import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.data.UiPrefs
@@ -68,6 +80,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** A shower while it is on: what was walked in it so far and the XP that has added. */
+data class MeteorNow(val shower: MeteorShower, val steps: Int, val xp: Int)
 
 /** Holds app-wide state for the screens. All rules live in the domain package; this only wires data to it. */
 class AppModel(private val app: AshstrideApp) {
@@ -149,7 +164,15 @@ class AppModel(private val app: AshstrideApp) {
     private val weekRows: StateFlow<List<ChallengeWeek>> =
         db.challengeDao().observeAll().stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val samples: StateFlow<List<StepSample>> =
+    /** Steps a minute when walking, from the quarter hours of the last weeks. */
+    val pace: StateFlow<Int> by lazy { samples.map { WalkPace.perMinute(it) }.stateIn(scope, SharingStarted.Eagerly, WalkPace.USUAL) }
+
+    /** Every stored day as a star of its own. */
+    val skyDays: StateFlow<Map<LocalDate, SkyDay>> =
+        combine(ledger, _today) { l, t -> SkyDays.all(l, t) }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** Steps in quarter hours, for the last weeks. */
+    val samples: StateFlow<List<StepSample>> =
         db.bucketDao().observeAll().map { rows -> rows.map { StepSample(it.startMs, it.steps) } }
             .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -170,6 +193,66 @@ class AppModel(private val app: AshstrideApp) {
                 }
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    // ---- Meteor showers and the own world --------------------------------------------------------
+
+    private val book = SkyBook(db)
+    private val minute = MutableStateFlow(System.currentTimeMillis())
+
+    private val showers: StateFlow<List<MeteorShower>> =
+        combine(db.xpDao().observeByType(SkyBook.SEED), _today) { rows, t ->
+            rows.firstOrNull()?.ref?.let { SkyBook.showersOf(it, t.plusDays(1), ZoneId.systemDefault()) } ?: emptyList()
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** The meteor shower that is on right now, with what it has brought so far, or null. */
+    val meteor: StateFlow<MeteorNow?> =
+        combine(showers, minute, samples, ledger) { all, now, s, l ->
+            MeteorRules.current(all, now)?.let { m ->
+                val steps = MeteorRules.steps(m, s)
+                MeteorNow(m, steps, MeteorRules.bonusXp(steps, l.firstOrNull { it.date == m.date }?.goal ?: goal.value))
+            }
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    val world: StateFlow<WorldState?> =
+        combine(db.xpDao().observeByTypes(WorldBook.TYPES), snapshot, ledger) { rows, s, l ->
+            if (s == null || rows.isEmpty()) null else WorldBook.read(rows.toBookRows(), s.level.level, l)
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun feedWorld(amount: Int): Int = withContext(Dispatchers.IO) { book.feed(levelNow(), amount) }
+    suspend fun breakThrough(): Boolean = withContext(Dispatchers.IO) { book.breakThrough(levelNow()) }
+    suspend fun warmEgg(): Boolean = withContext(Dispatchers.IO) { book.warmEgg(levelNow()) }
+    suspend fun hatch(): Boolean = withContext(Dispatchers.IO) { book.hatch(levelNow()) }
+
+    private fun levelNow(): Int = snapshot.value?.level?.level ?: 1
+
+    /** Pays what showers have brought and writes down new world dust. Safe to call at any time. */
+    private suspend fun settleSky() = withContext(Dispatchers.IO) {
+        rewardLock.withLock {
+            val l = db.dayDao().getAll().toLedger()
+            val level = snapshot.value?.level?.level
+            if (l.isEmpty() || level == null) return@withLock
+            val zone = ZoneId.systemDefault()
+            val paid = book.settleShowers(l, prefs.goal(), zone)
+            val found = FeatEngine.evaluate(l, keptFeats(db.badgeDao().getAll())).records
+            book.settleWorld(level, l, wins.value, found, story.waypoints.map { it.name to it.km }, paid)
+            MeteorAlarm.set(app)
+
+            val now = System.currentTimeMillis()
+            val on = paid.firstOrNull { it.first.isOn(now) }?.first
+            if (on != null && uiPrefs.showerSeen() != on.ref) {
+                uiPrefs.setShowerSeen(on.ref)
+                _celebrations.value = _celebrations.value + Celebration.MeteorBegins(on)
+            }
+            // A little later than the end, so that the last steps have arrived from the app that counted them.
+            val over = paid.lastOrNull { (m, steps) -> now > m.endMs + 10 * 60_000L && steps > 0 }
+            if (over != null && uiPrefs.showerOver() != over.first.ref) {
+                uiPrefs.setShowerOver(over.first.ref)
+                val (m, steps) = over
+                val xp = MeteorRules.bonusXp(steps, l.firstOrNull { it.date == m.date }?.goal ?: prefs.goal())
+                _celebrations.value = _celebrations.value + Celebration.MeteorBrought(m, steps, xp, WorldRules.showerDust(steps))
+            }
+        }
+    }
 
     // ---- Badges and profile --------------------------------------------------------------------
 
@@ -287,6 +370,20 @@ class AppModel(private val app: AshstrideApp) {
                 }
             }
         }
+        // Showers and world dust follow the steps, the level, and the clock: a shower begins and ends by itself.
+        scope.launch {
+            combine(snapshot, samples, wins, meteor.map { it?.shower }) { s, _, _, _ -> s }.collectLatest { s ->
+                if (s == null) return@collectLatest
+                delay(400)
+                try {
+                    settleSky()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Best effort: every row is written in one piece, and the next change tries again.
+                }
+            }
+        }
         scope.launch {
             combine(snapshot, weekRows, journey) { s, w, j -> Triple(s, w, j) }.collect { (s, w, j) ->
                 if (s != null && j != null) {
@@ -302,6 +399,7 @@ class AppModel(private val app: AshstrideApp) {
 
     fun refreshToday() {
         _today.value = LocalDate.now()
+        minute.value = System.currentTimeMillis()
     }
 
     /** New goal applies from today on; earlier days keep the goal they had. */

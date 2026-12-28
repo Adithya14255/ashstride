@@ -134,7 +134,7 @@ private fun rememberShareCard(app: AshstrideApp): ShareCardData? {
         goalDays = st.daysMet,
         days = st.days,
         bestFlawless = s.streak.bestPure,
-        badges = shown.map { ShareBadge(NewArt.badge(medalName(it.kind, it.rim, locked = false)), it.rim, shareBadgeName(it.kind, it.glyph, it.title, it.variantLabel), it.variantLabel) },
+        badges = shown.map { ShareBadge(NewArt.badge(medalName(it.kind, it.rim, locked = false)), it.rim, shareBadgeName(it.kind, it.glyph, it.title), it.variantLabel) },
         months = months,
     )
     val day = byDate[today]

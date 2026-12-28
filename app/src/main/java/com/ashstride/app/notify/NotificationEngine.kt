@@ -1,5 +1,11 @@
 package com.ashstride.app.notify
 
+import java.time.ZoneId
+import java.time.LocalDate
+import com.ashstride.app.domain.WalkPace
+import com.ashstride.app.domain.StepSample
+import com.ashstride.app.domain.MeteorRules
+import com.ashstride.app.data.SkyBook
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -38,9 +44,11 @@ object NotificationEngine {
     const val CH_RISK = "streak_risk"
     const val CH_SHRINE = "shrine_open"
     const val CH_MILESTONE = "milestones"
+    const val CH_METEOR = "meteor_shower"
     private const val ID_RISK = 1001
     private const val ID_SHRINE = 1002
     private const val ID_MILESTONE = 1003
+    private const val ID_METEOR = 1004
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -59,6 +67,24 @@ object NotificationEngine {
                 description = "New badges for streaks and lifetime steps."
             },
         )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_METEOR, "Meteor showers", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Rare: two hours in which steps are worth ${MeteorRules.TIMES} times their XP."
+            },
+        )
+    }
+
+    /** Says that a meteor shower is on, once for each, with the time until which it lasts. */
+    suspend fun meteor(app: AshstrideApp) {
+        val prefs = NotifyPrefs(app)
+        if (!prefs.settings().meteorsEnabled) return
+        val now = System.currentTimeMillis()
+        val zone = ZoneId.systemDefault()
+        val shower = MeteorRules.current(SkyBook(app.db).showers(LocalDate.now(zone), zone), now) ?: return
+        if (prefs.sentMeteor() == shower.ref) return
+        ensureChannels(app)
+        val until = android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(shower.endMs))
+        if (post(app, CH_METEOR, ID_METEOR, "Meteor shower!", "Until $until every step is worth ${MeteorRules.TIMES} times its XP. Go for a walk.", until = shower.endMs)) prefs.setSentMeteor(shower.ref)
     }
 
     fun canPost(context: Context): Boolean {
@@ -69,7 +95,7 @@ object NotificationEngine {
     }
 
     @SuppressLint("MissingPermission")
-    private fun post(context: Context, channel: String, id: Int, title: String, text: String): Boolean {
+    private fun post(context: Context, channel: String, id: Int, title: String, text: String, until: Long? = null): Boolean {
         if (!canPost(context)) return false
         val open = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -82,7 +108,8 @@ object NotificationEngine {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(pending)
             .setAutoCancel(true)
-            .setColor(0xFFFF6B2C.toInt())
+            .setColor(0xFFC79BFF.toInt())
+            .apply { if (until != null) setTimeoutAfter((until - System.currentTimeMillis()).coerceAtLeast(1_000)).setWhen(until).setUsesChronometer(true).setChronometerCountDown(true).setShowWhen(true) }
             .build()
         NotificationManagerCompat.from(context).notify(id, n)
         return true
@@ -91,7 +118,7 @@ object NotificationEngine {
     /** A test notification from Settings. Returns false when notifications are blocked. */
     fun sendTest(context: Context): Boolean {
         ensureChannels(context)
-        return post(context, CH_MILESTONE, ID_MILESTONE, "Astride", "Alerts are working. Your star burns bright.")
+        return post(context, CH_MILESTONE, ID_MILESTONE, "Astride", "Alerts are working. Your star shines on.")
     }
 
     suspend fun run(app: AshstrideApp) {
@@ -101,6 +128,8 @@ object NotificationEngine {
         val ledger = db.dayDao().getAll().toLedger()
         if (ledger.isEmpty()) return
         ensureChannels(app)
+        meteor(app)
+        MeteorAlarm.set(app)
 
         val now = LocalDateTime.now()
         val today = now.toLocalDate()
@@ -131,10 +160,11 @@ object NotificationEngine {
         val row = ledger.firstOrNull { it.date == today }
         val steps = row?.steps ?: 0
         val goal = row?.goal ?: goalNow
-        if (NotificationRules.shouldAlertAtRisk(s, minute, steps, goal, snap.streak.total, prefs.sentRiskDate(), today)) {
-            val left = (goal - steps).coerceAtLeast(0)
-            val text = "${Fmt.n(left)} more steps keeps your ${Fmt.n(snap.streak.total)}-day streak alive."
-            if (post(app, CH_RISK, ID_RISK, "Your star needs feeding", text)) prefs.setSentRiskDate(today.toString())
+        val left = (goal - steps).coerceAtLeast(0)
+        val walk = WalkPace.minutes(left, WalkPace.perMinute(db.bucketDao().getAll().map { StepSample(it.startMs, it.steps) }))
+        if (NotificationRules.shouldAlertAtRisk(s, minute, steps, goal, snap.streak.total, prefs.sentRiskDate(), today, walk)) {
+            val text = "${Fmt.n(left)} steps, about ${WalkPace.words(walk)} of walking, and your ${Fmt.n(snap.streak.total)}-day streak goes on."
+            if (post(app, CH_RISK, ID_RISK, "Still time for a walk", text)) prefs.setSentRiskDate(today.toString())
         }
 
         // The shrine opens on Monday, the first day of the week.

@@ -70,7 +70,7 @@ class FeatEngineTest {
 
     @Test
     fun weekLadderSumsSaturdayToFriday() {
-        // 7 days of 15,000 = 105,000 in one Saturday-Friday week: Century Week.
+        // 7 days of 15,000 = 105,000 in one Saturday-Friday week.
         val days = (0..6).map { day(it, 15_000, 8.0) }
         val s = FeatEngine.evaluate(days)
         assertTrue(s.has("feat_week_steps_100000"))

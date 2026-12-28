@@ -162,7 +162,7 @@ private fun flavor(t: Tier): String = when (t) {
     Tier.VANGUARD -> "The stars do not ask if you are ready."
     Tier.WARDEN -> "Keeper of the long watch and the longer road."
     Tier.PARAGON -> "The sky follows wherever you lead."
-    Tier.IMMORTAL -> "Even the ashes walk beside you now."
+    Tier.IMMORTAL -> "Even the stars walk beside you now."
 }
 
 /** Next round lifetime-step milestone above [total], the same ladder the badges use. */

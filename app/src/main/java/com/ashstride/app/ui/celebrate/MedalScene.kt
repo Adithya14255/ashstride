@@ -47,6 +47,7 @@ import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.ChallengeText
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.MenderRules
+import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.RewardRules
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshButton
@@ -89,6 +90,8 @@ internal fun wordsFor(c: Celebration): Lines = when (c) {
         Lines(if (whole) "A Mender is yours" else if (c.reward.shards == 1) "Shard earned" else "Shards earned", c.reward.title, c.reward.detail, "+" + RewardRules.menderText(c.reward.shards), null)
     }
     is Celebration.WaypointReached -> Lines("You have arrived", c.waypoint.name, c.chapterTitle, null, null)
+    is Celebration.MeteorBegins -> Lines("Rare event", "Meteor shower", "Every step is worth ${MeteorRules.TIMES} times its XP.", null, "It lasts two hours. Go for a walk!")
+    is Celebration.MeteorBrought -> Lines("The shower is over", "+${Fmt.n(c.xp)} XP", "from ${Fmt.n(c.steps)} steps among the meteors", "+${Fmt.n(c.dust)} world dust", null)
 }
 
 internal fun accentFor(c: Celebration): Color = when (c) {
@@ -175,7 +178,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
                 is Celebration.ChallengeWon -> BadgeArt(BadgeKind.CHALLENGE, c.challenge.rim, "", stitched = false, badgeSize = prize)
                 is Celebration.FeatEarned -> BadgeArt(BadgeKind.FEAT, c.record.def.rim, c.record.def.glyph, stitched = false, badgeSize = prize)
                 is Celebration.ShardsEarned -> Canvas(Modifier.fillMaxSize()) { drawShards(c.reward.shards, stage.part(BEAT, BEAT + 1100f)) }
-                is Celebration.LevelUp, is Celebration.WaypointReached -> Unit
+                is Celebration.LevelUp, is Celebration.WaypointReached, is Celebration.MeteorBegins, is Celebration.MeteorBrought -> Unit
             }
         }
         // The flash and its rings go over the prize, so it seems to come out of the light.

@@ -20,6 +20,8 @@ class NotifyPrefs(private val context: Context) {
     private val shrineOn = booleanPreferencesKey("shrine_on")
     private val shrineAt = intPreferencesKey("shrine_at")
     private val milestoneOn = booleanPreferencesKey("milestone_on")
+    private val meteorOn = booleanPreferencesKey("meteor_on")
+    private val sentMeteor = stringPreferencesKey("sent_meteor")
     private val quietOn = booleanPreferencesKey("quiet_on")
     private val quietFrom = intPreferencesKey("quiet_from")
     private val quietTo = intPreferencesKey("quiet_to")
@@ -38,6 +40,7 @@ class NotifyPrefs(private val context: Context) {
             shrineEnabled = this[shrineOn] ?: d.shrineEnabled,
             shrineMinutes = this[shrineAt] ?: d.shrineMinutes,
             milestonesEnabled = this[milestoneOn] ?: d.milestonesEnabled,
+            meteorsEnabled = this[meteorOn] ?: d.meteorsEnabled,
             quietEnabled = this[quietOn] ?: d.quietEnabled,
             quietStartMinutes = this[quietFrom] ?: d.quietStartMinutes,
             quietEndMinutes = this[quietTo] ?: d.quietEndMinutes,
@@ -51,6 +54,7 @@ class NotifyPrefs(private val context: Context) {
             it[shrineOn] = s.shrineEnabled
             it[shrineAt] = s.shrineMinutes
             it[milestoneOn] = s.milestonesEnabled
+            it[meteorOn] = s.meteorsEnabled
             it[quietOn] = s.quietEnabled
             it[quietFrom] = s.quietStartMinutes
             it[quietTo] = s.quietEndMinutes
@@ -61,4 +65,6 @@ class NotifyPrefs(private val context: Context) {
     suspend fun setSentRiskDate(v: String) { context.notifyStore.edit { it[sentRisk] = v } }
     suspend fun sentShrineWeek(): String? = context.notifyStore.data.first()[sentShrine]
     suspend fun setSentShrineWeek(v: String) { context.notifyStore.edit { it[sentShrine] = v } }
+    suspend fun sentMeteor(): String? = context.notifyStore.data.first()[sentMeteor]
+    suspend fun setSentMeteor(v: String) { context.notifyStore.edit { it[sentMeteor] = v } }
 }

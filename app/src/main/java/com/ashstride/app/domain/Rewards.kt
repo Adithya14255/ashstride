@@ -24,11 +24,11 @@ object RewardRules {
     private val STEPS: Map<Long, Int> = mapOf(2_500_000L to 1, 5_000_000L to 2, 10_000_000L to 3)
 
     val DISTANCE: List<DistanceReward> = listOf(
-        DistanceReward(2_200, 1, "Saltgate"),
-        DistanceReward(3_800, 1, "Foot of the Glass Hills"),
-        DistanceReward(5_000, 3, "Five thousand kilometres"),
-        DistanceReward(7_600, 2, "Lastlight Pass"),
-        DistanceReward(9_800, 2, "Foot of the Sunward Stair"),
+        DistanceReward(2_200, 1, "The Salt Gate"),
+        DistanceReward(3_800, 1, "The Glass Slope"),
+        DistanceReward(5_000, 3, "5,000 kilometres"),
+        DistanceReward(7_600, 2, "Last Light Pass"),
+        DistanceReward(9_800, 2, "Daybreak Steps"),
         DistanceReward(11_400, 3, "The Last Observatory"),
         DistanceReward(12_000, 3, "The First Star"),
     )

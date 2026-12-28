@@ -70,12 +70,6 @@ float disc(float d, float R) { return 1. - smoothstep(R - px(), R + px(), d); }
 float line(float d, float w) { return 1. - smoothstep(w - .5 * px(), w + px(), abs(d)); }
 float4 over(float4 b, float3 c, float a) { return float4(c * a + b.rgb * (1. - a), a + b.a * (1. - a)); }
 float angle(float2 p) { return atan(p.y, p.x); }
-// Rounded petals round a centre, n of them, that swell and settle one after the other.
-float petals(float an, float n, float t, float seed) { return pow(abs(cos(an * n * .5 + seed)), .55) * (.72 + .28 * sin(an * 3. + seed * 2.7 + t)); }
-// A layer of light: its colour deepens towards the middle and its edge carries a fine bright line.
-float4 layer(float4 b, float d, float R, float3 inner, float3 outer, float a) {
-  float3 c = mix(inner, outer, smoothstep(.15, 1., d / R)); b = over(b, c, disc(d, R) * a); return over(b, outer * 1.35 + .10, line(d - R + .006, .0035) * a * .55);
-}
 float4 ball(float4 b, float2 p, float R, float3 light, float3 base, float3 deep) {
   float d = length(p); float2 q = p / R; float z = sqrt(max(0., 1. - dot(q, q))); float l = dot(float3(q, z), float3(-.42, -.55, .72));
   float3 c = mix(deep, base, smoothstep(-.45, .55, l)); c = mix(c, light, sq(smoothstep(.35, 1.02, l)) * .92); c += base * .55 * pow(1. - z, 4.) + light * .10 * pow(1. - z, 9.);
@@ -280,6 +274,20 @@ float4 main(float2 xy) {
 }
 """
 
+    /** What the red, the yellow and the blue star have in common: a skin of hot gas and a soft light round it, never points. */
+    private const val GAS = """
+// Flat pools of hot gas with darker lanes between them. [k]: how many, [m]: how strong.
+float3 cells(float3 c, float2 p, float R, float t, float k, float m, float3 cold, float3 warm) {
+  float3 s = onBall(p, R, t * .06); float3 w = s * k + float3(4.2, 1.7 + t * .02, 2.4); w += .5 * float3(n3(w * 1.3 + 7.), n3(w * 1.3 + 19.), n3(w * 1.3 + 31.)); float h = n3(w * 1.25) * .72 + n3(w * 2.7 + 5.) * .28;
+  c = mix(c, c * cold, (1. - smoothstep(.37, .43, h)) * m); c = mix(c, c * 1.03 + warm, smoothstep(.52, .58, h) * m); return mix(c, c * 1.02 + warm * .8, smoothstep(.62, .67, h) * m);
+}
+// The corona as it is seen in a total eclipse: soft streamers of light, never points. [reach]: how far they go at this angle.
+// x: how bright, y: how far out along the streamer.
+float2 corona(float2 p, float d, float R, float reach, float k, float t, float out_) {
+  float2 e = p / max(d, .001); float s = n3(float3(e * k, t * .10 - d * out_)) * .62 + n3(float3(e * k * 2.4, t * .14 + 4. - d * out_ * 1.6)) * .38; float x = max(d - R, 0.) / (reach * (.45 + 1.1 * s)); return float2(exp(-x * 1.35) * (.30 + .85 * s), x);
+}
+"""
+
     private const val S00 = """
 float4 main(float2 xy) {
   float2 p = toUnit(xy); float t = uTime; float d = length(p); float4 b = float4(0.); b.rgb += glow(float3(.95, .52, .22), d, .10, 3.6) * .42;
@@ -314,43 +322,43 @@ float4 main(float2 xy) {
 }
 """
 
-    private const val S02 = """
+    private const val S02 = GAS + """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .46; float4 b = float4(0.); b.rgb += glow(float3(1., .24, .10), d, R, 5.) * .42;
-  b = layer(b, d, R + .035 + .16 * petals(an + t * .035, 9., t * .5, .4), float3(.62, .10, .05), float3(.44, .06, .05), .55);
-  b = layer(b, d, R + .020 + .085 * petals(an - t * .05, 11., t * .7, 1.9), float3(1., .34, .16), float3(.80, .18, .08), .75);
-  b = ball(b, p, R, float3(1., .80, .62), float3(.97, .30, .15), float3(.46, .05, .04)); float body = disc(d, R);
-  // Two quiet spots, turning with the star
-  for (int i = 0; i < 2; i++) { float k = float(i); float lo = mod(t * .10 + k * 1.7 + 1.4, 3.8) - 1.9; float la = k < .5 ? .38 : -.30; float2 c = float2(sin(lo) * cos(la), sin(la)) * R; float f = max(cos(lo), 0.); float2 e = p - c; e.x /= max(f, .12); float r = .070 - .022 * k; b = over(b, float3(.60, .10, .06), disc(length(e), r) * body * smoothstep(.05, .4, f) * .60); b = over(b, float3(.36, .04, .03), disc(length(e), r * .55) * body * smoothstep(.05, .4, f) * .70); }
-  b = over(b, float3(1., .72, .56), arc(p, R + .22, 2.95 + .12 * sin(t * .4), .36, .010) * .80); b = over(b, float3(1., .72, .56), arc(p, R + .22, -.15 - .10 * sin(t * .33), .24, .010) * .55);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .46; float4 b = float4(0.); b.rgb += glow(float3(1., .20, .10), d, R, 4.6) * .40;
+  float2 k = corona(p, d, R, .13, 2.6, t, 0.); b.rgb += mix(float3(1., .46, .24), float3(.86, .10, .07), clamp(k.y * .5, 0., 1.)) * k.x * .85;
+  // A small star with a temper: now and then an arch of gas rises from its edge and sinks again
+  for (int i = 0; i < 2; i++) { float f = float(i); float at = t * .05 + f * .5 + .3; float u = fract(at); float a = f * 2.9 - .62 + floor(at) * 2.4; float v = smoothstep(0., .2, u) * (1. - smoothstep(.75, 1., u)); float2 q = rot(p, -a) - float2(R - .02, 0.); float hi = .05 + .17 * sin(u * 3.1416); float r = length(float2(q.x / hi, q.y / .105)); float w = abs(r - 1.) * min(hi, .105);
+    b.rgb += (float3(1., .62, .38) * exp(-sq(w / .0085)) + float3(1., .26, .12) * exp(-w / .030) * .45) * v * step(0., q.x) * (.65 + .35 * sin(q.y * 40. - t * 1.6)); }
+  b = ball(b, p, R, float3(1., .74, .52), float3(.96, .27, .13), float3(.44, .04, .05)); float body = disc(d, R - .004);
+  b.rgb = mix(b.rgb, cells(b.rgb, p, R, t, 4.4, .26, float3(.80, .52, .54), float3(.07, .04, .02)), body);
+  for (int i = 0; i < 2; i++) { float f = float(i); float lo = mod(t * .10 + f * 1.7 + 1.4, 3.8) - 1.9; float la = f < .5 ? .34 : -.30; float2 c = float2(sin(lo) * cos(la), sin(la)) * R; float g = max(cos(lo), 0.); float2 e = p - c; e.x /= max(g, .12); float q = length(e); float r = .046 - .014 * f; float on = body * smoothstep(.05, .4, g); b = over(b, float3(.62, .10, .07), (1. - smoothstep(r * .9, r * 1.7, q)) * on * .60); b = over(b, float3(.30, .02, .03), (1. - smoothstep(r * .45, r, q)) * on * .75); }
   b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
-    private const val S03 = """
+    private const val S03 = GAS + """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float an = angle(p); float R = .45; float4 b = float4(0.); b.rgb += glow(float3(1., .66, .14), d, R, 4.6) * .46;
-  // The sun of old charts: long and short rays, breathing
-  for (int i = 0; i < 24; i++) { float k = float(i); float lg = mod(k, 2.) < .5 ? 1. : 0.; float a = k * TAU / 24. + t * .03; float L = mix(.68, .84, lg) + .022 * sin(t * .9 + k * 2.4); b.rgb += mix(float3(1., .56, .12), float3(1., .74, .26), lg) * ray(p, a, R - .02, L, mix(.030, .042, lg)) * mix(.50, .85, lg); }
-  b = layer(b, d, R + .012 + .060 * petals(an - t * .05, 24., t * .7, .6), float3(1., .86, .40), float3(1., .66, .16), .85);
-  b = ball(b, p, R, float3(1., .99, .84), float3(1., .80, .24), float3(.86, .44, .05));
-  b = over(b, float3(1., .95, .72), arc(p, R - .055, -2.20, .42, .010) * .60);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .47; float4 b = float4(0.); b.rgb += glow(float3(1., .62, .14), d, R, 4.2) * .44;
+  float2 e = rot(p / max(d, .001), .25); float2 k = corona(p, d, R, mix(.10, .25, sq(e.x)), 3.2, t, 0.); b.rgb += mix(float3(1., .84, .46), float3(1., .52, .10), clamp(k.y * .6, 0., 1.)) * k.x * .95;
   // A small world going round it
-  float o = t * .5; float2 m = rot(float2(cos(o) * .83, sin(o) * .25), -.20); float hide = sin(o) < 0. ? 1. - disc(d, R + .02) : 1.; float2 oq = rot(p, .20); float od = (length(oq / float2(.83, .25)) - 1.) * .25; float vis = oq.y < 0. ? 1. - disc(d, R + .18) : 1.;
-  b = over(b, float3(1., .88, .60), line(od, .0035) * vis * .30); float md = length(p - m); b = over(b, mix(float3(.30, .55, .95), float3(.80, .93, 1.), smoothstep(.02, -.03, dot(p - m, float2(.6, .7)))), disc(md, .036) * hide);
+  float o = t * .5; float2 m = rot(float2(cos(o) * .83, sin(o) * .25), -.20); float hide = sin(o) < 0. ? 1. - disc(d, R + .01) : 1.; float2 oq = rot(p, .20); float od = (length(oq / float2(.83, .25)) - 1.) * .25;
+  b = ball(b, p, R, float3(1., .98, .82), float3(1., .77, .22), float3(.88, .42, .05)); float body = disc(d, R - .004);
+  b.rgb = mix(b.rgb, cells(b.rgb, p, R, t, 4.2, .34, float3(.98, .86, .64), float3(.02, .06, .11)), body);
+  b = over(b, float3(1., .97, .80), arc(p, R - .045, -2.20, .42, .009) * .55);
+  b = over(b, float3(1., .90, .64), line(od, .0035) * (oq.y < 0. ? 1. - disc(d, R) : 1.) * .30); float md = length(p - m); b = over(b, mix(float3(.30, .55, .95), float3(.80, .93, 1.), smoothstep(.02, -.03, dot(p - m, float2(.6, .7)))), disc(md, .036) * hide);
   b = flawless(b, p, R, t); return shine(b, p);
 }
 """
 
-    private const val S04 = """
+    private const val S04 = GAS + """
 float4 main(float2 xy) {
-  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .46; float4 b = float4(0.); b.rgb += glow(float3(.16, .46, 1.), d, R, 4.4) * .50;
-  // Slim rays, long and short in turn, breathing
-  for (int i = 0; i < 16; i++) { float k = float(i); float lg = mod(k, 2.) < .5 ? 1. : 0.; float a = k * TAU / 16. + t * .03; float L = mix(.68, .92, lg) + .035 * sin(t * 1.1 + k * 2.4); b.rgb += mix(float3(.24, .56, 1.), float3(.62, .86, 1.), lg) * ray(p, a, R - .02, L, mix(.020, .032, lg)) * (.55 + .30 * lg); }
-  b = over(b, float3(.44, .72, 1.), line(d - .66, .0045) * .60); b = over(b, float3(.44, .72, 1.), line(d - .57, .003) * .35);
-  for (int i = 0; i < 6; i++) { float k = float(i); float a = t * .22 + k * TAU / 6.; b = over(b, float3(.86, .96, 1.), disc(length(p - .66 * float2(cos(a), sin(a))), mod(k, 3.) < .5 ? .022 : .013)); }
-  b = ball(b, p, R, float3(.96, .99, 1.), float3(.24, .60, 1.), float3(.05, .17, .72));
-  b = over(b, float3(1.), cross_(p, .60 + .03 * sin(t * 1.3), .012) * .92); b.rgb += float3(.75, .9, 1.) * .5 * exp(-d * d * 60.);
+  float2 p = toUnit(xy); float t = uTime; float d = length(p); float R = .46; float4 b = float4(0.); b.rgb += glow(float3(.14, .42, 1.), d, R, 3.6) * .52;
+  // A wind so strong that the star blows its own skin away: long streamers that run outwards
+  float2 k = corona(p, d, R, .24, 4.6, t * 2., -t * .0 + 1.6); float run = n3(float3(p / max(d, .001) * 6., d * 7. - t * .8)); b.rgb += mix(float3(.80, .94, 1.), float3(.18, .48, 1.), clamp(k.y * .7, 0., 1.)) * k.x * (.55 + .75 * run) * 1.05;
+  for (int i = 0; i < 9; i++) { float f = float(i); float u = fract(h11(f + 2.) + t * (.05 + .03 * h11(f + 6.))); float a = f * 2.4; b.rgb += float3(.80, .93, 1.) * disc(length(p - (R + .02 + .42 * u) * float2(cos(a), sin(a))), .0045 + .005 * h11(f + 9.)) * sin(3.1416 * u); }
+  b = ball(b, p, R, float3(.97, .99, 1.), float3(.26, .60, 1.), float3(.06, .18, .74)); float body = disc(d, R - .004);
+  b.rgb = mix(b.rgb, cells(b.rgb, p, R, t * 1.6, 3.4, .30, float3(.70, .84, .98), float3(.08, .07, .02)), body);
+  float2 h = p - float2(-.16, -.19); b = over(b, float3(1.), cross_(h, .30 + .03 * sin(t * 1.3), .010) * .85); b.rgb += float3(.8, .92, 1.) * .35 * exp(-dot(h, h) * 90.);
   b = flawless(b, p, R, t); return shine(b, p);
 }
 """

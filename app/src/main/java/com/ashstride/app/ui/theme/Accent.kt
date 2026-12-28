@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.lerp
  * as text on the night background (about 6:1) before it is used.
  */
 object Accent {
+    /** The colours a star gives to everything around it. */
+    class Tones(val mid: Color, val hot: Color, val deep: Color, val tint: Color)
+
     private val DEFAULT_MID = Color(0xFFFF9A3D)
     private val DEFAULT_HOT = Color(0xFFFFD27A)
     private val DEFAULT_DEEP = Color(0xFFE0612A)
@@ -47,20 +50,26 @@ object Accent {
     fun tint(night: Color, amount: Float = 0.09f): Color = lerp(night, tintState, amount)
 
     /**
-     * Takes the colours from a star's palette. Only the star's body colour [base] is used, for its hue: the accent, the
-     * bright partner and the night tint are rebuilt from that hue at fixed vivid strengths, so every star gives a clearly
-     * different theme and every theme reads well (a pale or near-black palette colour cannot wash it out).
+     * The colours a star with the body colour [base] gives. Only its hue is used: the accent, the bright partner and the night tint
+     * are rebuilt from that hue at fixed vivid strengths, so every star gives a clearly different theme and every theme reads well
+     * (a pale or near-black palette colour cannot wash it out).
      */
-    fun set(base: Color, light: Color, hot: Color, glow: Color, shadow: Color) {
+    fun tones(base: Color): Tones {
         val (h, sat) = hueAndSaturation(base)
         val s = sat.coerceIn(0.60f, 0.95f)
-        midState = hsl(h, s, 0.62f)
-        hotState = hsl(h, s * 0.9f, 0.82f)
-        deepState = hsl(h, s, 0.42f)
-        tintState = hsl(h, (s * 0.9f).coerceAtLeast(0.5f), 0.17f)
+        return Tones(hsl(h, s, 0.62f), hsl(h, s * 0.9f, 0.82f), hsl(h, s, 0.42f), hsl(h, (s * 0.9f).coerceAtLeast(0.5f), 0.17f))
     }
 
-    fun reset() = set(Color(0xFFFF9A28), Color.White, Color.White, Color.White, Color.Black)
+    /** Takes the colours from a star whose body has the colour [base]. */
+    fun set(base: Color) {
+        val t = tones(base)
+        midState = t.mid
+        hotState = t.hot
+        deepState = t.deep
+        tintState = t.tint
+    }
+
+    fun reset() = set(Color(0xFFFF9A28))
 
     /** Hue in degrees and HSL saturation of [c]. A near-grey colour (the white dwarf) gets a cool blue hue. */
     private fun hueAndSaturation(c: Color): Pair<Float, Float> {

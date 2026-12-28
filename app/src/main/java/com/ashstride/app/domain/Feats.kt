@@ -6,7 +6,7 @@ import java.time.LocalDate
 enum class FeatLadder(val label: String) {
     DAY_STEPS("Steps in one day"),
     DAY_DISTANCE("Distance in one day"),
-    WEEK_STEPS("Steps in one week"),
+    WEEK_STEPS("Steps in 7 days"),
 }
 
 /** One rung of a ladder. [threshold] is steps for the step ladders and kilometres for the distance ladder. */
@@ -17,18 +17,18 @@ data class FeatDef(
     val rung: Int,
     val threshold: Double,
     val title: String,
-    /** Short text on the badge: "30k", "15mi". */
+    /** Short text on the badge: "30k", "24km". */
     val glyph: String,
     val rim: BadgeRim,
     /** Honor the first time this rung is reached. Repeats pay less (see [HonorRules.repeatHonor]). */
     val honor: Int,
 ) {
-    /** "30,000 steps in one day", "24 km in one day", "120,000 steps in one week". */
+    /** "30,000 steps in one day", "24 km in one day", "120,000 steps in 7 days". */
     val description: String
         get() = when (ladder) {
             FeatLadder.DAY_STEPS -> String.format(java.util.Locale.US, "%,d steps in one day", threshold.toInt())
             FeatLadder.DAY_DISTANCE -> String.format(java.util.Locale.US, "%s km in one day", kmText(threshold))
-            FeatLadder.WEEK_STEPS -> String.format(java.util.Locale.US, "%,d steps in one week", threshold.toInt())
+            FeatLadder.WEEK_STEPS -> String.format(java.util.Locale.US, "%,d steps in 7 days", threshold.toInt())
         }
 
     private fun kmText(v: Double): String = if (v == Math.floor(v)) v.toInt().toString() else String.format(java.util.Locale.US, "%.1f", v)
@@ -79,18 +79,18 @@ object FeatEngine {
     val DEFS: List<FeatDef> = listOf(
         FeatDef("feat_day_steps_20000", FeatLadder.DAY_STEPS, 0, 20_000.0, "Long Day", "20k", BadgeRim.BRONZE, 10),
         FeatDef("feat_day_steps_30000", FeatLadder.DAY_STEPS, 1, 30_000.0, "Tireless", "30k", BadgeRim.SILVER, 25),
-        FeatDef("feat_day_steps_40000", FeatLadder.DAY_STEPS, 2, 40_000.0, "Ironwalker", "40k", BadgeRim.GOLD, 60),
+        FeatDef("feat_day_steps_40000", FeatLadder.DAY_STEPS, 2, 40_000.0, "Iron Legs", "40k", BadgeRim.GOLD, 60),
         FeatDef("feat_day_steps_50000", FeatLadder.DAY_STEPS, 3, 50_000.0, "Legend of the Road", "50k", BadgeRim.PRISMATIC, 150),
 
-        FeatDef("feat_day_km_15", FeatLadder.DAY_DISTANCE, 0, 15.0, "Long Road", "15km", BadgeRim.BRONZE, 10),
-        FeatDef("feat_day_km_24", FeatLadder.DAY_DISTANCE, 1, KM_15_MILES, "Fifteen Miles", "15mi", BadgeRim.SILVER, 25),
-        FeatDef("feat_day_km_35", FeatLadder.DAY_DISTANCE, 2, 35.0, "Meridian Day", "35km", BadgeRim.GOLD, 60),
+        FeatDef("feat_day_km_15", FeatLadder.DAY_DISTANCE, 0, 15.0, "Long Walk", "15km", BadgeRim.BRONZE, 10),
+        FeatDef("feat_day_km_24", FeatLadder.DAY_DISTANCE, 1, KM_15_MILES, "Cross-Country", "24km", BadgeRim.SILVER, 25),
+        FeatDef("feat_day_km_35", FeatLadder.DAY_DISTANCE, 2, 35.0, "Long Haul", "35km", BadgeRim.GOLD, 60),
         FeatDef("feat_day_km_42", FeatLadder.DAY_DISTANCE, 3, KM_MARATHON, "The Marathon", "42km", BadgeRim.PRISMATIC, 150),
 
-        FeatDef("feat_week_steps_100000", FeatLadder.WEEK_STEPS, 0, 100_000.0, "Century Week", "100k", BadgeRim.BRONZE, 10),
-        FeatDef("feat_week_steps_120000", FeatLadder.WEEK_STEPS, 1, 120_000.0, "Orbit Week", "120k", BadgeRim.SILVER, 25),
+        FeatDef("feat_week_steps_100000", FeatLadder.WEEK_STEPS, 0, 100_000.0, "Big Week", "100k", BadgeRim.BRONZE, 10),
+        FeatDef("feat_week_steps_120000", FeatLadder.WEEK_STEPS, 1, 120_000.0, "Strong Week", "120k", BadgeRim.SILVER, 25),
         FeatDef("feat_week_steps_140000", FeatLadder.WEEK_STEPS, 2, 140_000.0, "Iron Week", "140k", BadgeRim.GOLD, 60),
-        FeatDef("feat_week_steps_170000", FeatLadder.WEEK_STEPS, 3, 170_000.0, "Mythic Week", "170k", BadgeRim.PRISMATIC, 150),
+        FeatDef("feat_week_steps_170000", FeatLadder.WEEK_STEPS, 3, 170_000.0, "Epic Week", "170k", BadgeRim.PRISMATIC, 150),
     )
 
     fun rungs(ladder: FeatLadder): List<FeatDef> = DEFS.filter { it.ladder == ladder }.sortedBy { it.rung }
@@ -169,36 +169,9 @@ object FeatEngine {
         return stat + roll
     }
 
-    /**
-     * The highest step total over 7 consecutive calendar days that each have a ledger row.
-     * The returned date is the last day of that window (when the feat is considered earned).
-     */
-    internal fun bestRolling7ConsecutiveDays(sorted: List<LedgerDay>): Pair<LocalDate, Double>? {
-        if (sorted.size < 7) return null
-        val byDate = sorted.associate { it.date to it.steps.toDouble() }
-        var best = 0.0
-        var bestEnd: LocalDate? = null
-        for (end in sorted.map { it.date }) {
-            val start = end.minusDays(6)
-            var sum = 0.0
-            var d = start
-            var complete = true
-            while (!d.isAfter(end)) {
-                val steps = byDate[d]
-                if (steps == null) {
-                    complete = false
-                    break
-                }
-                sum += steps
-                d = d.plusDays(1)
-            }
-            if (complete && sum > best) {
-                best = sum
-                bestEnd = end
-            }
-        }
-        return bestEnd?.let { it to best }
-    }
+    /** The best seven days in a row, with the last of them: that is when the feat was earned. */
+    internal fun bestRolling7ConsecutiveDays(sorted: List<LedgerDay>): Pair<LocalDate, Double>? =
+        StatsEngine.bestSevenDays(sorted)?.let { minOf(it.end, sorted.last().date) to it.steps.toDouble() }
 
     private fun walk(ladder: FeatLadder, observations: List<Pair<LocalDate, Double>>, out: MutableList<FeatRecord>): Int {
         val defs = rungs(ladder)

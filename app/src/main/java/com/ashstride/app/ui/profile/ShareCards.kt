@@ -81,12 +81,11 @@ class SharePictures(val star: ImageBitmap?, val place: ImageBitmap?, val rank: I
 const val STAR_W = 660
 const val STAR_H = 520
 
-/** What a badge is called on a card, where "5,000,000 lifetime steps" would not fit. */
-fun shareBadgeName(kind: BadgeKind, glyph: String, title: String, variant: String): String = when (kind) {
+/** What a badge is called on a card, where "5,000,000 lifetime steps" would not fit. How it was earned stands below it. */
+fun shareBadgeName(kind: BadgeKind, glyph: String, title: String): String = when (kind) {
     BadgeKind.STREAK -> "$glyph days"
     BadgeKind.STEPS -> "$glyph steps"
-    BadgeKind.CHALLENGE -> "$variant vigil"
-    BadgeKind.FEAT -> title
+    BadgeKind.CHALLENGE, BadgeKind.FEAT -> title
 }
 
 /** Draws [card] over the whole canvas, whatever its size. All measures below are in the units the card is designed in. */
@@ -179,7 +178,7 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         "Total steps" to Fmt.n(f.steps),
         "Distance walked" to "${Fmt.n(Math.round(f.km))} km",
         "Best day" to Fmt.n(f.bestDay),
-        "Best week" to Fmt.n(f.bestWeek),
+        "Best 7 days" to Fmt.n(f.bestWeek),
         "Goal days" to "${Fmt.n(f.goalDays)} of ${Fmt.n(f.days)}",
         "Best flawless streak" to daysText(f.bestFlawless),
     )

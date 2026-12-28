@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.9" android:scaleY="0.9" android:translateY="1">
+        <!-- The glow round the hole -->
+        <path android:pathData="M54 17a37 37 0 1 0 0 74a37 37 0 1 0 0-74Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="37">
+                    <item android:offset="0" android:color="#8C4281FA" />
+                    <item android:offset="0.6" android:color="#8C4281FA" />
+                    <item android:offset="1" android:color="#004281FA" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- The lit side -->
+        <path android:fillType="evenOdd" android:pathData="M54 27a27 27 0 1 0 0 54a27 27 0 1 0 0-54ZM56.6 32.2a23 23 0 1 1 0 46a23 23 0 1 1 0-46Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="30.8" android:startY="23.1" android:endX="77.2" android:endY="84.9">
+                    <item android:offset="0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.45" android:color="#FFAAC5F8" />
+                    <item android:offset="1" android:color="#40054BD1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:fillColor="#05040A" android:pathData="M56.6 32.2a23 23 0 1 0 0 46a23 23 0 1 0 0-46Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M36.5 22.5Q37.51 34.49 49.5 35.5Q37.51 36.51 36.5 48.5Q35.49 36.51 23.5 35.5Q35.49 34.49 36.5 22.5Z" />
+    </group>
+</vector>

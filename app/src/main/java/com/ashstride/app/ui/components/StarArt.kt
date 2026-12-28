@@ -242,15 +242,8 @@ private fun DrawScope.redDwarf(k: K) {
     val c = k.c
     val pal = k.pal
     val r = k.r
-    halo(c, r * 0.96f, r * 2.0f, pal.glow, 0.42f + 0.10f * k.flicker)
-    // Flares: plasma loops arching off the edge, each one flashing and fading in turn.
-    for (i in 0 until 3) {
-        val p = (k.rise + i / 3f) % 1f
-        val a0 = 360f * hash(i + 7) + 360f * k.spin
-        val rad = r * (1.08f + 0.35f * p)
-        arc(c, rad, a0, 44f, pal.hot, (1f - p) * 0.9f, r * 0.08f * (1f - 0.5f * p))
-        arc(c, rad, a0 + 5f, 32f, Color.White, (1f - p) * 0.7f, r * 0.025f)
-    }
+    halo(c, r * 0.90f, r * 1.9f, pal.glow, 0.42f + 0.10f * k.flicker)
+    halo(c, r * 0.94f, r * 1.25f, pal.hot, 0.30f)
     sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
         spot(k, 0.00f, 0.30f, 0.34f, pal.deep, 0.55f)
@@ -268,10 +261,7 @@ private fun DrawScope.yellowDwarf(k: K) {
     val pal = k.pal
     val r = k.r
     halo(c, r * 0.96f, r * 1.9f, pal.glow, 0.42f + 0.07f * k.flicker)
-    // Corona streamers.
-    for (i in 0 until 14) {
-        cone(c, 360f * i / 14f + 25f * k.spin, r * 0.95f, r * (0.8f + 0.9f * hash(i)), r * 0.2f, r * 0.02f, pal.light, 0.14f)
-    }
+    halo(c, r * 0.94f, r * 1.3f, pal.light, 0.35f)
     sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
         // Granulation: a boiling surface of small bright cells.
@@ -280,8 +270,6 @@ private fun DrawScope.yellowDwarf(k: K) {
         spot(k, 0.55f, -0.30f, 0.16f, pal.deep, 0.28f)
     }
     limb(c, r, 0.30f)
-    arc(c, r * 1.07f, 40f + 120f * k.spin, 55f, pal.hot, 0.8f, r * 0.05f)
-    arc(c, r * 1.07f, 230f + 120f * k.spin, 40f, pal.hot, 0.6f, r * 0.04f)
 }
 
 private fun DrawScope.blueGiant(k: K) {
@@ -289,10 +277,7 @@ private fun DrawScope.blueGiant(k: K) {
     val pal = k.pal
     val r = k.r
     glow(c, r * 1.85f, pal.glow, 0.46f + 0.08f * k.flicker)
-    for (i in 0..1) {
-        val ph = (k.rise + i * 0.5f) % 1f
-        drawCircle(pal.rim.copy(alpha = (1f - ph) * 0.5f), r * 1.1f + ph * (k.u * 0.95f - r * 1.1f), c, style = Stroke(k.lw))
-    }
+    halo(c, r * 0.94f, r * 1.35f, pal.rim, 0.35f)
     for (i in 0 until 18) {
         val p = (k.rise * (1 + i % 2) + hash(i)) % 1f
         val a = hash(i + 50) * TAU
@@ -306,11 +291,7 @@ private fun DrawScope.blueGiant(k: K) {
         spot(k, 0.85f, 0.45f, 0.40f, pal.deep, 0.30f)
     }
     drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = c, radius = r * 0.8f), r * 0.8f, c)
-    drawCircle(pal.rim.copy(alpha = 0.85f), r, c, style = Stroke(k.lw * 1.2f))
-    for (q in 0 until 6) {
-        cone(c, q * 60f + k.spin * 60f, r * 0.9f, k.u * 0.97f, r * 0.05f, r * 0.012f, Color.White, if (q % 2 == 0) 0.7f else 0.4f)
-    }
-    sparkle4(c.x, c.y, r * 1.1f, 0.8f, Color.White, k.lw)
+    limb(c, r, 0.16f)
 }
 
 private fun DrawScope.redSupergiant(k: K) {

@@ -32,6 +32,10 @@
         </activity>
 
         <receiver
+            android:name=".notify.MeteorReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.AshWidgetProvider"
             android:exported="false">
             <intent-filter>

@@ -36,7 +36,7 @@ class StatsEngineTest {
         val s = StatsEngine.summarize(ledger, today)
         assertEquals(20_000, s.bestDay?.steps)
         assertEquals(30_000L, s.bestWeek?.steps)
-        assertEquals(LocalDate.of(2026, 11, 14), s.bestWeek?.start)
+        assertEquals(LocalDate.of(2026, 11, 16), s.bestWeek?.start)
         assertEquals(36_000L, s.bestMonth?.steps)
     }
 
@@ -71,5 +71,34 @@ class StatsEngineTest {
         val feb = CalendarGrid.weeks(YearMonth.of(2027, 2)) // 1 Feb 2027 is a Monday, 28 days
         assertEquals(4, feb.size)
         assertEquals(LocalDate.of(2027, 2, 1), feb[0][0])
+    }
+
+    /** However the calendar is cut into weeks, the record can never be smaller than one of them. */
+    @Test fun theBestWeekIsTheBestSevenDaysInARow() {
+        val days = TestData.seed()
+        val best = StatsEngine.bestSevenDays(days)!!
+        assertEquals(7L, java.time.temporal.ChronoUnit.DAYS.between(best.start, best.end) + 1)
+        assertEquals(best.steps, days.filter { it.date >= best.start && it.date <= best.end }.sumOf { it.steps.toLong() })
+        for (first in java.time.DayOfWeek.entries) {
+            val weeks = days.groupBy { it.date.with(java.time.temporal.TemporalAdjusters.previousOrSame(first)) }.values.map { w -> w.sumOf { it.steps.toLong() } }
+            org.junit.Assert.assertTrue("$first", weeks.max() <= best.steps)
+        }
+        // The page with the feats says the same as the page with the records and the card.
+        assertEquals(best.steps.toDouble(), FeatEngine.evaluate(days).bestWeekSteps, 0.0)
+        assertEquals(best, StatsEngine.summarize(days, TestData.TODAY).bestWeek)
+    }
+
+    @Test fun aWeekRoundTheTimeTheVigilsMovedToMondayIsWhole() {
+        // 23 to 29 November 2026: the old record weeks cut this one in two.
+        val days = (23..29).map { day("2026-11-$it", if (it == 26) 52_626 else 15_000) }
+        val best = StatsEngine.summarize(days, LocalDate.of(2026, 12, 28)).bestWeek!!
+        assertEquals(142_626L, best.steps)
+        assertEquals(LocalDate.of(2026, 11, 23), best.start)
+    }
+
+    @Test fun daysWithNothingStoredCountAsNone() {
+        val best = StatsEngine.bestSevenDays(listOf(day("2026-01-01", 5), day("2026-01-07", 6), day("2026-01-08", 7), day("2026-02-01", 9)))!!
+        assertEquals(13L, best.steps)
+        assertEquals(LocalDate.of(2026, 1, 2), best.start)
     }
 }

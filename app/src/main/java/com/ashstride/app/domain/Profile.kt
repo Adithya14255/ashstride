@@ -30,19 +30,19 @@ object TitleEngine {
             out.add(Title(tierTitleId(t), t.title, "Reach level ${t.firstLevel}", stats.level >= t.firstLevel))
         }
         fun add(id: String, name: String, how: String, ok: Boolean) { out.add(Title(id, name, how, ok)) }
-        add("ember_initiate", "Starlit Initiate", "Keep a 7-day streak", stats.bestTotalStreak >= 7)
+        add("ember_initiate", "First Light", "Keep a 7-day streak", stats.bestTotalStreak >= 7)
         add("flamekeeper", "Starkeeper", "Keep a 30-day streak", stats.bestTotalStreak >= 30)
         add("unbroken", "Unbroken", "Keep a flawless 100-day streak", stats.bestPureStreak >= 100)
-        add("sunwalker", "Sunwalker", "Keep a 365-day streak", stats.bestTotalStreak >= 365)
-        add("mended_soul", "Mended Soul", "Use a Mender", stats.mendersUsed >= 1)
+        add("sunwalker", "Year Walker", "Keep a 365-day streak", stats.bestTotalStreak >= 365)
+        add("mended_soul", "Second Chance", "Use a Mender", stats.mendersUsed >= 1)
         add("shrine_pilgrim", "First Vigil", "Win a weekly challenge", stats.challengesWon >= 1)
-        add("shrine_warden", "Vigil Warden", "Win 10 weekly challenges", stats.challengesWon >= 10)
-        add("legends_mark", "Legend's Mark", "Win a Legendary challenge", stats.legendaryWon >= 1)
+        add("shrine_warden", "Vigil Keeper", "Win 10 weekly challenges", stats.challengesWon >= 10)
+        add("legends_mark", "Legendary", "Win a Legendary challenge", stats.legendaryWon >= 1)
         add("far_walker", "Far Walker", "Travel a quarter of the route", stats.journeyFraction >= 0.25f)
-        add("pathbreaker", "Pathbreaker", "Travel half the route", stats.journeyFraction >= 0.5f)
+        add("pathbreaker", "Halfway There", "Travel half the route", stats.journeyFraction >= 0.5f)
         add("arrived", "Arrived", "Reach the end of the route", stats.journeyFraction >= 1f)
-        add("million_strider", "Million Strider", "Walk 1,000,000 steps", stats.totalSteps >= 1_000_000L)
-        add("stride_of_ages", "Stride of Ages", "Walk 5,000,000 steps", stats.totalSteps >= 5_000_000L)
+        add("million_strider", "A Million Steps", "Walk 1,000,000 steps", stats.totalSteps >= 1_000_000L)
+        add("stride_of_ages", "Five Million Steps", "Walk 5,000,000 steps", stats.totalSteps >= 5_000_000L)
         return out
     }
 
