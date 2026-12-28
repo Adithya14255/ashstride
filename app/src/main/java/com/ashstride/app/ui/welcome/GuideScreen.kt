@@ -17,13 +17,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -214,22 +211,21 @@ private fun Rail(day: Int, most: Int, onDay: (Int) -> Unit) {
     }
 }
 
-/** The ranks side by side, those that were reached in full light. */
+/** The rank before yours, yours, and the one that comes next. */
 @Composable
 private fun Ladder(level: LevelInfo) {
     val ranks = Tier.entries
     val here = ranks.indexOf(level.tier)
-    val state = rememberLazyListState()
-    LaunchedEffect(here) { state.scrollToItem((here - 1).coerceAtLeast(0)) }
+    val first = (here - 1).coerceIn(0, ranks.size - 3)
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            items(ranks.size) { i ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (i in first until first + 3) {
                 val t = ranks[i]
                 val got = level.level >= t.firstLevel
-                Column(Modifier.width(104.dp).alpha(if (got) 1f else 0.5f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f).alpha(if (got) 1f else 0.5f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(Modifier.height(76.dp), contentAlignment = Alignment.Center) { TierEmblem(remember(i) { LevelCurve.infoFor(LevelCurve.xpToReach(t.firstLevel)) }, emblemSize = if (i == here) 76.dp else 60.dp, bare = true) }
-                    Text(t.title, style = MaterialTheme.typography.titleSmall, color = if (i == here) tierColor(t) else Ui.Text, maxLines = 1)
-                    SmallLabel(if (i == here) "You are here" else "Level ${t.firstLevel}", color = if (i == here) Ui.Gold else Ui.Text3, maxLines = 1)
+                    Text(t.title, style = MaterialTheme.typography.titleSmall, color = if (i == here) tierColor(t) else Ui.Text, textAlign = TextAlign.Center)
+                    SmallLabel(if (i == here) "You are here" else "Level ${t.firstLevel}", color = if (i == here) Ui.Gold else Ui.Text3, textAlign = TextAlign.Center)
                 }
             }
         }

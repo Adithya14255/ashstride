@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.ui.journey.OpenPlace
@@ -91,7 +92,9 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val celebrations by app.model.celebrations.collectAsStateWithLifecycle()
     val meteor by app.model.meteor.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val welcomed by app.model.uiPrefs.welcomedFlow.collectAsStateWithLifecycle(true)
+    // Null until it is read: nothing may be celebrated before it is known that the introduction is over.
+    val met by app.model.uiPrefs.welcomedFlow.collectAsStateWithLifecycle(null)
+    val welcomed = met != false
     var place by remember { mutableStateOf<OpenPlace?>(null) }
     var celebrated by remember { mutableIntStateOf(0) }
     val openGoal = { showGoal = true }
@@ -100,17 +103,19 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     BackHandler(enabled = sub != SubScreen.NONE) { sub = SubScreen.NONE }
 
     // [quiet]: the opening is still on, so a celebration waits until it can be seen.
-    val head = if (quiet || !welcomed) null else celebrations.firstOrNull()
+    val head = if (quiet || met != true) null else celebrations.firstOrNull()
     val layers = remember { FullScreenLayers() }
     val covered = layers.any || place != null || head != null || !welcomed
 
+    // What a full-screen page hides is not drawn: the page then has the phone to itself.
+    val seen = Modifier.drawWithContent { if (!layers.hiding && welcomed) drawContent() }
     Box(Modifier.fillMaxSize()) {
-        StarfieldBackground(Modifier.fillMaxSize())
-        if (meteor != null) MeteorSky(Modifier.fillMaxSize())
+        StarfieldBackground(Modifier.fillMaxSize().then(seen))
+        if (meteor != null) MeteorSky(Modifier.fillMaxSize().then(seen))
         CompositionLocalProvider(LocalFullScreenLayers provides layers) {
             Scaffold(
                 // Screen readers must not read the page that is hidden under a full-screen one.
-                modifier = if (covered) Modifier.clearAndSetSemantics { } else Modifier,
+                modifier = if (covered) seen.clearAndSetSemantics { } else seen,
                 containerColor = Color.Transparent,
                 // A clear container has no matching text colour, so without this every plain Text would be black.
                 contentColor = Ui.Text,

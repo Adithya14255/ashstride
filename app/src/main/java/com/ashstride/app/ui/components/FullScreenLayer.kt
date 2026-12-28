@@ -1,5 +1,8 @@
 package com.ashstride.app.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -26,10 +29,15 @@ import com.ashstride.app.ui.theme.Ui
  * (with the button on it) behind the navigation bar.
  */
 class FullScreenLayers {
-    internal class Layer(val onBack: State<() -> Unit>, val content: State<@Composable () -> Unit>)
+    internal class Layer(val onBack: State<() -> Unit>, val content: State<@Composable () -> Unit>) {
+        var full by mutableStateOf(false)
+    }
 
     internal val open = mutableStateListOf<Layer>()
     val any: Boolean get() = open.isNotEmpty()
+
+    /** One of them hides everything below, so that need not be drawn. */
+    val hiding: Boolean get() = open.any { it.full }
 }
 
 val LocalFullScreenLayers = staticCompositionLocalOf<FullScreenLayers?> { null }
@@ -58,7 +66,7 @@ fun FullScreenHost(layers: FullScreenLayers) {
         key(layer) {
             val still = rememberReduceMotion()
             val shown = remember { Animatable(if (still) 1f else 0f) }
-            LaunchedEffect(Unit) { shown.animateTo(1f, tween(220)) }
+            LaunchedEffect(Unit) { shown.animateTo(1f, tween(220)); layer.full = true }
             BackHandler { layer.onBack.value() }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
                 CompositionLocalProvider(LocalContentColor provides Ui.Text) { layer.content.value() }

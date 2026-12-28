@@ -29,6 +29,9 @@ class WholeAppTest {
     @get:Rule val rule = createEmptyComposeRule()
     private val app: TestApp = ApplicationProvider.getApplicationContext()
 
+    /** The settings outlive a test, so each one starts as after a fresh installation. */
+    @org.junit.Before fun fresh() = kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWelcomed(false) }
+
     private fun settle(ms: Long = 1_500) { for (i in 0 until 5) { Thread.sleep(25); rule.mainClock.advanceTimeBy(ms / 5) } }
 
     private fun texts(): List<String> = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
@@ -64,15 +67,17 @@ class WholeAppTest {
 
     private fun walkThrough(phone: ActivityScenario<MainActivity>) {
         settle(6_000)
+        // The introduction comes first, once.
+        sees("Your steps light a star"); tap("Next"); sees("Every day it grows"); tap("Skip")
         clearCelebrations()
         sees("day streak")
         tap("goal 10,000"); sees("Daily goal"); tap("12,500 steps"); tap("Done")
         assertTrue(app.model.goal.value == 12_500)
-        tap("Streak"); tap("Calendar"); sees("days kept"); tap("Year"); tap("Sky"); sees("stars lit")
+        tap("Streak"); tap("Calendar"); sees("goals met"); tap("Year"); sees("Play your"); tap("Sky"); sees("stars lit")
         tap("Observatory")
         tap("Journey"); sees("Your route")
         rule.onAllNodes(isRoot()).fetchSemanticsNodes()
-        for (page in listOf("Star gallery and ranks", "Badges", "Stats", "Settings")) {
+        for (page in listOf("Star gallery and ranks", "Badges", "Stats", "How it works", "Settings")) {
             tap("Profile"); tap(page); settle()
             phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             settle()
@@ -101,6 +106,9 @@ class WholeAppTest {
         rule.mainClock.autoAdvance = false
         ActivityScenario.launch(MainActivity::class.java).use {
             settle(6_000)
+            for (i in 0 until 6) tap("Next")
+            sees("How far each day?"); tap("7,500"); tap("Begin")
+            assertTrue(app.model.goal.value == 7_500)
             for (tab in listOf("Streak", "Observatory", "Journey", "Profile", "Home")) tap(tab)
         }
     }
@@ -109,6 +117,7 @@ class WholeAppTest {
         app.counter.there = true
         start().use {
             settle(6_000)
+            tap("Skip")
             clearCelebrations()
             tap("Count my steps")
             assertTrue(app.counter.started > 0)

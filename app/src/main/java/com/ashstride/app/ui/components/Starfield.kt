@@ -1,12 +1,12 @@
 package com.ashstride.app.ui.components
 
+import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import android.provider.Settings
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -60,24 +60,35 @@ private val SPECKS: List<Speck> = run {
 }
 
 /**
- * The page behind every screen: a dark sky, a little lighter behind its middle, with a faint starfield that twinkles very slowly. With animations
- * switched off in the system the stars stay still.
+ * The page behind every screen: a dark sky, a little lighter behind its middle, with a faint starfield that twinkles very slowly. The sky is
+ * painted once, and the stars only a few times a second: more could not be seen, and a page that scrolls over them needs the time itself.
+ * With animations switched off in the system the stars stay still.
  */
 @Composable
 fun StarfieldBackground(modifier: Modifier = Modifier) {
-    val reduce = rememberReduceMotion()
-    val transition = rememberInfiniteTransition(label = "twinkle")
-    val clock = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
-        label = "twinkleClock",
-    )
-    Canvas(modifier) { drawNight(if (reduce) 0f else clock.value) }
+    val still = rememberReduceMotion()
+    val clock = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(still) {
+        while (!still) {
+            delay(TWINKLE_MS)
+            clock.floatValue = (clock.floatValue + TWINKLE_MS / 9000f) % 1f
+        }
+    }
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawSky() }
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) { drawStars(clock.floatValue) }
+    }
 }
+
+private const val TWINKLE_MS = 150L
 
 /** The night behind everything; [t] runs from 0 to 1 while the stars twinkle once. */
 fun DrawScope.drawNight(t: Float) {
+    drawSky()
+    drawStars(t)
+}
+
+private fun DrawScope.drawSky() {
     // A soft glow behind the middle of the page, wider than the screen and fading into the dark above and below.
     val middle = Offset(size.width / 2f, size.height * 0.42f)
     val reach = size.height * 0.60f
@@ -88,6 +99,9 @@ fun DrawScope.drawNight(t: Float) {
             topLeft = Offset(middle.x - reach, middle.y - reach), size = Size(2f * reach, 2f * reach),
         )
     }
+}
+
+private fun DrawScope.drawStars(t: Float) {
     for (s in SPECKS) {
         val wave = 0.7f + 0.3f * sin(2.0 * PI * (t + s.phase)).toFloat()
         drawCircle(Sky.Bright.copy(alpha = s.alpha * wave), s.radiusDp.dp.toPx(), Offset(s.x * size.width, s.y * size.height))

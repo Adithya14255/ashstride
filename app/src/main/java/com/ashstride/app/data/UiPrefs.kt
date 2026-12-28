@@ -95,7 +95,7 @@ class UiPrefs(private val context: Context) {
 
     /** True once the introduction has been seen or skipped. */
     val welcomedFlow: Flow<Boolean> = context.uiStore.data.map { it[welcomedKey] ?: false }
-    suspend fun setWelcomed() { context.uiStore.edit { it[welcomedKey] = true } }
+    suspend fun setWelcomed(seen: Boolean = true) { context.uiStore.edit { it[welcomedKey] = seen } }
 
     /** True once the film of how the own world is born has been shown. */
     val worldMetFlow: Flow<Boolean> = context.uiStore.data.map { it[worldMetKey] ?: false }

@@ -164,10 +164,10 @@ fun WorldScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
         Section("Where dust comes from") {
             Column {
                 StatRow("Meteor shower", "${WorldRules.showerDust(0)}+", "more with every step in it")
-                StatRow("Vigil kept", "${WorldRules.vigilDust(com.ashstride.app.domain.ChallengeTier.EASY)}–${WorldRules.vigilDust(com.ashstride.app.domain.ChallengeTier.LEGENDARY)}", "the harder, the more")
+                StatRow("Vigil kept", "${WorldRules.vigilDust(com.ashstride.app.domain.ChallengeTier.EASY)} to ${WorldRules.vigilDust(com.ashstride.app.domain.ChallengeTier.LEGENDARY)}", "the harder, the more")
                 StatRow("New place on the journey", "${WorldRules.PLACE}")
                 StatRow("Goal met all seven days", "${WorldRules.PERFECT_WEEK}", "Monday to Sunday")
-                StatRow("New star or great feat", "10–150")
+                StatRow("New star or great feat", "10 to 150")
                 StatRow("Twice your goal in a day", "${WorldRules.DOUBLE_DAY}", "${WorldRules.GREAT_DAY} for one and a half times")
             }
         }
