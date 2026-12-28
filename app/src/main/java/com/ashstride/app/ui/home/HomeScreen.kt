@@ -59,6 +59,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ashstride.app.ui.world.WorldOrb
+import com.ashstride.app.domain.WalkPace
+import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
@@ -106,7 +109,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onNavigate: (Tab) -> Unit, onOpenTierMap: (Int) -> Unit) {
+fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onNavigate: (Tab) -> Unit, onOpenTierMap: (Int) -> Unit, onOpenWorld: () -> Unit) {
     val model = app.model
     var showFlame by remember { mutableStateOf(false) }
     val ledger by model.ledger.collectAsStateWithLifecycle()
@@ -125,8 +128,11 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
     }
     val shrine by model.shrine.collectAsStateWithLifecycle()
 
-    val byDate = ledger.associateBy { it.date }
-    val todayRow = byDate[today]
+    val world by model.world.collectAsStateWithLifecycle()
+    val meteor by model.meteor.collectAsStateWithLifecycle()
+    val pace by model.pace.collectAsStateWithLifecycle()
+
+    val todayRow = remember(ledger, today) { ledger.lastOrNull { it.date == today } }
     val steps = todayRow?.steps ?: 0
     val todayGoal = todayRow?.goal ?: goal
 
@@ -142,9 +148,12 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room).padding(horizontal = 24.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.counted(0), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
+            Row(Modifier.counted(0), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(DateTimeFormatter.ofPattern("EEE, d MMMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
                 SyncLine(app, syncedAt, nowMs)
+                }
+                world?.let { WorldOrb(it, onClick = onOpenWorld) }
             }
 
             val s = snap
@@ -174,12 +183,14 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                             )
                             Pencil(Ui.Text3)
                         }
-                        if (s.streak.atRisk) {
-                            Text(
-                                "Walk them today to keep your ${Fmt.n(s.streak.total)}-day streak.",
-                                style = MaterialTheme.typography.bodyMedium, color = Ui.Gold, textAlign = TextAlign.Center,
-                            )
+                        val shower = meteor
+                        val line = when {
+                            shower != null -> "Meteor shower · ${MeteorRules.TIMES}× XP · ${MeteorRules.left(shower.shower, nowMs)} left" + if (shower.xp > 0) "\n+${Fmt.n(shower.xp)} XP so far" else ""
+                            left > 0 && s.streak.total > 0 -> "About ${WalkPace.words(WalkPace.minutes(left, pace))} of walking keeps your ${Fmt.n(s.streak.total)}-day streak."
+                            left > 0 -> "About ${WalkPace.words(WalkPace.minutes(left, pace))} of walking to your goal."
+                            else -> null
                         }
+                        if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = if (shower != null) METEOR_INK else Ui.Gold, textAlign = TextAlign.Center)
                     }
                 }
 
@@ -212,6 +223,9 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
         )
     }
 }
+
+/** The violet light of a meteor shower. */
+private val METEOR_INK = Color(0xFFD9C6FF)
 
 /** A small pencil: this can be changed. */
 @Composable

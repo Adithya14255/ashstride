@@ -7,6 +7,7 @@ package com.ashstride.app.ui.components
  */
 internal object StarShaders {
     fun star(index: Int): String = COMMON + (if (index >= 9) HOLE else SURFACE) + STARS[index]
+    fun world(tier: Int): String = COMMON + SURFACE + WorldShaders.SOURCES[tier]
     fun ring(): String = COMMON + RING
     fun comet(): String = COMMON + COMET
 

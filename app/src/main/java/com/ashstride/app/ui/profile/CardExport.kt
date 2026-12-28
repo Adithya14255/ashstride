@@ -30,7 +30,7 @@ object CardExport {
         val f = card.facts
         val pictures = SharePictures(
             star = starPicture(card.star, 2 * STAR_W, 2 * STAR_H),
-            place = if (which == ShareCard.PLACE) NewArt.load(context, NewArt.place(f.placeIndex), width) else null,
+            place = card.behind?.let { NewArt.load(context, NewArt.place(it.index), width) },
             rank = NewArt.load(context, f.rankArt, 256),
             badges = f.badges.map { NewArt.load(context, it.art, 256) },
             months = f.months.map { NewArt.load(context, it.art, 256) },
@@ -38,7 +38,7 @@ object CardExport {
         val height = width * which.h / which.w
         val image = ImageBitmap(width, height)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(width.toFloat(), height.toFloat())) {
-            drawShareCard(which, f, pictures, AppFonts.display(context), AppFonts.label(context))
+            drawShareCard(which, card, pictures, AppFonts.display(context), AppFonts.label(context))
         }
         return image
     }

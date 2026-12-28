@@ -40,6 +40,9 @@ object Accent {
     /** Dark colour of the star, mixed faintly into the page behind everything. */
     val tintColor: Color get() = tintState
 
+    /** The colours of the star that is shown now. */
+    val now: Tones get() = Tones(mid, hot, deep, tintColor)
+
     /** Mixes a little of the star's bright colour into a light colour (text, hairlines), keeping it readable. */
     fun ink(light: Color, amount: Float): Color = lerp(light, hotState, amount)
 

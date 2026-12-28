@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -121,14 +122,14 @@ internal fun cometPath(u: Float) = Offset(mix(-1500f, 1165f, u), 330f + 330f * u
  * "Astride" with a comet for the bar of its A, the baseline starting at the origin. [line] is the word set at [px]. The comet
  * flies along [path] and stops at its end; what stays of its tail begins at [rest].
  */
-internal fun DrawScope.drawAstride(line: GlyphLine, px: Float, t: Float, rest: Float = 0.40f, path: (Float) -> Offset = ::cometPath) {
+internal fun DrawScope.drawAstride(line: GlyphLine, px: Float, t: Float, rest: Float = 0.40f, tones: Accent.Tones = Accent.now, path: (Float) -> Offset = ::cometPath) {
     val pen = Quill(this, px / EM)
     val open = PathParser().parsePathString(OPEN_A).toPath()
     val brush = pearl(pen.k)
     line.letters.forEachIndexed { i, letter ->
         val a = settle((t - 0.55f - i * 0.13f) / 0.8f)
         if (a > 0f) translate(0f, (1f - a) * 120f * pen.k) {
-            if (i == 0) scale(pen.k, -pen.k, Offset.Zero) { drawPath(open, Brush.linearGradient(listOf(Color.White, Accent.ink(Color(0xFFF3EEFB), 0.35f), Accent.wash(Color(0xFFD9CFF0), 0.62f)), Offset(0f, 1450f), Offset.Zero), alpha = a) }
+            if (i == 0) scale(pen.k, -pen.k, Offset.Zero) { drawPath(open, Brush.linearGradient(listOf(Color.White, lerp(Color(0xFFF3EEFB), tones.hot, 0.35f), lerp(Color(0xFFD9CFF0), tones.mid, 0.62f)), Offset(0f, 1450f), Offset.Zero), alpha = a) }
             else drawPath(letter, brush, alpha = a)
         }
     }
@@ -136,16 +137,16 @@ internal fun DrawScope.drawAstride(line: GlyphLine, px: Float, t: Float, rest: F
     val fly = settle(t / 1.25f)
     val from = mix(0f, rest, settle((t - 1f) / 1.2f))
     val warm = Color(0xFFFFE3C4)
-    if (fly > from + 0.02f) pen.tail(from, fly, 46f, listOf(Accent.mid.copy(alpha = 0f), Accent.mid, warm, Color.White), path)
+    if (fly > from + 0.02f) pen.tail(from, fly, 46f, listOf(tones.mid.copy(alpha = 0f), tones.mid, warm, Color.White), path)
     val h = path(fly)
     val pulse = 1f + 0.10f * sin(t * 2.1f)
-    pen.glow(h.x, h.y, 420f, Accent.hot, 0.55f * pulse)
+    pen.glow(h.x, h.y, 420f, tones.hot, 0.55f * pulse)
     pen.star(h.x, h.y, 250f * pulse)
     pen.glow(h.x, h.y, 120f, Color.White)
     if (t > 1.4f) for (i in 0 until 14) {
         val k = (t * 0.22f + rnd(i)) % 1f
         val p = path(mix(fly, rest, k))
-        pen.star(p.x, p.y - 40f - k * 260f * rnd(i + 5) + 80f * rnd(i + 9), 46f * (1f - k), (1f - k) * 0.9f * minOf(1f, (t - 1.4f) * 2f), if (i % 3 == 0) warm else Accent.hot)
+        pen.star(p.x, p.y - 40f - k * 260f * rnd(i + 5) + 80f * rnd(i + 9), 46f * (1f - k), (1f - k) * 0.9f * minOf(1f, (t - 1.4f) * 2f), if (i % 3 == 0) warm else tones.hot)
     }
 }
 

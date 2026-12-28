@@ -1,5 +1,7 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.ui.components.MeteorSky
+import com.ashstride.app.ui.world.WorldScreen
 import com.ashstride.app.ui.shrine.VigilsPage
 import com.ashstride.app.ui.shrine.HonorPage
 import com.ashstride.app.ui.shrine.MendersPage
@@ -74,7 +76,7 @@ private fun StatusBarShade() {
 }
 
 /** Pages opened from one of the tabs. NONE means the tab itself is showing. */
-enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS }
+enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS, WORLD }
 
 @Composable
 fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE, quiet: Boolean = false) {
@@ -85,6 +87,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     var showGoal by remember { mutableStateOf(false) }
     val goal by app.model.goal.collectAsStateWithLifecycle()
     val celebrations by app.model.celebrations.collectAsStateWithLifecycle()
+    val meteor by app.model.meteor.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var place by remember { mutableStateOf<OpenPlace?>(null) }
     var celebrated by remember { mutableIntStateOf(0) }
@@ -100,6 +103,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
 
     Box(Modifier.fillMaxSize()) {
         StarfieldBackground(Modifier.fillMaxSize())
+        if (meteor != null) MeteorSky(Modifier.fillMaxSize())
         CompositionLocalProvider(LocalFullScreenLayers provides layers) {
             Scaffold(
                 // Screen readers must not read the page that is hidden under a full-screen one.
@@ -118,8 +122,9 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     SubScreen.MENDERS -> MendersPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.HONOR -> HonorPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.VIGILS -> VigilsPage(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.WORLD -> WorldScreen(app, inner) { sub = SubScreen.NONE }
                     SubScreen.NONE -> when (tab) {
-                        Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap)
+                        Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap) { sub = SubScreen.WORLD }
                         Tab.STREAK -> StreakScreen(app, inner)
                         Tab.SHRINE -> ShrineScreen(app, inner) { sub = it }
                         Tab.JOURNEY -> JourneyScreen(app, inner) { place = it }

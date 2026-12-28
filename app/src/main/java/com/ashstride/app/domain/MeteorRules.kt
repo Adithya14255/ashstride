@@ -19,6 +19,9 @@ data class MeteorShower(val startMs: Long, val endMs: Long, val date: LocalDate)
  * run in the background to decide them, and the app, the alert and the XP always agree on when a shower was.
  */
 object MeteorRules {
+    /** So long after its end the last steps have arrived from the app that counted them. */
+    const val SETTLED_MS = 10 * 60_000L
+
     /** How much a step is worth during a shower, compared with any other time. */
     const val TIMES = 100
     const val MINUTES = 120

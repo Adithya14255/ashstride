@@ -68,6 +68,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -213,6 +215,10 @@ class AppModel(private val app: AshstrideApp) {
             }
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Changes when a shower begins, and again a little after its end, when its sum is known. */
+    private val showerClock: Flow<Int> =
+        combine(showers, minute) { all, now -> all.count { it.startMs <= now } + all.count { it.endMs + MeteorRules.SETTLED_MS < now } }.distinctUntilChanged()
+
     val world: StateFlow<WorldState?> =
         combine(db.xpDao().observeByTypes(WorldBook.TYPES), snapshot, ledger) { rows, s, l ->
             if (s == null || rows.isEmpty()) null else WorldBook.read(rows.toBookRows(), s.level.level, l)
@@ -244,7 +250,7 @@ class AppModel(private val app: AshstrideApp) {
                 _celebrations.value = _celebrations.value + Celebration.MeteorBegins(on)
             }
             // A little later than the end, so that the last steps have arrived from the app that counted them.
-            val over = paid.lastOrNull { (m, steps) -> now > m.endMs + 10 * 60_000L && steps > 0 }
+            val over = paid.lastOrNull { (m, steps) -> now > m.endMs + MeteorRules.SETTLED_MS && steps > 0 }
             if (over != null && uiPrefs.showerOver() != over.first.ref) {
                 uiPrefs.setShowerOver(over.first.ref)
                 val (m, steps) = over
@@ -372,7 +378,7 @@ class AppModel(private val app: AshstrideApp) {
         }
         // Showers and world dust follow the steps, the level, and the clock: a shower begins and ends by itself.
         scope.launch {
-            combine(snapshot, samples, wins, meteor.map { it?.shower }) { s, _, _, _ -> s }.collectLatest { s ->
+            combine(snapshot, samples, wins, showerClock) { s, _, _, _ -> s }.collectLatest { s ->
                 if (s == null) return@collectLatest
                 delay(400)
                 try {

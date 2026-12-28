@@ -1,5 +1,33 @@
 package com.ashstride.app.ui.profile
 
+import com.ashstride.app.ui.journey.PlacePicture
+import com.ashstride.app.ui.components.starPreviewInfo
+import com.ashstride.app.ui.components.rememberStarStill
+import com.ashstride.app.ui.components.StarfieldBackground
+import com.ashstride.app.ui.components.SmallLabel
+import com.ashstride.app.ui.components.STAR_NAMES
+import com.ashstride.app.domain.Words
+import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.data.CardLook
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,21 +80,60 @@ fun CardsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
     val scope = rememberCoroutineScope()
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
-    val facts = rememberShareCard(app)
+    val model = app.model
+    val look by model.uiPrefs.cardLookFlow.collectAsStateWithLifecycle(CardLook())
+    val snap by model.snapshot.collectAsStateWithLifecycle()
+    val worn by model.flame.collectAsStateWithLifecycle()
+    val journey by model.journey.collectAsStateWithLifecycle()
     val card = ShareCard.values()[chosen]
+    val here = ((journey?.reached?.size ?: 1) - 1).coerceAtLeast(0)
+    // Without a choice the Place card shows where you stand and the others the night.
+    val place = look.place?.takeIf { it <= here } ?: if (card == ShareCard.PLACE) here else NIGHT
+    val star = snap?.let { s ->
+        if (look.star < 0) worn ?: s.flame else FlameEngine.withChoice(s.flame, look.star, look.pure, s.streak.pure, s.streak.bestPure, s.streak.runHasMend)
+    }
+    val base = rememberShareCard(app)
+    val facts = remember(base, place, star) {
+        if (base == null || star == null) null
+        else ShareCardData(
+            base.facts.on(flameName(star)), WidgetFacts(base.star.steps, base.star.goal, base.star.streak, star),
+            if (place == NIGHT) null else ShareBackground(place, model.story.waypoints[place].name),
+        )
+    }
+    fun choose(v: CardLook) { scope.launch { model.uiPrefs.setCardLook(v) } }
     Page(contentPadding, gap = 18.dp) {
         BackHeader("Share a card", onBack)
         Choice(ShareCard.values().map { it.label }, chosen, onSelect = { chosen = it })
-        key(card) {
-            val preview by produceState<ImageBitmap?>(null, facts != null) {
-                if (facts != null) value = withContext(Dispatchers.Default) { CardExport.render(context, facts, card, card.w * 3 / 4) }
+        // The card before this one stays until the new one is drawn, so nothing flickers while you try things out.
+        val drawn by produceState<Pair<ShareCard, ImageBitmap>?>(null, card, facts) {
+            if (facts != null) value = card to withContext(Dispatchers.Default) { CardExport.render(context, facts, card, card.w * 3 / 4) }
+        }
+        Box(
+            // The tall card stays small enough that what you choose below it can be seen on it.
+            (if (card.h > card.w) Modifier.align(Alignment.CenterHorizontally).height(400.dp) else Modifier.fillMaxWidth()).aspectRatio(card.w / card.h.toFloat(), matchHeightConstraintsFirst = card.h > card.w).clip(RoundedCornerShape(Ui.RadiusSmall)).background(Ui.CardLo),
+            contentAlignment = Alignment.Center,
+        ) {
+            val picture = drawn?.takeIf { it.first == card }?.second
+            if (picture != null) Image(picture, contentDescription = "The card as it will be saved", modifier = Modifier.fillMaxSize()) else SkyBody("Drawing the card...")
+        }
+        val s = snap
+        if (s != null && star != null) {
+            Strip("Background", if (place == NIGHT) "Night sky" else model.story.waypoints[place].name) {
+                item { PlaceChoice(NIGHT, "Night sky", place == NIGHT) { choose(look.copy(place = NIGHT)) } }
+                items(here + 1) { n ->
+                    val i = here - n
+                    PlaceChoice(i, model.story.waypoints[i].name, place == i) { choose(look.copy(place = i)) }
+                }
             }
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(card.w / card.h.toFloat()).clip(RoundedCornerShape(Ui.RadiusSmall)).background(Ui.CardLo),
-                contentAlignment = Alignment.Center,
-            ) {
-                val picture = preview
-                if (picture != null) Image(picture, contentDescription = "The card as it will be saved", modifier = Modifier.fillMaxSize()) else SkyBody("Drawing the card...")
+            val stars = remember(s.flame.total, s.streak.bestPure) {
+                (FlameEngine.STAR_COUNT - 1 downTo 0).flatMap { i ->
+                    listOfNotNull(i to false, (i to true).takeIf { FlameEngine.isPureUnlocked(i, s.streak.bestPure) }).filter { FlameEngine.isUnlocked(i, s.flame.total) || it.second }
+                }
+            }
+            Strip("Star", flameName(star) + if (star.pure) ", ${Words.FLAWLESS.lowercase()}" else "") {
+                items(stars) { (i, pure) ->
+                    StarChoice(i, pure, star.star == i && star.pure == pure) { choose(look.copy(star = i, pure = pure)) }
+                }
             }
         }
         AshButton(
@@ -83,6 +150,40 @@ fun CardsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
             },
         )
         SkyBody("Your three showcase badges come first. Choose them on the Profile page.")
+    }
+}
+
+private const val NIGHT = -1
+
+/** A row to choose from, with the name of what is chosen above it. */
+@Composable
+private fun Strip(what: String, now: String, content: LazyListScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(what, style = MaterialTheme.typography.titleMedium, color = Ui.Text)
+            SmallLabel(now, Modifier.weight(1f), textAlign = TextAlign.End, maxLines = 1)
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+private fun Modifier.choice(on: Boolean, name: String, shape: Shape, onClick: () -> Unit) = clip(shape)
+    .border(if (on) 2.dp else 1.dp, if (on) Ui.Ember else Ui.Stroke, shape)
+    .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+    .semantics { contentDescription = name }
+
+@Composable
+private fun PlaceChoice(index: Int, name: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(96.dp, 62.dp).choice(on, name, RoundedCornerShape(Ui.RadiusSmall), onClick)) {
+        if (index == NIGHT) StarfieldBackground(Modifier.fillMaxSize()) else PlacePicture(index, "", Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun StarChoice(star: Int, pure: Boolean, on: Boolean, onClick: () -> Unit) {
+    val picture = rememberStarStill(remember(star, pure) { starPreviewInfo(star).copy(pure = pure) }, 180)
+    Box(Modifier.size(62.dp).choice(on, STAR_NAMES[star] + if (pure) ", ${Words.FLAWLESS.lowercase()}" else "", CircleShape, onClick), contentAlignment = Alignment.Center) {
+        if (picture != null) Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize().padding(3.dp))
     }
 }
 
