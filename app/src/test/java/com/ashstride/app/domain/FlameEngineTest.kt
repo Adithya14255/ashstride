@@ -156,4 +156,17 @@ class FlameEngineTest {
         // The ordinary form of V723 Mon is locked at a streak of 3, and falls back to the newest star.
         assertEquals(0, FlameEngine.withChoice(broken, 10, pureChoice = false, pureStreak = 3, bestPure = 132).star)
     }
+
+    @Test
+    fun theNewestStarCanBeWornFlawlessAfterAMend() {
+        // 240 days in all, 5 since the last Mender, 132 the longest run without one.
+        assertEquals(11 to false, FlameEngine.resolve(240, 5, 132, -1, false))
+        assertEquals("not reached without a Mender", 11 to false, FlameEngine.resolve(240, 5, 132, -1, true))
+        assertEquals(11 to true, FlameEngine.resolve(240, 5, 170, -1, true))
+        assertEquals("back to the mended form", 11 to false, FlameEngine.resolve(240, 5, 170, -1, false))
+        val live = FlameEngine.info(240, runHasMend = true, pureStreak = 5, bestPure = 170)
+        assertTrue(live.hasMendSeam)
+        val worn = FlameEngine.withChoice(live, -1, pureChoice = true, pureStreak = 5, bestPure = 170, runHasMend = true)
+        assertTrue(worn.pure && !worn.hasMendSeam)
+    }
 }

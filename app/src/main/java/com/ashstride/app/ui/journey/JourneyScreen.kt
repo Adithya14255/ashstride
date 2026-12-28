@@ -1,119 +1,100 @@
 package com.ashstride.app.ui.journey
 
-import com.ashstride.app.ui.theme.Ui
-import com.ashstride.app.ui.theme.LabelSans
-import com.ashstride.app.ui.components.rememberShaderTime
-import com.ashstride.app.ui.components.rememberReduceMotion
-import com.ashstride.app.ui.components.SkyBody
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.clip
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.border
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontStyle
-import com.ashstride.app.ui.theme.DisplaySerif
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.JourneyPosition
 import com.ashstride.app.domain.Story
 import com.ashstride.app.domain.Waypoint
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.SerifNumber
-import com.ashstride.app.ui.components.SkyHair
-import com.ashstride.app.ui.components.TrackedLabel
-import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.ScreenHeader
+import com.ashstride.app.ui.components.Section
+import com.ashstride.app.ui.components.SerifNumber
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkyLore
+import com.ashstride.app.ui.components.SmallLabel
+import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.theme.LabelSans
 import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.theme.Ui
 
 private enum class WpState { REACHED, NEXT, FAR }
 
 @Composable
-fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onOpenPlace: (OpenPlace) -> Unit) {
+fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpenPlace: (OpenPlace) -> Unit) {
     val model = app.model
     val journey by model.journey.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
     val story = model.story
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        ScreenHeader("Journey", goal, onGoalClick)
+    Page(contentPadding) {
+        ScreenHeader("Journey", story.title)
         val j = journey
         if (j == null) {
             Text("Loading the road...", color = Sky.Muted)
         } else {
-            JourneyHeader(story, j)
+            JourneyHeader(j)
             val open: (Int, Rect) -> Unit = { index, from -> onOpenPlace(openPlace(story, j, index, from)) }
             WhereYouAre(story, j, open)
-            Text(
-                j.chapter.intro,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = DisplaySerif, fontStyle = FontStyle.Italic),
-                color = Ui.Text2,
-            )
-            SkyHair()
-            TrackedLabel("The road", color = Sky.Dust)
-            RoadStrip(story, j)
-            SkyHair()
-            Trail(story, j, open)
+            SkyLore(j.chapter.intro)
+            Section("The whole road") { RoadStrip(story, j) }
+            Section("Places") { Trail(story, j, open) }
         }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
 @Composable
-private fun JourneyHeader(story: Story, j: JourneyPosition) {
+private fun JourneyHeader(j: JourneyPosition) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        TrackedLabel(story.title, color = Sky.Dust)
-        SerifNumber("${Fmt.n(Math.round(j.km))} km", 40.sp)
+        SerifNumber("${Fmt.n(Math.round(j.km))} km", 44.sp)
         SkyBody("${(j.fraction * 100f).toInt()}% of ${Fmt.n(Math.round(j.routeKm))} km · ${j.chapter.title}")
     }
 }
@@ -171,8 +152,8 @@ private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Int, Rect) -
                 drawYou(PlaceFrame(size, index).you, (time.value * 0.45f) % 1f)
             }
             Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TrackedLabel(if (beyond < 1) "You are here" else "You are here · ${Fmt.n(beyond)} km past", color = Sky.Dust, size = 10.5.sp)
-                Text(here.name, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = DisplaySerif), color = Ui.Text)
+                SmallLabel(if (beyond < 1) "You are here" else "You are here · ${Fmt.n(beyond)} km past", color = Sky.Dust)
+                Text(here.name, style = MaterialTheme.typography.headlineMedium, color = Ui.Text)
             }
         }
         if (next != null) {
@@ -181,7 +162,7 @@ private fun WhereYouAre(story: Story, j: JourneyPosition, onPlace: (Int, Rect) -
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TrackedLabel("Next", size = 10.5.sp)
+                    SmallLabel("Next")
                     Text(next.name, style = MaterialTheme.typography.titleMedium, color = Ui.Text)
                     LegBar(j.legFraction)
                     SkyBody("${Fmt.n(Math.round(j.kmToNext).coerceAtLeast(1))} km to go")
@@ -232,7 +213,7 @@ private fun RoadStrip(story: Story, j: JourneyPosition) {
         if (still) scroll.scrollTo(target) else scroll.animateScrollTo(target, tween(1200, easing = FastOutSlowInEasing))
     }
     val time = rememberShaderTime(everyFrame = false)
-    val label = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.SemiBold, fontSize = 10.sp, letterSpacing = 1.2.sp)
+    val label = TextStyle(fontFamily = LabelSans, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -264,11 +245,11 @@ private fun RoadStrip(story: Story, j: JourneyPosition) {
         }
         // The chapter names stand under the road where each chapter starts.
         for (ch in story.chapters) {
-            val t = measurer.measure(ch.title.uppercase(), label)
+            val t = measurer.measure(ch.title, label)
             drawText(t, if (ch.startKm <= j.km) Ui.Text2 else Ui.Text3, Offset(at(ch.startKm) - 4.dp.toPx(), y + 18.dp.toPx()))
         }
         drawYou(Offset(you, y), (time.value * 0.45f) % 1f)
-        val t = measurer.measure("YOU", label)
+        val t = measurer.measure("You", label)
         drawText(t, Sky.Dust, Offset(you - t.size.width / 2f, y - 34.dp.toPx()))
     }
 }
@@ -288,7 +269,7 @@ private fun Trail(story: Story, j: JourneyPosition, onPlace: (Int, Rect) -> Unit
                 lastChapter = w.chapterId
                 val ch = story.chapters.firstOrNull { it.id == w.chapterId }
                 if (ch != null) {
-                    TrackedLabel(ch.title.uppercase(), color = if (ch.startKm <= j.km) Sky.Dust else Sky.Muted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                    Text(ch.title, style = MaterialTheme.typography.titleMedium, color = if (ch.startKm <= j.km) Ui.Text else Ui.Text3, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                 }
             }
             WaypointRow(w, state, index, onPlace)
@@ -315,15 +296,8 @@ private fun WaypointRow(w: Waypoint, state: WpState, index: Int, onPlace: (Int, 
                 style = MaterialTheme.typography.titleSmall,
                 color = if (lit) Sky.Bright else Sky.Muted,
             )
-            Text("${Fmt.n(Math.round(w.km))} km", style = MaterialTheme.typography.labelSmall, color = Sky.Muted)
-            if (lit && w.text.isNotEmpty()) {
-                Text(
-                    w.text,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = DisplaySerif, fontStyle = FontStyle.Italic),
-                    color = Sky.Muted,
-                    maxLines = 2,
-                )
-            }
+            Text("${Fmt.n(Math.round(w.km))} km", style = MaterialTheme.typography.bodySmall, color = Ui.Text3)
+            if (lit && w.text.isNotEmpty()) SkyBody(w.text, maxLines = 2)
         }
         if (state == WpState.NEXT) {
             Canvas(Modifier.size(18.dp)) {

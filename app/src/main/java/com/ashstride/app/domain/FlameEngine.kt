@@ -95,7 +95,8 @@ object FlameEngine {
      * Which star to show and in which form. [choice] is the star the player picked, or -1 for "always the newest";
      * [pureChoice] says they picked its flawless form. A pick that is not available (yet, or any more after a broken
      * streak) falls back to the newest star. On the newest star the flawless form is shown by itself while the current
-     * pure streak ([pureStreak]) has reached it; an flawless form you picked needs only [bestPure] (it is an achievement).
+     * pure streak ([pureStreak]) has reached it; a flawless form you picked needs only [bestPure] (it is an achievement),
+     * and that holds for "always the newest" too: the newest star is then flawless whenever its flawless form is yours.
      */
     fun resolve(total: Int, pureStreak: Int, bestPure: Int, choice: Int, pureChoice: Boolean): Pair<Int, Boolean> {
         if (choice >= 0) {
@@ -103,7 +104,7 @@ object FlameEngine {
             if (isUnlocked(choice, total)) return choice to false
         }
         val star = autoStar(total)
-        return star to (pureStreak >= pureUnlockDay(star))
+        return star to (pureStreak >= pureUnlockDay(star) || choice < 0 && pureChoice && isPureUnlocked(star, bestPure))
     }
 
     fun info(

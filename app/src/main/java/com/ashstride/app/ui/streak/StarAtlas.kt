@@ -42,6 +42,7 @@ import com.ashstride.app.domain.StarState
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.NewArt
+import com.ashstride.app.ui.components.PreloadArt
 import com.ashstride.app.ui.components.rememberArt
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.Sky
@@ -61,6 +62,9 @@ private fun fitFrame(f: SkyFrame, left: Float, top: Float, w: Float, h: Float): 
     val s = minOf(w / f.width, h / f.height) * 0.97f
     return Fit(left + (w - f.width * s) / 2f - f.x0 * s, top + (h - f.height * s) / 2f - f.y0 * s, s)
 }
+
+/** Wide enough for the chart on any phone. */
+private const val BEAST_PX = 1600
 
 /** The animal as a fine white drawing. The bright stars are the days you lit. Months not yet reached are fainter. */
 private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean) {
@@ -98,7 +102,8 @@ fun BeastChart(
     val gaps = remember(stars) { StarChart.nearestGaps(stars) }
     val finished = StarChart.isFinished(month, today)
     val beast = Constellations.forMonth(month.monthValue)
-    val art = rememberArt(NewArt.beast(beast.key), 1600)
+    val art = rememberArt(NewArt.beast(beast.key), BEAST_PX)
+    PreloadArt(remember(month) { listOf(-1L, 1L).map { NewArt.beast(Constellations.forMonth(month.plusMonths(it).monthValue).key) } }, BEAST_PX)
     val frame = beast.frame
     val outline = remember(beast, stars.size) { Constellations.outline(beast, stars.size) }
     val sides = remember(beast, stars.size) { Constellations.numberSides(beast, stars.size) }
@@ -115,8 +120,7 @@ fun BeastChart(
         android.graphics.Paint().apply {
             isAntiAlias = true
             color = Sky.Dust.toArgb()
-            fontFeatureSettings = "lnum" // figures as tall as capitals, like every other number in the app
-            typeface = AppFonts.displayItalic(context) ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
+            typeface = AppFonts.label(context) ?: Typeface.create(Typeface.SERIF, Typeface.ITALIC)
         }
     }
     val digits = remember(context) {
@@ -207,8 +211,8 @@ fun BeastChart(
 
         // Small day numbers every fifth day, and the Greek letter of the month's brightest star.
         drawIntoCanvas { canvas ->
-            digits.textSize = 10.dp.toPx()
-            digits.alpha = 170
+            digits.textSize = 11.dp.toPx()
+            digits.alpha = 200
             for (s in stars) {
                 if (s.day == 1 || s.day % 5 == 0) {
                     val o = fit.at(s.point)
@@ -275,7 +279,6 @@ fun Planisphere(
             isAntiAlias = true
             color = Sky.Bright.toArgb()
             textAlign = android.graphics.Paint.Align.CENTER
-            fontFeatureSettings = "lnum" // figures as tall as capitals, like every other number in the app
             typeface = AppFonts.display(context) ?: Typeface.create(Typeface.SERIF, Typeface.NORMAL)
         }
     }
@@ -359,18 +362,18 @@ fun Planisphere(
         }
 
         drawIntoCanvas { canvas ->
-            small.textSize = 9.dp.toPx()
-            small.alpha = 150
+            small.textSize = 11.dp.toPx()
+            small.alpha = 210
             for (m in 1..12) {
                 val o = centreOf(m, size.width, size.height)
-                val abbr = YearMonth.of(year, m).month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault()).uppercase()
+                val abbr = YearMonth.of(year, m).month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
                 canvas.nativeCanvas.drawText(abbr, o.x - box / 2f, o.y - box / 2f + 8.dp.toPx(), small)
             }
             yearPaint.textSize = 34.dp.toPx()
             canvas.nativeCanvas.drawText(year.toString(), c.x, c.y + 6.dp.toPx(), yearPaint)
             val lit = months.sumOf { StarChart.litCount(it) }
-            centre.textSize = 11.dp.toPx()
-            canvas.nativeCanvas.drawText("$lit STARS LIT", c.x, c.y + 28.dp.toPx(), centre)
+            centre.textSize = 12.5.dp.toPx()
+            canvas.nativeCanvas.drawText("$lit stars lit", c.x, c.y + 28.dp.toPx(), centre)
         }
     }
 }

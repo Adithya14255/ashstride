@@ -154,6 +154,16 @@ Known quirks carried over: picking a card late in the week can lock in progress 
 - **Lifetime steps** rise through the metals (`BadgeCatalog.rimForSteps`): bronze, silver from 500k, gold from 2.5M, prismatic from 10M. Badge pictures are 768 px and are read at the size they are shown.
 - **0.13.1 (versionCode 53):** all 24 place pictures are rendered again at 2560x1600, the same scenes as approved (lantern positions unchanged). The picture cache is 80 MB.
 - **0.13.2 (versionCode 54):** the owner picked the Supernova called Shock wave (`S06`, with a drawn twin in `StarArt.supernova` for phones without shaders). A pixel asks only its nearest ray and spark, which makes it about 8 times cheaper than looping over all of them.
+- **0.14.0 (versionCode 57): the Quiet redesign, chosen by the owner.** This replaces every older note about page layout, cards, scenes and fonts.
+  - Fonts: Marcellus (names, numbers; one weight, no italic, no arrow sign) and Figtree (all else; `Paint.weigh` sets its weight on a canvas). Licences in `design/fonts`.
+  - Pages are built from `ui/components/Common.kt` (`Page`, `Section`, `Figure`, `LinkRow`, `Choice`, `AshButton`): no boxes, one hairline between parts, `Ui.ScreenPad` 24. `Ui` and `Sky` hold the colours, `Accent` follows the star.
+  - Home: the star with its whole ring, the steps, one line for the goal (tapping it is the only place to change the goal), three figures. Bottom bar: `ui/BottomBar.kt`, `NavIcons.kt`.
+  - Observatory: `ui/shrine/Lens.kt` (the eyepiece), `ShrineScreen.kt`, `ShrinePages.kt` (Menders, Honor, Vigils won). The figure of each vigil is `ShrineSky.figure`.
+  - Career moved from Profile to Stats.
+  - Saved pictures: `ui/profile/ShareCards.kt` draws three (Sheet, Place, Story), `CardsScreen.kt` is the page, `CardExport.kt` saves.
+  - Logo: Eclipse (`ic_launcher_*`, with a monochrome layer; `ic_stat_astride` for notifications).
+  - A star's form (mended or flawless) changes as soon as it is tapped, on Home too: `AppModel.wearForm`.
+  - `rememberArt` is keyed by its picture. Without the key the month chart showed the last animal in the new one's frame.
 - **0.13.4 (versionCode 56): gold dust, white beasts, new widget, rerolls.**
   - A mended star no longer has a gold thread. `StarShaders.dust` lays specks of gold dust that drift round the rim (in the plane of the disk for a black hole); `StarArt.mendDust` is the version for phones without shaders.
   - The month animals are new line drawings made of curves (`design/proposals/beasts_v3`), plain white with a faint glow. The star paths and zoom boxes in `StarChart.kt` were laid on the new outlines. The glow of the threads and stars in the chart is about half of what it was. The old `beast_*.png` fallbacks are gone.

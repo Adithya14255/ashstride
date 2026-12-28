@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.components
 
+import com.ashstride.app.ui.theme.Ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -169,8 +170,8 @@ class RingShaders private constructor(internal val ring: ShaderPaint, internal v
 fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, time: State<Float>, modifier: Modifier = Modifier) {
     // Wider than the box it stands in, right to the edges of the screen, so its glow is never cut off.
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.requiredSize(maxWidth + 40.dp, maxHeight)) {
-            drawShaderRing(shaders, star, fraction, goalFlash, front, time.value, minOf(size.width / 2f - 26.dp.toPx(), 172.dp.toPx()))
+        Canvas(Modifier.requiredSize(maxWidth + Ui.ScreenPad * 2, maxHeight)) {
+            drawShaderRing(shaders, star, fraction, goalFlash, front, time.value, minOf(size.width / 2f - 30.dp.toPx(), 176.dp.toPx()))
         }
     }
 }

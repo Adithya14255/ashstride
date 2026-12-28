@@ -53,7 +53,7 @@ import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.BadgeArt
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.SkyBody
-import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.flameColors
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.rememberShaderTime
@@ -62,7 +62,6 @@ import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.tierColor
 import com.ashstride.app.ui.theme.DisplaySerif
 import com.ashstride.app.ui.theme.Gold
-import com.ashstride.app.ui.theme.LINING
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import kotlin.math.PI
@@ -216,14 +215,13 @@ internal fun Modifier.rise(stage: StageClock, from: Float): Modifier = graphicsL
 /** The lines under a prize or a place, one after another; the name lights up letter by letter. */
 @Composable
 internal fun StageText(words: Lines, light: Color, stage: StageClock, from: Float) {
-    TrackedLabel(words.over, color = light, size = 12.sp, spacing = 3.sp, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from))
+    SmallLabel(words.over, color = light, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from))
     LitTitle(words.title, light, stage.part(from + 150f, from + 950f))
     if (words.sub.isNotEmpty()) SkyBody(words.sub, color = Ui.Text2, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from + 600f))
     if (words.prize != null) {
         Text(
             words.prize,
             fontFamily = DisplaySerif, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, color = Ui.Gold, textAlign = TextAlign.Center,
-            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = LINING),
             modifier = Modifier.rise(stage, from + 800f),
         )
     }
@@ -248,7 +246,6 @@ internal fun LitTitle(text: String, light: Color, x: Float) {
         fontSize = if (text.length > 22) 30.sp else 36.sp,
         lineHeight = if (text.length > 22) 36.sp else 42.sp,
         textAlign = TextAlign.Center,
-        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = LINING),
     )
 }
 

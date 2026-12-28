@@ -37,6 +37,8 @@ data class ShrineState(
     val past: List<PastWeek>,
     /** Challenge id -> share of your recent weeks it would have cleared (null when unknown). */
     val odds: Map<String, Double?> = emptyMap(),
+    /** Challenge id -> how far this week has already brought you, for every offer (it counts from Monday, picked or not). */
+    val soFar: Map<String, ChallengeProgress> = emptyMap(),
 ) {
     companion object {
         const val NONE = "NONE"
@@ -52,7 +54,7 @@ data class ShrineState(
             val cur = rows.firstOrNull { it.weekStart == ws.toString() }
             val offers = if (cur == null) emptyList() else ChallengeCodec.decode(cur.offersJson)
             val picked = offers.firstOrNull { it.id == cur?.picked }
-            val progress = if (picked == null) null else ShrineEngine.progressOf(picked, ledger, samples, zone)
+            val soFar = offers.associate { it.id to ShrineEngine.progressOf(it, ledger, samples, zone) }
             val past = rows
                 .filter { it.weekStart != ws.toString() }
                 .sortedByDescending { it.weekStart }
@@ -73,11 +75,12 @@ data class ShrineState(
                 status = status,
                 offers = offers,
                 picked = picked,
-                progress = progress,
+                progress = picked?.let { soFar[it.id] },
                 daysLeft = ShrineEngine.daysLeft(ws, today),
                 canPick = ShrineEngine.canPick(status, ws, today),
                 past = past,
                 odds = offers.associate { it.id to ChallengeOdds.historicalRate(it, ledger) },
+                soFar = soFar,
             )
         }
     }

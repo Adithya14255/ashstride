@@ -1,10 +1,5 @@
 package com.ashstride.app.ui.profile
 
-import com.ashstride.app.ui.components.DialogButton
-import com.ashstride.app.ui.components.AshDialog
-import com.ashstride.app.domain.Words
-import com.ashstride.app.ui.components.AshButton
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,10 +36,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import com.ashstride.app.ui.theme.DisplaySerif
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,29 +45,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.TitleEngine
-import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.SubScreen
+import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.BadgeArt
+import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.FlameShapes
-import com.ashstride.app.ui.components.SkyBody
-import com.ashstride.app.ui.components.SkySection
-import com.ashstride.app.ui.shrine.TrialSky
+import com.ashstride.app.ui.components.LinkRow
+import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.Pill
 import com.ashstride.app.ui.components.ScreenHeader
-import com.ashstride.app.ui.components.SectionTitle
-import com.ashstride.app.ui.components.StatRow
+import com.ashstride.app.ui.components.Section
+import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.TierEmblem
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.tierColor
 import com.ashstride.app.ui.theme.AshHigh
 import com.ashstride.app.ui.theme.Cinder
-import com.ashstride.app.ui.theme.Dim
+import com.ashstride.app.ui.theme.DisplaySerif
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Smoke
-import kotlinx.coroutines.Dispatchers
+import com.ashstride.app.ui.theme.Ui
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private fun avatarHash(name: String): Int = (name.hashCode().toLong() and 0x7fffffffL).toInt()
 
@@ -101,14 +94,14 @@ fun AvatarView(name: String, ring: Color, auraRank: Int, modifier: Modifier = Mo
         Text(
             name.firstOrNull()?.uppercase() ?: "W",
             style = MaterialTheme.typography.titleLarge.copy(
-                fontFamily = DisplaySerif, fontWeight = FontWeight.Bold, fontSize = (sz * 0.42f).sp, lineHeight = (sz * 0.46f).sp,
+                fontFamily = DisplaySerif, fontWeight = FontWeight.Normal, fontSize = (sz * 0.42f).sp, lineHeight = (sz * 0.46f).sp,
             ),
         )
     }
 }
 
 @Composable
-fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onOpen: (SubScreen) -> Unit) {
+fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (SubScreen) -> Unit) {
     val model = app.model
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -126,18 +119,12 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
     val wins by model.wins.collectAsStateWithLifecycle()
 
     var editName by remember { mutableStateOf(false) }
+    var pickTitle by remember { mutableStateOf(false) }
     var pickEmblem by remember { mutableStateOf(false) }
     var pickShowcase by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        ScreenHeader("Profile", goal, onGoalClick)
+    Page(contentPadding) {
+        ScreenHeader("Profile")
 
         val s = snap
         val cs = career
@@ -149,60 +136,21 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             val equippedEntry = badges.firstOrNull { it.key == equipped }
 
             // The trading card. Touch it and the light moves.
-            val placeIndex = ((journey?.reached?.size ?: 1) - 1).coerceAtLeast(0)
-            val cardData = CardData(
-                name = name,
-                title = title.name,
-                rankTitle = s.level.rankTitle,
-                tier = s.level.tier,
-                level = s.level.level,
-                xpInto = s.level.xpIntoLevel,
-                xpFor = s.level.xpForLevel,
-                totalXp = s.level.totalXp,
-                flame = chosenFlame ?: s.flame,
-                flameName = flameName(chosenFlame ?: s.flame),
-                streakTotal = s.streak.total,
-                streakPure = s.streak.pure,
-                streakBest = s.streak.bestTotal,
-                totalSteps = cs.totalSteps,
-                totalKm = cs.totalKm,
-                bestDay = ledger.maxOfOrNull { it.steps } ?: 0,
-                journeyPct = ((journey?.fraction ?: cs.journeyFraction) * 100f).toInt(),
-                chapter = journey?.chapter?.title ?: "",
-                trialsWon = cs.challengesWon,
-                legendaryWon = cs.legendaryWon,
-                mendersUsed = cs.mendersUsed,
-                badgesEarned = badges.size,
-                showcase = showcase.mapNotNull { k -> badges.firstOrNull { it.key == k } }
-                    .map { CardBadge(it.glyph, it.kind, it.rim, it.stitched) },
-                goal = goal,
-                daysWalked = ledger.size,
-                placeIndex = placeIndex,
-                placeName = model.story.waypoints[placeIndex].name,
-            )
+            val cardData = rememberCardData(app) ?: return@Page
             AshProfileSuite(cardData)
-            AshButton(
-                "Save card and stats as image",
-                onClick = {
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) { ProfileCard.save(context, cardData) }
-                        Toast.makeText(context, if (ok) "Saved to Pictures/Astride" else "Could not save the card", Toast.LENGTH_SHORT).show()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            AshButton("Share a card", onClick = { onOpen(SubScreen.CARDS) }, modifier = Modifier.fillMaxWidth())
 
-            SkySection("Traveller") {
+            Section("Traveller") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AvatarView(name, tc, s.level.immortalRank)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             name,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmall,
                             modifier = Modifier.clickable { editName = true },
                         )
-                        SkyBody("tap to rename", color = Sky.Muted)
+                        SkyBody("Tap to rename", color = Sky.Muted)
                         Spacer(Modifier.height(6.dp))
                         Pill(title.name, tc)
                         Spacer(Modifier.height(4.dp))
@@ -220,19 +168,10 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                         }
                     }
                 }
-                SkyBody("Tap the emblem to equip any badge you have earned.", maxLines = 2)
+                SkyBody("Tap the emblem to wear any badge you have earned.")
             }
 
-            SkySection("Vigil sky") {
-                TrialSky(wins.size)
-                Text(
-                    if (wins.isEmpty()) "Each vigil won adds a star." else "${Words.count(wins.size, "vigil")} won, one star for each.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Sky.Muted,
-                )
-            }
-
-            SkySection("Showcase") {
+            Section("Showcase") {
                 Row(Modifier.fillMaxWidth().clickable { pickShowcase = true }, horizontalArrangement = Arrangement.SpaceEvenly) {
                     for (i in 0 until 3) {
                         val e = badges.firstOrNull { it.key == showcase.getOrNull(i) }
@@ -248,45 +187,45 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
                 SkyBody("Tap to choose up to three badges.")
             }
 
-            SkySection("Titles") {
-                val all = TitleEngine.all(cs)
-                for (t in all) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = t.earned) { scope.launch { model.setProfileTitle(t.id) } }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(t.name, color = if (t.earned) MaterialTheme.colorScheme.onSurface else Smoke, style = MaterialTheme.typography.bodyLarge)
-                            Text(t.how, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (t.id == title.id) Pill("Worn", Gold) else if (!t.earned) Pill("Locked", Dim)
-                    }
-                }
-            }
-
-            SkySection("Career") {
-                StatRow("Lifetime steps", Fmt.n(cs.totalSteps))
-                StatRow("Distance", "${Fmt.n(Math.round(cs.totalKm))} km")
-                StatRow("Best streak", "${Fmt.n(cs.bestTotalStreak)} days (${Words.FLAWLESS.lowercase()} ${Fmt.n(cs.bestPureStreak)})")
-                StatRow("Vigils won", "${cs.challengesWon} (Legendary ${cs.legendaryWon})")
-                StatRow("Menders used", "${cs.mendersUsed}")
-                StatRow("Road travelled", "${(cs.journeyFraction * 100f).toInt()}%")
-                StatRow("Badges earned", "${badges.size}")
-            }
-
-            SkySection(null) {
-                ProfileLink("Star gallery & rank map  >", "Every star you have lit, the black hole forms, and every rank. Choose which star you wear.") { onOpen(SubScreen.TIERS) }
-                ProfileLink("Badges  >", "${badges.size} earned.") { onOpen(SubScreen.BADGES) }
-                ProfileLink("Stats  >", "Averages, months, records.") { onOpen(SubScreen.STATS) }
-                ProfileLink("Settings  >", "Goal, alerts, backup, sync guide.") { onOpen(SubScreen.SETTINGS) }
+            Column {
+                LinkRow("Title", title.name) { pickTitle = true }
+                LinkRow("Star gallery and ranks", "Every star you have lit, and which one you wear") { onOpen(SubScreen.TIERS) }
+                LinkRow("Badges", "${badges.size} earned") { onOpen(SubScreen.BADGES) }
+                LinkRow("Stats", "Averages, months and records") { onOpen(SubScreen.STATS) }
+                LinkRow("Settings", "Alerts, backup and syncing") { onOpen(SubScreen.SETTINGS) }
             }
         }
-        Spacer(Modifier.height(8.dp))
     }
 
+    val c = career
+    val lv = snap?.level
+    if (pickTitle && c != null && lv != null) {
+        val worn = TitleEngine.resolve(c, titleId).id
+        AshDialog(
+            onDismissRequest = { pickTitle = false },
+            title = "Your title",
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for (t in TitleEngine.all(c)) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = t.earned) { pickTitle = false; scope.launch { model.setProfileTitle(t.id) } }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t.name, color = if (t.earned) Ui.Text else Ui.Text3, style = MaterialTheme.typography.titleMedium)
+                                Text(t.how, style = MaterialTheme.typography.bodySmall, color = Ui.Text3)
+                            }
+                            if (t.id == worn) Pill("Worn", Ui.Gold) else if (!t.earned) Pill("Locked", Ui.Text3)
+                        }
+                    }
+                }
+            },
+            confirmButton = { DialogButton("Close", onClick = { pickTitle = false }, quiet = true) },
+        )
+    }
     if (editName) {
         var draft by remember { mutableStateOf(name) }
         AshDialog(
@@ -333,19 +272,6 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick:
             },
             onDismiss = { pickShowcase = false },
         )
-    }
-}
-
-@Composable
-private fun ProfileLink(title: String, sub: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-    ) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = Sky.Dust)
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = Sky.Muted)
     }
 }
 
@@ -399,5 +325,55 @@ private fun BadgePickerDialog(
         },
         confirmButton = { DialogButton("Done", onClick = { onDone(chosen) }) },
         dismissButton = { DialogButton("Cancel", onClick = onDismiss, quiet = true) },
+    )
+}
+
+/** Everything the cards show, gathered from the app. Null while the history is loading. */
+@Composable
+fun rememberCardData(app: AshstrideApp): CardData? {
+    val model = app.model
+    val snap by model.snapshot.collectAsStateWithLifecycle()
+    val chosenFlame by model.flame.collectAsStateWithLifecycle()
+    val career by model.career.collectAsStateWithLifecycle()
+    val journey by model.journey.collectAsStateWithLifecycle()
+    val name by model.profileName.collectAsStateWithLifecycle()
+    val titleId by model.profileTitleId.collectAsStateWithLifecycle()
+    val showcase by model.showcase.collectAsStateWithLifecycle()
+    val badges by model.badgeEntries.collectAsStateWithLifecycle()
+    val ledger by model.ledger.collectAsStateWithLifecycle()
+    val goal by model.goal.collectAsStateWithLifecycle()
+    val s = snap ?: return null
+    val cs = career ?: return null
+    val title = TitleEngine.resolve(cs, titleId)
+    val placeIndex = ((journey?.reached?.size ?: 1) - 1).coerceAtLeast(0)
+    return CardData(
+        name = name,
+        title = title.name,
+        rankTitle = s.level.rankTitle,
+        tier = s.level.tier,
+        level = s.level.level,
+        xpInto = s.level.xpIntoLevel,
+        xpFor = s.level.xpForLevel,
+        totalXp = s.level.totalXp,
+        flame = chosenFlame ?: s.flame,
+        flameName = flameName(chosenFlame ?: s.flame),
+        streakTotal = s.streak.total,
+        streakPure = s.streak.pure,
+        streakBest = s.streak.bestTotal,
+        totalSteps = cs.totalSteps,
+        totalKm = cs.totalKm,
+        bestDay = ledger.maxOfOrNull { it.steps } ?: 0,
+        journeyPct = ((journey?.fraction ?: cs.journeyFraction) * 100f).toInt(),
+        chapter = journey?.chapter?.title ?: "",
+        trialsWon = cs.challengesWon,
+        legendaryWon = cs.legendaryWon,
+        mendersUsed = cs.mendersUsed,
+        badgesEarned = badges.size,
+        showcase = showcase.mapNotNull { k -> badges.firstOrNull { it.key == k } }
+            .map { CardBadge(it.glyph, it.kind, it.rim, it.stitched) },
+        goal = goal,
+        daysWalked = ledger.size,
+        placeIndex = placeIndex,
+        placeName = model.story.waypoints[placeIndex].name,
     )
 }

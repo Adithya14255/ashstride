@@ -76,7 +76,7 @@ object NotificationEngine {
         }
         val pending = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_stat_flame)
+            .setSmallIcon(R.drawable.ic_stat_astride)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

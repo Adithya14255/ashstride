@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +59,7 @@ private val SPECKS: List<Speck> = run {
 }
 
 /**
- * The page behind every screen: a midnight gradient with a faint starfield that twinkles very slowly. With animations
+ * The page behind every screen: a dark sky, a little lighter behind its middle, with a faint starfield that twinkles very slowly. With animations
  * switched off in the system the stars stay still.
  */
 @Composable
@@ -71,7 +73,16 @@ fun StarfieldBackground(modifier: Modifier = Modifier) {
         label = "twinkleClock",
     )
     Canvas(modifier) {
-        drawRect(Brush.verticalGradient(listOf(Sky.Zenith, Sky.Mid, Sky.Horizon)))
+        // A soft glow behind the middle of the page, wider than the screen and fading into the dark above and below.
+        val middle = Offset(size.width / 2f, size.height * 0.42f)
+        val reach = size.height * 0.60f
+        drawRect(Sky.Zenith)
+        scale(size.width * 1.2f / reach, 1f, middle) {
+            drawRect(
+                Brush.radialGradient(0f to Sky.Horizon, 0.48f to Sky.Mid, 1f to Sky.Zenith, center = middle, radius = reach),
+                topLeft = Offset(middle.x - reach, middle.y - reach), size = Size(2f * reach, 2f * reach),
+            )
+        }
         val t = if (reduce) 0f else clock.value
         for (s in SPECKS) {
             val wave = 0.7f + 0.3f * sin(2.0 * PI * (t + s.phase)).toFloat()

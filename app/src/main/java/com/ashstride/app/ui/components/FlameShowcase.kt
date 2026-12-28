@@ -1,6 +1,5 @@
 package com.ashstride.app.ui.components
 
-import com.ashstride.app.domain.Words
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -48,11 +47,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.theme.DisplaySerif
 import com.ashstride.app.ui.theme.Ui
 import kotlin.math.PI
 import kotlin.math.cos
@@ -77,12 +75,18 @@ fun FlameShowcase(
     wearing: Pair<Int, Boolean>? = null,
     /** The longest run without a Mender, which decides whether this star's flawless form is theirs. */
     bestPure: Int = 0,
+    /** Changes the form of the star that is worn now. Given wherever [info] is, or may be, that star. */
+    onForm: ((pure: Boolean) -> Unit)? = null,
+    /** The running streak has been mended, so the plain form of the star is the mended one. */
+    mended: Boolean = info.hasMendSeam,
 ) {
     val pureOwned = FlameEngine.isPureUnlocked(info.star, bestPure)
     var showPure by remember(info.star) { mutableStateOf(info.pure && pureOwned) }
     val shownPure = showPure && pureOwned
-    val seam = info.hasMendSeam && !shownPure
-    val form = info.copy(pure = shownPure, hasMendSeam = seam)
+    val seam = mended && !shownPure
+    val worn = onForm != null && (wearing == null || wearing.first == info.star)
+    fun form(pure: Boolean) { showPure = pure; if (worn) onForm?.invoke(pure) }
+    val drawn = info.copy(pure = shownPure, hasMendSeam = seam)
     val inUse = wearing != null && wearing == (info.star to shownPure)
     val pal = crystalPalette(info)
     val style = flameStyle(info)
@@ -168,7 +172,7 @@ fun FlameShowcase(
             ) {
                 Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
                     FlameView(
-                        form,
+                        drawn,
                         Modifier
                             .fillMaxWidth(0.86f)
                             .aspectRatio(1f)
@@ -176,10 +180,10 @@ fun FlameShowcase(
                         halo = true,
                     )
                 }
-                TrackedLabel(flameTierLabel(info) + if (shownPure) " · ${Words.FLAWLESS.uppercase()}" else "", color = if (shownPure) Color.White else Ui.Gold, size = 12.sp, spacing = 2.4.sp, textAlign = TextAlign.Center)
+                SmallLabel(flameTierLabel(info) + if (shownPure) " · ${Words.FLAWLESS}" else "", color = if (shownPure) Color.White else Ui.Gold, textAlign = TextAlign.Center)
                 Text(
                     flameName(info),
-                    style = MaterialTheme.typography.headlineLarge.copy(fontFamily = DisplaySerif),
+                    style = MaterialTheme.typography.displaySmall,
                     color = tint,
                     textAlign = TextAlign.Center,
                 )
@@ -197,8 +201,8 @@ fun FlameShowcase(
                 if (unlocked || pureOwned) {
                     Spacer(Modifier.height(2.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FormChip("Standard", selected = !shownPure, enabled = true, tint = tint) { showPure = false }
-                        FormChip(Words.FLAWLESS, selected = shownPure, enabled = pureOwned, tint = Color.White) { showPure = true }
+                        FormChip(if (mended) "Mended" else "Standard", selected = !shownPure, enabled = true, tint = tint) { form(false) }
+                        FormChip(Words.FLAWLESS, selected = shownPure, enabled = pureOwned, tint = Color.White) { form(true) }
                     }
                     if (pureOwned) {
                         if (shownPure) {
@@ -226,7 +230,7 @@ fun FlameShowcase(
                 if (next != null) {
                     val from = FlameEngine.starUnlockDay(maxOf(0, next.first - 1))
                     val to = FlameEngine.starUnlockDay(next.first)
-                    SoftBar(((total - from).toFloat() / (to - from).toFloat()).coerceIn(0f, 1f), color = tint)
+                    HairBar(((total - from).toFloat() / (to - from).toFloat()).coerceIn(0f, 1f), color = tint)
                     Text("${Words.count(next.second, "day")} to ${STAR_NAMES[next.first]}", style = MaterialTheme.typography.bodySmall, color = pal.light)
                 } else {
                     Text("Every star is unlocked. The cycle goes round again.", style = MaterialTheme.typography.bodySmall, color = pal.light)
@@ -252,7 +256,7 @@ fun FlameShowcase(
                     AshGhostButton("Star gallery", onOpenTierMap)
                     AshGhostButton("Close", onDismiss)
                 }
-                Text("Tap the star", style = MaterialTheme.typography.labelSmall, color = pal.light)
+                Text("Tap the star for a burst of light", style = MaterialTheme.typography.bodySmall, color = pal.light)
                 Spacer(Modifier.height(24.dp))
             }
         }

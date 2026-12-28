@@ -5,69 +5,68 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.provider.MediaStore
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.components.NewArt
+import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
 import com.ashstride.app.ui.components.chipPicture
-import com.ashstride.app.ui.components.drawShaderStar
+import com.ashstride.app.ui.theme.AppFonts
+import com.ashstride.app.ui.widget.WidgetFacts
+import com.ashstride.app.ui.widget.drawWidgetStar
+import com.ashstride.app.ui.widget.drawWidgetStarPlain
 
-/** Saves card and stat sheet side by side as one PNG in Pictures/Astride. Nothing leaves the device unless you share it. */
-object ProfileCard {
-    private const val PX_W = 3072
-    private const val PX_H = 1728
+/** Paints the cards and saves them as PNG in Pictures/Astride. Nothing leaves the phone unless you share it. */
+object CardExport {
+    /** A saved card is this many times the size it is designed in. */
+    private const val SCALE = 2
 
-    /** The star of the card is painted once at this size. */
-    private const val STAR_PX = 1080
+    fun render(context: Context, card: ShareCardData, which: ShareCard, width: Int): ImageBitmap {
+        val f = card.facts
+        val pictures = SharePictures(
+            star = starPicture(card.star, 2 * STAR_W, 2 * STAR_H),
+            place = if (which == ShareCard.PLACE) NewArt.load(context, NewArt.place(f.placeIndex), width) else null,
+            rank = NewArt.load(context, f.rankArt, 256),
+            badges = f.badges.map { NewArt.load(context, it.art, 256) },
+            months = f.months.map { NewArt.load(context, it.art, 256) },
+        )
+        val height = width * which.h / which.w
+        val image = ImageBitmap(width, height)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(width.toFloat(), height.toFloat())) {
+            drawShareCard(which, f, pictures, AppFonts.display(context), AppFonts.label(context))
+        }
+        return image
+    }
 
     /**
-     * The star of [info] as a picture. The programs that draw the new stars run only on the graphics chip, and the sheet itself is
-     * painted without it, so the star is drawn there first and copied. Null on phones that cannot; the card then uses the drawn star.
+     * The star in its ring. The programs that draw both run only on the graphics chip and a card is painted without it, so they are
+     * drawn there first and copied. Phones that cannot do that get the drawn star.
      */
-    private fun starPicture(info: FlameInfo): ImageBitmap? {
-        val shader = ShaderPaint.compile(StarShaders.star(info.star)) ?: return null
-        return chipPicture(STAR_PX, STAR_PX) { drawShaderStar(shader, info, 7f) }
-    }
-
-    private fun paint(canvas: ComposeCanvas, w: Int, h: Int, draw: DrawScope.() -> Unit) =
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(w.toFloat(), h.toFloat()), draw)
-
-    fun render(context: Context, d: CardData): Bitmap {
-        val displayTf = CardFonts.display(context)
-        val labelTf = CardFonts.label(context)
-        val star = starPicture(d.flame)
-        val scene = CardScene(NewArt.load(context, NewArt.place(d.placeIndex), PX_W / 2), d.placeIndex, star?.let { s -> { drawCardStar(s) } })
-        val medals = d.showcase.map { NewArt.load(context, it.art, 384) }
-        val image = ImageBitmap(PX_W, PX_H)
-        paint(ComposeCanvas(image), PX_W, PX_H) {
-            drawSheet(d, displayTf, labelTf, cardTiltX = 0.35f, cardTiltY = -0.18f, cardAnimT = 0.41f, panelT = 0.45f, scene = scene, medals = medals)
+    private fun starPicture(f: WidgetFacts, w: Int, h: Int): ImageBitmap {
+        val shader = ShaderPaint.compile(StarShaders.star(f.flame.star))
+        val ring = RingShaders.compile()
+        if (shader != null && ring != null) chipPicture(w, h) { drawWidgetStar(shader, ring, f) }?.let { return it }
+        return ImageBitmap(w, h).also {
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(w.toFloat(), h.toFloat())) { drawWidgetStarPlain(f) }
         }
-        return image.asAndroidBitmap()
     }
 
-    fun save(context: Context, d: CardData): Boolean {
+    fun save(context: Context, card: ShareCardData, which: ShareCard): Boolean {
         return try {
-            val bmp = render(context, d)
+            val picture = render(context, card, which, which.w * SCALE).asAndroidBitmap()
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "ashstride_card_" + System.currentTimeMillis() + ".png")
+                put(MediaStore.Images.Media.DISPLAY_NAME, "astride_${which.name.lowercase(java.util.Locale.ROOT)}_${System.currentTimeMillis()}.png")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Astride")
             }
             val resolver = context.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            if (uri == null) {
-                false
-            } else {
-                resolver.openOutputStream(uri)?.use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
-                true
-            }
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+            resolver.openOutputStream(uri)?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
         } catch (e: Exception) {
             false
         }

@@ -38,7 +38,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyLore
-import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.journey.PlaceFrame
@@ -115,7 +115,7 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 SerifNumber("${Fmt.n(Math.round(c.fromKm + (c.waypoint.km - c.fromKm) * walked))} km", 44.sp)
-                TrackedLabel("On the road", color = Sky.Dust, size = 11.sp, spacing = 3.sp)
+                SmallLabel("On the road", color = Sky.Dust)
             }
         }
         Column(
@@ -129,11 +129,10 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val from = ARRIVE + 1100f
-            TrackedLabel("You have arrived", color = Sky.Dust, size = 12.sp, spacing = 3.sp, modifier = Modifier.rise(stage, from))
+            SmallLabel("You have arrived", color = Sky.Dust, modifier = Modifier.rise(stage, from))
             LitTitle(c.waypoint.name, Sky.Dust, stage.part(from + 150f, from + 950f))
-            TrackedLabel(
-                "${c.chapterTitle} · ${Fmt.n(Math.round(c.waypoint.km))} km",
-                size = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from + 650f),
+            SmallLabel(
+                "${c.chapterTitle} · ${Fmt.n(Math.round(c.waypoint.km))} km", textAlign = TextAlign.Center, modifier = Modifier.rise(stage, from + 650f),
             )
             if (c.waypoint.text.isNotEmpty()) SkyLore(c.waypoint.text, textAlign = TextAlign.Center, maxLines = 8, modifier = Modifier.rise(stage, from + 850f))
         }

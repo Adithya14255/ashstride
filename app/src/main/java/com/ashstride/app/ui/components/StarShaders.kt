@@ -232,7 +232,8 @@ float4 main(float2 xy) {
   if (w > .0001) {
     float ha = w * TAU - 3.14159265; float2 tn = normalize(float2(-rx * sin(ha), ry * cos(ha))); float k = -dot(q - float2(rx * cos(ha), ry * sin(ha)), tn) / px;
     float b0 = w - turn; float b1 = laps > .5 && b0 < -.1 ? b0 + 1. : b0; float at = mix(smoothstep(-6., 34., k) * smoothstep(-.10, -.03, b1), 1., smoothstep(.06, .16, b1)); float tl = exp(-max(b1, 0.) * 2.4) * (1. - smoothstep(.74, .90, b1)) * at;
-    float breath = exp(-abs(dist) / (9. * zoom)) * .20 + exp(-abs(dist) / (24. * zoom)) * .05; float st = laps > .5 ? 1. : at * smoothstep(0., .055 + abs(dist) * .002, turn); c += uTint * breath * (.6 + 1.8 * tl) * st * mix(.55, 1.15, depth);
+    float breath = exp(-abs(dist) / (9. * zoom)) * .20 + exp(-abs(dist) / (24. * zoom)) * .05; float st = laps > .5 ? 1. : at * smoothstep(0., .055 + abs(dist) * .002, turn); breath *= sq(max(0., 1. - sq(dist / 28.)));   // the glow is gone before the edge of the picture
+    c += uTint * breath * (.6 + 1.8 * tl) * st * mix(.55, 1.15, depth);
   }
   if (lit > .01) {
     float2 round_ = float2(cos(th), sin(th)); float start = laps > .5 ? 1. : smoothstep(0., .055, turn);   // the first lap draws itself out of nothing

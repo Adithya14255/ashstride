@@ -3,17 +3,12 @@ package com.ashstride.app.ui.stats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,36 +20,32 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.BackHeader
-import com.ashstride.app.ui.components.SkySection
+import com.ashstride.app.ui.components.Page
+import com.ashstride.app.ui.components.Section
 import com.ashstride.app.ui.components.StatRow
 import com.ashstride.app.ui.theme.Sky
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onBack: () -> Unit) {
+fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val model = app.model
     val stats by model.stats.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
+    val career by model.career.collectAsStateWithLifecycle()
+    val badges by model.badgeEntries.collectAsStateWithLifecycle()
     val dayFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
     val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        BackHeader("Stats", goal, onGoalClick, onBack)
+    Page(contentPadding) {
+        BackHeader("Stats", onBack)
         val s = stats
         if (s == null) {
             Text("Loading your history...", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            SkySection("Lifetime") {
+            Section("Lifetime") {
                 StatRow("Steps", Fmt.n(s.totalSteps))
                 StatRow("Distance", "${Fmt.n(Math.round(s.totalKm))} km")
                 StatRow("Days tracked", Fmt.n(s.days))
@@ -62,14 +53,23 @@ fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: (
                 StatRow("Average per day", Fmt.n(s.averageSteps))
             }
 
-            SkySection("Average by day of week") {
+            career?.let { c ->
+                Section("Career") {
+                    StatRow("Best streak", Fmt.n(c.bestTotalStreak), note = "${Words.FLAWLESS.lowercase()} ${Fmt.n(c.bestPureStreak)}")
+                    StatRow("Vigils won", "${c.challengesWon}", note = "${c.legendaryWon} of them Legendary")
+                    StatRow("Menders used", "${c.mendersUsed}")
+                    StatRow("Badges earned", "${badges.size}")
+                }
+            }
+
+            Section("Average by day of week") {
                 BarChart(
                     values = s.dayOfWeekAverage.map { it.toLong() },
                     labels = listOf("M", "T", "W", "T", "F", "S", "S"),
                 )
             }
 
-            SkySection("Last 12 months") {
+            Section("Last 12 months") {
                 BarChart(
                     values = s.monthly.map { it.steps },
                     labels = s.monthly.map { it.month.month.name.take(1) },
@@ -80,15 +80,15 @@ fun StatsScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: (
                 }
             }
 
-            SkySection("Records") {
+            Section("Records") {
                 val bd = s.bestDay
-                if (bd != null) StatRow("Best day", "${Fmt.n(bd.steps)}  (${dayFmt.format(bd.date)})")
+                if (bd != null) StatRow("Best day", "${Fmt.n(bd.steps)}", note = "${dayFmt.format(bd.date)}")
                 val bw = s.bestWeek
-                if (bw != null) StatRow("Best week", "${Fmt.n(bw.steps)}  (from ${dayFmt.format(bw.start)})")
+                if (bw != null) StatRow("Best week", "${Fmt.n(bw.steps)}", note = "from ${dayFmt.format(bw.start)}")
                 val bm = s.bestMonth
-                if (bm != null) StatRow("Best month", "${Fmt.n(bm.steps)}  (${monthFmt.format(bm.month)})")
+                if (bm != null) StatRow("Best month", "${Fmt.n(bm.steps)}", note = "${monthFmt.format(bm.month)}")
                 val ld = s.longestDay
-                if (ld != null) StatRow("Longest walk", "${Fmt.km(ld.distanceKm)}  (${dayFmt.format(ld.date)})")
+                if (ld != null) StatRow("Longest walk", "${Fmt.km(ld.distanceKm)}", note = "${dayFmt.format(ld.date)}")
             }
         }
     }

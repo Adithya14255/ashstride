@@ -72,11 +72,46 @@ class ShrineSkyTest {
         assertEquals(TrialMark.EMPTY, ShrineSky.markOf(WeekStatus.ACTIVE))
     }
 
+    private fun everyFigure(): List<Challenge> =
+        ChallengeType.values().filter { it != ChallengeType.DAYS_ABOVE }.map { card(it, steps = 1_000, km = 5.0) } +
+            (1..7).map { card(ChallengeType.DAYS_ABOVE, steps = 1_000, days = it) }
+
     @Test
-    fun sevenChaptersMapToSevenScenes() {
-        assertEquals((0..6).toList(), (1..7).map { ShrineSky.sceneIndex("c$it") })
-        assertEquals(0, ShrineSky.sceneIndex("nonsense"))
-        assertEquals(6, ShrineSky.sceneIndex("c9"))
+    fun aFigureStaysInsideItsRoundAndItsStarsKeepApart() {
+        for (c in everyFigure()) {
+            val stars = ShrineSky.figure(c)
+            for ((x, y) in stars) assertTrue("${c.type} $x $y", x * x + y * y <= 0.85f * 0.85f)
+            for (i in stars.indices) for (j in 0 until i) {
+                val d = Math.hypot((stars[i].first - stars[j].first).toDouble(), (stars[i].second - stars[j].second).toDouble())
+                assertTrue("${c.type} $i $j $d", d > 0.15)
+            }
+        }
+    }
+
+    @Test
+    fun aFigureHasAStarForEveryStepOfItsPlan() {
+        for (c in everyFigure()) {
+            val plan = ShrineSky.plan(c, null)
+            if (plan.shape != TrialShape.PEAK) assertEquals("${c.type}", plan.total, ShrineSky.figure(c).size)
+        }
+    }
+
+    @Test
+    fun theLinesOfAFigureReachEveryStar() {
+        for (c in everyFigure()) {
+            val n = ShrineSky.figure(c).size
+            val reached = hashSetOf(0)
+            repeat(n) { for ((a, b) in ShrineSky.lines(c)) { if (a in reached) reached += b; if (b in reached) reached += a } }
+            assertEquals("${c.type}", (0 until n).toSet(), reached)
+            assertTrue("${c.type}", ShrineSky.chief(c) in -1 until n)
+        }
+    }
+
+    @Test
+    fun theSummitOfTheOneGreatDayIsItsHighestStar() {
+        val c = card(ChallengeType.SINGLE_DAY_PEAK, steps = 30_000)
+        val stars = ShrineSky.figure(c)
+        assertEquals(stars.indices.minByOrNull { stars[it].second }, ShrineSky.chief(c))
     }
 
     @Test

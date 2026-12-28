@@ -7,7 +7,9 @@ import android.os.Build
 import android.util.LruCache
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
@@ -54,10 +56,20 @@ object NewArt {
 @Composable
 fun rememberArt(path: String, width: Int): ImageBitmap? {
     val context = LocalContext.current.applicationContext
-    val picture by produceState(NewArt.cached(path, width), path, width) {
-        value = NewArt.cached(path, width) ?: withContext(Dispatchers.IO) { NewArt.load(context, path, width) }
+    // Keyed: without it the state would go on showing the picture before this one until the new one has been read.
+    return key(path, width) {
+        val picture by produceState(NewArt.cached(path, width)) {
+            if (value == null) value = withContext(Dispatchers.IO) { NewArt.load(context, path, width) }
+        }
+        picture
     }
-    return picture
+}
+
+/** Reads pictures that are likely to be wanted next, so that they are there at once. */
+@Composable
+fun PreloadArt(paths: List<String>, width: Int) {
+    val context = LocalContext.current.applicationContext
+    LaunchedEffect(paths, width) { withContext(Dispatchers.IO) { for (p in paths) NewArt.load(context, p, width) } }
 }
 
 /** A shader program with its inputs. Only on Android 13 and newer: [compile] gives null anywhere else. */

@@ -33,7 +33,7 @@ import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StarState
 import com.ashstride.app.domain.StreakEngine
-import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.theme.Sky
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -69,10 +69,8 @@ fun MonthCalendar(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth()) {
             for (d in DayOfWeek.values()) {
-                TrackedLabel(
-                    d.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                    size = 10.sp,
-                    spacing = 1.sp,
+                SmallLabel(
+                    d.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -130,7 +128,7 @@ private fun Legend(modifier: Modifier) {
                         )
                     }
                 }
-                Text(label, color = Sky.Muted, fontSize = 11.sp)
+                Text(label, color = Sky.Muted, fontSize = 12.sp)
             }
         }
     }
@@ -187,7 +185,7 @@ private fun DayCell(date: LocalDate, state: StarState, isToday: Boolean, mendabl
                 state == StarState.PENDING -> Sky.Fire
                 else -> Sky.Muted
             },
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = if (state == StarState.MET || state == StarState.MENDED) FontWeight.SemiBold else FontWeight.Normal,
         )
     }

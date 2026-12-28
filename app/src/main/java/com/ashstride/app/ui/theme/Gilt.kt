@@ -92,7 +92,7 @@ fun Modifier.giltBorder(shape: Shape, width: Dp = 1.5.dp, alpha: Float = 0.85f):
  * Every text colour here is at least 4.5:1 on the night colours.
  */
 object Sky {
-    /** Top, middle and bottom of the page gradient. */
+    /** The dark of the page, the middle of its glow and the brightest part of it. */
     val Zenith: Color get() = Ui.BgBottom
     val Mid: Color get() = Ui.BgMid
     val Horizon: Color get() = Ui.BgTop

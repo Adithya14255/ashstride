@@ -95,13 +95,13 @@ fun DrawScope.drawWidgetFace(f: WidgetFacts, display: Typeface?, label: Typeface
         val x = plan.artW + size.height * 0.04f
         val room = size.width - x - size.height * 0.12f
         val mid = size.height * 0.50f
-        text(Fmt.n(f.steps), x, mid, plan.number, Sky.Bright, display, 500, Paint.Align.LEFT, room)
+        text(Fmt.n(f.steps), x, mid, plan.number, Sky.Bright, display, 0, Paint.Align.LEFT, room)
         text("$goal steps".takeIf { !met } ?: goal, x, mid + plan.number * 0.52f, plan.number * 0.33f, Sky.Silver, label, 400, Paint.Align.LEFT, room)
         text("$days in a row", x, mid + plan.number * 1.02f, plan.number * 0.33f, starPalette(f.flame.star).light, label, 500, Paint.Align.LEFT, room)
     } else {
         val x = size.width / 2f
         val y = plan.artH + plan.number * 0.62f
-        text(Fmt.n(f.steps), x, y, plan.number, Sky.Bright, display, 500, Paint.Align.CENTER, size.width * 0.86f)
+        text(Fmt.n(f.steps), x, y, plan.number, Sky.Bright, display, 0, Paint.Align.CENTER, size.width * 0.86f)
         text("$goal  \u00B7  $days", x, y + plan.number * 0.66f, (plan.number * 0.42f).coerceIn(10.dp.toPx(), 15.dp.toPx()), Sky.Silver, label, 400, Paint.Align.CENTER, size.width * 0.86f)
     }
 }
@@ -109,8 +109,7 @@ fun DrawScope.drawWidgetFace(f: WidgetFacts, display: Typeface?, label: Typeface
 private fun DrawScope.text(s: String, x: Float, y: Float, px: Float, color: Color, face: Typeface?, weight: Int, align: Paint.Align, room: Float) = drawIntoCanvas { c ->
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     p.typeface = face
-    p.weigh(weight)
-    p.fontFeatureSettings = "lnum"
+    if (weight > 0) p.weigh(weight)
     p.color = color.toArgb()
     p.textAlign = align
     p.textSize = px

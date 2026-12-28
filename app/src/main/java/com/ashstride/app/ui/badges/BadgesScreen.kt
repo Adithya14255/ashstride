@@ -1,7 +1,5 @@
 package com.ashstride.app.ui.badges
 
-import com.ashstride.app.ui.components.DialogButton
-import com.ashstride.app.ui.components.AshDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,15 +28,17 @@ import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
-import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeKey
+import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeRim
 import com.ashstride.app.domain.BadgeVariant
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.BadgeArt
+import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.theme.Sky
-import com.ashstride.app.ui.theme.Smoke
+import com.ashstride.app.ui.theme.Ui
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -49,11 +49,10 @@ private sealed interface Row2 {
 }
 
 @Composable
-fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onBack: () -> Unit) {
+fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val model = app.model
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val stats by model.stats.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
     val entries by model.badgeEntries.collectAsStateWithLifecycle()
     val feats by model.feats.collectAsStateWithLifecycle()
     val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
@@ -104,18 +103,18 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 20.dp + contentPadding.calculateLeftPadding(LayoutDirection.Ltr),
-            end = 20.dp,
+            start = Ui.ScreenPad + contentPadding.calculateLeftPadding(LayoutDirection.Ltr),
+            end = Ui.ScreenPad,
             top = 12.dp + contentPadding.calculateTopPadding(),
             bottom = 12.dp + contentPadding.calculateBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { BackHeader("Badges", goal, onGoalClick, onBack) }
+        item { BackHeader("Badges", onBack) }
         if (s == null) item { Text("Loading your history...", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(rows) { r ->
             when (r) {
-                is Row2.Header -> Text(r.text, style = MaterialTheme.typography.titleMedium, color = Sky.Bright, modifier = Modifier.padding(top = 8.dp))
+                is Row2.Header -> Text(r.text, style = MaterialTheme.typography.titleLarge, color = Ui.Text, modifier = Modifier.padding(top = 10.dp))
                 is Row2.Earned -> {
                     val e = r.entry
                     Row(
@@ -141,7 +140,7 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     BadgeArt(r.kind, BadgeRim.BRONZE, r.glyph, stitched = false, locked = true, badgeSize = 72.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.fillMaxWidth()) {
-                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = Smoke)
+                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = Ui.Text3)
                         Text(r.sub, style = MaterialTheme.typography.bodySmall, color = Sky.Muted)
                     }
                 }
@@ -158,7 +157,7 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${shown.variantLabel} badge, earned ${dateFmt.format(shown.date)}.")
                     Text(
-                        if (shown.kind == BadgeKind.FEAT) "+${Fmt.n(shown.honor)} honor so far. Honor buys Mender Shards at the observatory." else "+${Fmt.n(shown.xp)} XP",
+                        if (shown.kind == BadgeKind.FEAT) "+${Fmt.n(shown.honor)} honor so far. Honor buys Mender shards in the Observatory." else "+${Fmt.n(shown.xp)} XP",
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     Text(

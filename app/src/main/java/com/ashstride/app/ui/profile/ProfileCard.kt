@@ -1,6 +1,5 @@
 package com.ashstride.app.ui.profile
 
-import com.ashstride.app.domain.Words
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -32,11 +31,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -54,36 +53,35 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
-import com.ashstride.app.ui.theme.Sky
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.ashstride.app.ui.components.NewArt
-import com.ashstride.app.ui.components.inkOf
-import com.ashstride.app.ui.components.medalName
-import com.ashstride.app.ui.components.drawShaderStar
-import com.ashstride.app.ui.components.rememberArt
-import com.ashstride.app.ui.components.rememberShaderTime
-import com.ashstride.app.ui.components.rememberStarShader
-import com.ashstride.app.ui.journey.PlaceFrame
+import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeRim
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.FlameShapes
 import com.ashstride.app.ui.components.CrystalPalette
+import com.ashstride.app.ui.components.FlameShapes
+import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.crystalPalette
+import com.ashstride.app.ui.components.drawShaderStar
 import com.ashstride.app.ui.components.drawStar
 import com.ashstride.app.ui.components.flameTierLabel
+import com.ashstride.app.ui.components.inkOf
+import com.ashstride.app.ui.components.medalName
+import com.ashstride.app.ui.components.rememberArt
+import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.components.rememberStarShader
 import com.ashstride.app.ui.components.rimColor
+import com.ashstride.app.ui.journey.PlaceFrame
 import com.ashstride.app.ui.theme.Gilt
+import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.theme.weigh
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -131,7 +129,7 @@ data class CardData(
 class CardScene(val picture: ImageBitmap?, val index: Int, val star: (DrawScope.() -> Unit)?)
 
 /** The picture of a place over the area [l], [t], [w], [h], held so that its lantern is near the middle. */
-private fun DrawScope.drawPlace(scene: CardScene, l: Float, t: Float, w: Float, h: Float) {
+internal fun DrawScope.drawPlace(scene: CardScene, l: Float, t: Float, w: Float, h: Float) {
     val picture = scene.picture ?: return
     val f = PlaceFrame(Size(w, h), scene.index)
     clipRect(l, t, l + w, t + h) {
@@ -141,11 +139,6 @@ private fun DrawScope.drawPlace(scene: CardScene, l: Float, t: Float, w: Float, 
             filterQuality = FilterQuality.High,
         )
     }
-}
-
-/** A star that was painted beforehand. */
-internal fun DrawScope.drawCardStar(star: ImageBitmap) {
-    drawImage(star, srcSize = IntSize(star.width, star.height), dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
 }
 
 /** Design size of the card face; every coordinate below is in these units and scales with the canvas. */
@@ -198,7 +191,6 @@ private fun DrawScope.txt(
     color: Color,
     bold: Boolean = false,
     serif: Boolean = true,
-    italic: Boolean = false,
     align: Paint.Align = Paint.Align.LEFT,
     maxW: Float = 0f,
     spacing: Float = 0f,
@@ -208,14 +200,8 @@ private fun DrawScope.txt(
     var drawn = 0f
     drawIntoCanvas { c ->
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val style = if (bold && italic) Typeface.BOLD_ITALIC else if (bold) Typeface.BOLD else if (italic) Typeface.ITALIC else Typeface.NORMAL
-        val base = when {
-            serif && displayTf != null -> Typeface.create(displayTf, style)
-            !serif && labelTf != null -> Typeface.create(labelTf, style)
-            else -> Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, style)
-        }
-        p.typeface = base
-        p.fontFeatureSettings = "lnum"
+        p.typeface = if (serif) displayTf else labelTf
+        if (!serif) p.weigh(if (bold) 600 else 400)
         p.textSize = size
         p.letterSpacing = spacing
         p.color = color.toArgb()
@@ -472,20 +458,6 @@ private fun DrawScope.roadIllustration(l: Float, r: Float, y: Float, u: Float, j
     drawPath(FlameShapes.silhouetteIn(l + (r - l) * frac - 6f * u, y - 20f * u, 12f * u, 16f * u), Sky.Fire.copy(alpha = 0.9f))
 }
 
-/** Star chart + export backdrop behind the card and panel on the saved PNG. */
-private fun DrawScope.exportBackdrop(w: Float, h: Float, u: Float) {
-    drawRect(Brush.radialGradient(listOf(Sky.Mid, Sky.Zenith, Color.Black), center = Offset(w * 0.38f, h * 0.45f), radius = w * 0.85f), Offset.Zero, Size(w, h))
-    for (i in 0 until 90) {
-        val x = ((i * 7919) % 1000) / 1000f * w
-        val y = ((i * 104729) % 1000) / 1000f * h
-        drawCircle(Sky.Bright.copy(alpha = 0.06f + 0.14f * ((i % 7) / 7f)), 0.8f * u + (i % 3) * 0.5f * u, Offset(x, y))
-    }
-    val band = Path()
-    band.moveTo(w * 0.08f, h * 0.72f)
-    band.cubicTo(w * 0.35f, h * 0.55f, w * 0.55f, h * 0.78f, w * 0.92f, h * 0.62f)
-    drawPath(band, Sky.DustLine.copy(alpha = 0.2f), style = Stroke(1.5f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * u, 14f * u))))
-}
-
 // ---------------------------------------------------------------------------------------------------------
 // The card face
 // ---------------------------------------------------------------------------------------------------------
@@ -582,7 +554,7 @@ fun DrawScope.drawCardFace(
     val np = plate(plateL, 62f * u, plateR, 176f * u, 56f * u)
     drawPath(np, Brush.verticalGradient(listOf(Gilt.NightLift, Gilt.Night), startY = 62f * u, endY = 176f * u))
     drawPath(np, metal(shift, plateL, 62f * u, plateR, 176f * u), style = Stroke(5f * u, join = StrokeJoin.Round))
-    txt(d.name, w / 2f, 140f * u, 78f * u, Gilt.Cream, bold = true, align = Paint.Align.CENTER, maxW = 620f * u, spacing = 0.05f, displayTf = displayTf)
+    txt(d.name, w / 2f, 142f * u, 84f * u, Gilt.Cream, align = Paint.Align.CENTER, maxW = 620f * u, displayTf = displayTf)
     sparkle(w / 2f, 100f * u, 10f * u, 0.35f + 0.25f * sin(TAU * t), Gilt.GoldBright, 1.4f * u)
 
     // 3. Rank ribbon over the bottom of the plate: tier, one star per gem, level.
@@ -594,13 +566,13 @@ fun DrawScope.drawCardFace(
     drawPath(ribbon, Gilt.Night)
     drawPath(ribbon, Brush.horizontalGradient(listOf(Gilt.NightLift, Gilt.Night, Gilt.NightLift), startX = rl, endX = rr))
     drawPath(ribbon, metal(shift, rl, rt, rr, rb), style = Stroke(4f * u, join = StrokeJoin.Round))
-    txt(d.rankTitle.uppercase(), rl + 52f * u, 196f * u, 30f * u, Gilt.GoldBright, bold = true, serif = false, maxW = 250f * u, spacing = 0.12f, labelTf = labelTf)
+    txt(d.rankTitle, rl + 52f * u, 197f * u, 37f * u, Gilt.GoldBright, maxW = 250f * u, displayTf = displayTf)
     val gems = ((d.level - d.tier.firstLevel) / 5).coerceIn(0, 4)
     for (i in 0 until 5) {
         val sx = w / 2f + 40f * u + (i - 2) * 36f * u
         starShape(sx, 187f * u, 13f * u, if (i <= gems) Gilt.GoldBright else Gilt.Line.copy(alpha = 0.55f))
     }
-    txt("LV. ${d.level}", rr - 48f * u, 197f * u, 32f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.RIGHT, maxW = 160f * u, spacing = 0.08f, labelTf = labelTf)
+    txt("Level ${d.level}", rr - 48f * u, 197f * u, 32f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.RIGHT, maxW = 170f * u, labelTf = labelTf)
 
     // 4. The arched window.
     val wl = 80f * u
@@ -694,7 +666,7 @@ fun DrawScope.drawCardFace(
             val tw = max(0f, sin(TAU * (t * (2 + i % 3) + i * 0.173f) + tiltX * 3f))
             sparkle(wl + fx * (wr - wl), wt + fy * (wb - wt), (7f + (i % 4) * 3f) * u, tw * tw * tw * (0.45f + 0.5f * foil), Color(0xFFFFF3C4), 1.6f * u)
         }
-        txt(flameTierLabel(d.flame), w / 2f, wt + 64f * u, 28f * u, Sky.Silver.copy(alpha = 0.85f), bold = true, serif = false, align = Paint.Align.CENTER, spacing = 0.32f, labelTf = labelTf)
+        txt(flameTierLabel(d.flame), w / 2f, wt + 64f * u, 30f * u, Sky.Silver, serif = false, align = Paint.Align.CENTER, labelTf = labelTf)
         if (placed) {
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Sky.Zenith.copy(alpha = 0.82f)), startY = 960f * u, endY = 1110f * u), Offset(wl, 960f * u), Size(wr - wl, wb - 960f * u))
             txt(d.placeName, w / 2f, 1084f * u, 46f * u, Gilt.Cream, align = Paint.Align.CENTER, maxW = 640f * u, displayTf = displayTf)
@@ -724,14 +696,14 @@ fun DrawScope.drawCardFace(
     drawPath(fp, Brush.verticalGradient(listOf(Gilt.NightLift, Gilt.Night), startY = pt, endY = pb))
     drawPath(fp, metal(shift, pl, pt, pr, pb), style = Stroke(5f * u, join = StrokeJoin.Round))
     txt(
-        d.flameName.uppercase() + " · " + Fmt.n(d.streakTotal) + " DAYS",
-        w / 2f, 1168f * u, 36f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 660f * u, spacing = 0.1f, labelTf = labelTf,
+        d.flameName + ", day " + Fmt.n(d.streakTotal),
+        w / 2f, 1168f * u, 36f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 660f * u, labelTf = labelTf,
     )
 
     // 6. Foot: divider, flavour, worn title.
     divider(190f * u, w - 190f * u, 1244f * u, u, shift)
-    txt(flavor(d.tier), w / 2f, 1298f * u, 33f * u, Gilt.Muted, italic = true, align = Paint.Align.CENTER, maxW = 820f * u, displayTf = displayTf)
-    txt(d.title.uppercase(), w / 2f, 1352f * u, 26f * u, tc, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 700f * u, spacing = 0.26f, labelTf = labelTf)
+    txt(flavor(d.tier), w / 2f, 1298f * u, 33f * u, Gilt.Muted, align = Paint.Align.CENTER, maxW = 820f * u, displayTf = displayTf)
+    txt(d.title, w / 2f, 1354f * u, 31f * u, tc, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 700f * u, labelTf = labelTf)
 
     // 7. Light over everything: a sheen band that follows the tilt, plus glints on the metal.
     clipPath(outer) {
@@ -867,8 +839,8 @@ fun DrawScope.drawStatPanel(
         }
     }
     txt(
-        d.flameName.uppercase() + "  •  " + Fmt.n(d.streakTotal) + " DAYS",
-        w / 2f, 105f * u, 48f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 780f * u, spacing = 0.07f, labelTf = labelTf,
+        d.flameName + ", day " + Fmt.n(d.streakTotal),
+        w / 2f, 105f * u, 48f * u, Gilt.GoldBright, bold = true, serif = false, align = Paint.Align.CENTER, maxW = 780f * u, labelTf = labelTf,
     )
     roadIllustration(bl + 20f * u, br - 20f * u, 148f * u, u, d.journeyPct, t)
 
@@ -882,18 +854,18 @@ fun DrawScope.drawStatPanel(
     val stepFrac = d.totalSteps.toFloat() / nextGoal.toFloat()
     val xpFrac = if (d.xpFor <= 0L) 0f else d.xpInto.toFloat() / d.xpFor.toFloat()
     val labels = listOf(
-        "STREAK · ${Fmt.n(d.streakTotal)}",
-        "ROAD · ${Fmt.n(Math.round(d.totalKm))} KM (${d.journeyPct}%)",
-        "STEPS · ${Fmt.n(d.totalSteps)}",
-        "VIGILS · ${d.trialsWon} WON",
-        "XP · ${Fmt.n(d.totalXp)}",
+        "Streak  ${Fmt.n(d.streakTotal)}",
+        "Road  ${Fmt.n(Math.round(d.totalKm))} km (${d.journeyPct}%)",
+        "Steps  ${Fmt.n(d.totalSteps)}",
+        "Vigils  ${d.trialsWon} won",
+        "XP  ${Fmt.n(d.totalXp)}",
     )
     val details = listOf(
-        "${Words.FLAWLESS.uppercase()} ${Fmt.n(d.streakPure)} · BEST ${Fmt.n(d.streakBest)}",
-        (if (placed) d.placeName else d.chapter).uppercase(),
-        "GOAL ${Fmt.n(d.goal)}",
-        "LEGENDARY ${d.legendaryWon} · MENDERS ${d.mendersUsed}",
-        "(${Fmt.n(d.xpInto)} / ${Fmt.n(d.xpFor)})",
+        "${Fmt.n(d.streakPure)} flawless, best ${Fmt.n(d.streakBest)}",
+        if (placed) d.placeName else d.chapter,
+        "Goal ${Fmt.n(d.goal)}",
+        "Legendary ${d.legendaryWon}, Menders ${d.mendersUsed}",
+        "${Fmt.n(d.xpInto)} of ${Fmt.n(d.xpFor)}",
     )
     for (i in 0 until 5) {
         val ry = top0 + i * rowStep
@@ -920,9 +892,9 @@ fun DrawScope.drawStatPanel(
         val hasBar = i == 2 || i == 4
         val textX = rl + 118f * u
         val base = if (hasBar) ry + 56f * u else ry + 72f * u
-        val taken = txt(details[i], rr - 26f * u, base, 28f * u, Gilt.Muted, bold = true, serif = false, align = Paint.Align.RIGHT, maxW = 340f * u, spacing = 0.06f, labelTf = labelTf)
+        val taken = txt(details[i], rr - 26f * u, base, 28f * u, Gilt.Muted, bold = true, serif = false, align = Paint.Align.RIGHT, maxW = 340f * u, labelTf = labelTf)
         // The line on the left has the room that the one on the right leaves.
-        txt(labels[i], textX, base, 42f * u, Gilt.Ink, bold = true, serif = false, maxW = rr - 26f * u - taken - 26f * u - textX, spacing = 0.04f, labelTf = labelTf)
+        txt(labels[i], textX, base, 42f * u, Gilt.Ink, bold = true, serif = false, maxW = rr - 26f * u - taken - 26f * u - textX, labelTf = labelTf)
         if (hasBar) progressBar(textX, rr - 26f * u, ry + 80f * u, 16f * u, if (i == 2) stepFrac else xpFrac, u)
     }
 
@@ -964,14 +936,14 @@ fun DrawScope.drawStatPanel(
             }
         }
     }
-    txt("${d.badgesEarned} BADGES EARNED", w / 2f, my + mr + 52f * u, 22f * u, Gilt.Muted, bold = true, serif = false, align = Paint.Align.CENTER, spacing = 0.18f, labelTf = labelTf)
+    txt("${d.badgesEarned} badges earned", w / 2f, my + mr + 54f * u, 28f * u, Gilt.Muted, serif = false, align = Paint.Align.CENTER, labelTf = labelTf)
 
     for (i in listOf(0, 4)) {
         val sx = 80f * u + i * (w - 160f * u) / 4f
         sparkle(sx, h - 42f * u, 6f * u, 0.35f + 0.2f * i, Sky.Bright, u)
     }
-    val foot = "ASTRIDE  •  " + d.chapter.uppercase()
-    txt(foot, w / 2f, h - 34f * u, 22f * u, Gilt.Muted, serif = false, align = Paint.Align.CENTER, maxW = 900f * u, spacing = 0.12f, labelTf = labelTf)
+    val foot = "Astride  ·  " + d.chapter
+    txt(foot, w / 2f, h - 34f * u, 26f * u, Gilt.Muted, serif = false, align = Paint.Align.CENTER, maxW = 900f * u, labelTf = labelTf)
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1118,74 +1090,5 @@ fun AshStatPanelView(d: CardData, modifier: Modifier = Modifier, suite: Boolean 
     val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "pt")
     Canvas(modifier.fillMaxWidth().aspectRatio(PANEL_W / PANEL_H)) {
         drawStatPanel(d, t, size.width, size.height, labelTf, displayTf, suite = suite, placed = placed, medals = medals)
-    }
-}
-
-/** The saved picture: the place you are at, with the card and the stat sheet side by side on glass in front of it. */
-internal fun DrawScope.drawSheet(
-    d: CardData,
-    displayTf: Typeface?,
-    labelTf: Typeface?,
-    cardTiltX: Float,
-    cardTiltY: Float,
-    cardAnimT: Float,
-    panelT: Float,
-    scene: CardScene? = null,
-    medals: List<ImageBitmap?> = emptyList(),
-) {
-    val w = size.width
-    val h = size.height
-    val u = w / 2048f
-    val placed = scene?.picture != null
-    exportBackdrop(w, h, u)
-    if (scene != null && placed) {
-        drawPlace(scene, 0f, 0f, w, h)
-        drawRect(Sky.Zenith.copy(alpha = 0.22f))
-        drawRect(Brush.radialGradient(0.45f to Color.Transparent, 1f to Sky.Zenith.copy(alpha = 0.75f), center = Offset(w / 2f, h / 2f), radius = w * 0.62f))
-    }
-    val plateL = 48f * u
-    val plateT = 32f * u
-    val plateR = w - 48f * u
-    val plateB = h - 32f * u
-    val plate = chamfer(plateL, plateT, plateR, plateB, 52f * u)
-    drawPath(
-        plate,
-        Brush.verticalGradient(
-            listOf(Sky.Mid.copy(alpha = 0.42f), Gilt.Night.copy(alpha = 0.96f), Sky.Zenith.copy(alpha = 0.94f)),
-            startY = plateT,
-            endY = plateB,
-        ),
-        alpha = if (placed) 0.18f else 1f,
-    )
-    drawPath(plate, Gilt.Line.copy(alpha = 0.55f), style = Stroke(2.5f * u, join = StrokeJoin.Round))
-    for (i in 0 until 64) {
-        val fx = plateL + (plateR - plateL) * (((i * 7919) % 1000) / 1000f)
-        val fy = plateT + (plateB - plateT) * (((i * 104729) % 1000) / 1000f)
-        drawCircle(Sky.Bright.copy(alpha = 0.04f + 0.12f * ((i % 7) / 7f)), (0.8f + (i % 2)) * u, Offset(fx, fy))
-    }
-    val bridgeX = plateL + (plateR - plateL) * 0.505f
-    if (!placed) drawRect(
-        Brush.horizontalGradient(
-            listOf(Color.Transparent, Sky.Fire.copy(alpha = 0.14f), Color.Transparent),
-            startX = bridgeX - 90f * u,
-            endX = bridgeX + 90f * u,
-        ),
-        Offset(bridgeX - 90f * u, plateT + 40f * u),
-        Size(180f * u, plateB - plateT - 80f * u),
-    )
-    val innerH = (plateB - plateT) * 0.9f
-    val cardH = innerH
-    val cardW = cardH / 1.4f
-    val panelW = plateR - bridgeX - 56f * u
-    val panelH = panelW * PANEL_H / PANEL_W
-    val cardLeft = plateL + 40f * u
-    val topCard = plateT + (plateB - plateT - cardH) / 2f
-    val panelLeft = bridgeX + 28f * u
-    val topPanel = plateT + (plateB - plateT - panelH) / 2f
-    translate(cardLeft, topCard) {
-        drawCardFace(d, cardTiltX, cardTiltY, cardAnimT, cardW, cardH, displayTf, labelTf, suite = true, scene = scene)
-    }
-    translate(panelLeft, topPanel) {
-        drawStatPanel(d, panelT, panelW, panelH, labelTf, displayTf, suite = true, placed = placed, medals = medals)
     }
 }

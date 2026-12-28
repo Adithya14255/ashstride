@@ -2,7 +2,6 @@ package com.ashstride.app.ui
 
 import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
-import com.ashstride.app.widget.AshWidgetProvider
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.db.BadgeUnlock
 import com.ashstride.app.data.db.ChallengeWeek
@@ -19,9 +18,9 @@ import com.ashstride.app.domain.ChallengeCodec
 import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeTier
 import com.ashstride.app.domain.FeatEngine
+import com.ashstride.app.domain.FeatSummary
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
-import com.ashstride.app.domain.FeatSummary
 import com.ashstride.app.domain.HonorRules
 import com.ashstride.app.domain.JourneyEngine
 import com.ashstride.app.domain.JourneyPosition
@@ -43,13 +42,16 @@ import com.ashstride.app.domain.Story
 import com.ashstride.app.domain.StoryParser
 import com.ashstride.app.domain.StreakEngine
 import com.ashstride.app.domain.Tier
-import com.ashstride.app.domain.TitleEngine
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.domain.WonChallenge
 import com.ashstride.app.domain.toLedger
 import com.ashstride.app.sync.ConfirmedDays
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.celebrate.Celebration
+import com.ashstride.app.widget.AshWidgetProvider
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,9 +68,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 /** Holds app-wide state for the screens. All rules live in the domain package; this only wires data to it. */
 class AppModel(private val app: AshstrideApp) {
@@ -122,6 +121,17 @@ class AppModel(private val app: AshstrideApp) {
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     suspend fun setIndicator(star: Int, pure: Boolean = false) = uiPrefs.setIndicator(star, pure)
+
+    /**
+     * Changes the form of the star that is shown now, flawless or not. "Always the newest" stays on, except when the running
+     * streak is itself flawless: the plain form can then only be had by picking this very star.
+     */
+    suspend fun wearForm(pure: Boolean) {
+        val star = flame.value?.star ?: return
+        val pick = indicator.value
+        val runIsPure = (snapshot.value?.streak?.pure ?: 0) >= FlameEngine.pureUnlockDay(star)
+        uiPrefs.setIndicator(if (pick == star || !pure && runIsPure) star else UiPrefs.AUTO_STAR, pure)
+    }
 
     val stats: StateFlow<StatsSummary?> =
         combine(ledger, _today) { l, t -> if (l.isEmpty()) null else StatsEngine.summarize(l, t) }

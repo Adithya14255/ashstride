@@ -41,12 +41,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.ashstride.app.domain.Waypoint
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.celebrate.EXIT_LIFT
 import com.ashstride.app.ui.celebrate.LitTitle
 import com.ashstride.app.ui.celebrate.drawEmbers
-import com.ashstride.app.ui.celebrate.EXIT_LIFT
 import com.ashstride.app.ui.celebrate.easeInOut
 import com.ashstride.app.ui.celebrate.easeOut
 import com.ashstride.app.ui.celebrate.exitRoom
@@ -54,7 +53,7 @@ import com.ashstride.app.ui.celebrate.rememberStageClock
 import com.ashstride.app.ui.celebrate.rise
 import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.SkyLore
-import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.theme.Sky
@@ -162,11 +161,10 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TrackedLabel(place.standing, color = Sky.Dust, size = 12.sp, spacing = 3.sp, modifier = Modifier.rise(stage, 550f))
+            SmallLabel(place.standing, color = Sky.Dust, modifier = Modifier.rise(stage, 550f))
             LitTitle(place.waypoint.name, Sky.Dust, stage.part(700f, 1500f))
-            TrackedLabel(
-                "${place.chapterTitle} · ${Fmt.n(Math.round(place.waypoint.km))} km",
-                size = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.rise(stage, 1150f),
+            SmallLabel(
+                "${place.chapterTitle} · ${Fmt.n(Math.round(place.waypoint.km))} km", textAlign = TextAlign.Center, modifier = Modifier.rise(stage, 1150f),
             )
             if (place.waypoint.text.isNotEmpty()) SkyLore(place.waypoint.text, textAlign = TextAlign.Center, maxLines = 10, modifier = Modifier.rise(stage, 1350f))
         }

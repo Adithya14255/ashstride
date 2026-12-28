@@ -1,5 +1,9 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.ui.shrine.VigilsPage
+import com.ashstride.app.ui.shrine.HonorPage
+import com.ashstride.app.ui.shrine.MendersPage
+import com.ashstride.app.ui.profile.CardsScreen
 import com.ashstride.app.ui.theme.Ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -69,8 +73,8 @@ private fun StatusBarShade() {
     }
 }
 
-/** Pages opened from Profile. NONE means the tab itself is showing. */
-enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS }
+/** Pages opened from one of the tabs. NONE means the tab itself is showing. */
+enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS }
 
 @Composable
 fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE) {
@@ -102,19 +106,23 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                 containerColor = Color.Transparent,
                 // A clear container has no matching text colour, so without this every plain Text would be black.
                 contentColor = Ui.Text,
-                bottomBar = { ConstellationNav(selected = tab, onSelect = go) },
+                bottomBar = { BottomBar(selected = tab, onSelect = go) },
             ) { inner ->
                 when (sub) {
-                    SubScreen.STATS -> StatsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
-                    SubScreen.BADGES -> BadgesScreen(app, inner, openGoal) { sub = SubScreen.NONE }
-                    SubScreen.SETTINGS -> SettingsScreen(app, inner, openGoal) { sub = SubScreen.NONE }
-                    SubScreen.TIERS -> TierMapScreen(app, inner, tierTab, openGoal) { sub = SubScreen.NONE }
+                    SubScreen.STATS -> StatsScreen(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.BADGES -> BadgesScreen(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.SETTINGS -> SettingsScreen(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.TIERS -> TierMapScreen(app, inner, tierTab) { sub = SubScreen.NONE }
+                    SubScreen.CARDS -> CardsScreen(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.MENDERS -> MendersPage(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.HONOR -> HonorPage(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.VIGILS -> VigilsPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.NONE -> when (tab) {
                         Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap)
-                        Tab.STREAK -> StreakScreen(app, inner, openGoal)
-                        Tab.SHRINE -> ShrineScreen(app, inner, openGoal, onOpenBadges = { sub = SubScreen.BADGES }, onOpenTierMap = openTierMap)
-                        Tab.JOURNEY -> JourneyScreen(app, inner, openGoal) { place = it }
-                        Tab.PROFILE -> ProfileScreen(app, inner, openGoal) { sub = it }
+                        Tab.STREAK -> StreakScreen(app, inner)
+                        Tab.SHRINE -> ShrineScreen(app, inner) { sub = it }
+                        Tab.JOURNEY -> JourneyScreen(app, inner) { place = it }
+                        Tab.PROFILE -> ProfileScreen(app, inner) { sub = it }
                     }
                 }
             }
