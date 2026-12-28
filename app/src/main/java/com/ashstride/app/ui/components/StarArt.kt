@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,7 +27,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
@@ -776,20 +774,24 @@ internal fun DrawScope.drawStar(
         if (st.star >= FlameEngine.FIRST_FORM) unmendedBlackHole(k) else unmendedStar(k)
     }
 
-    if (info.hasMendSeam) mendThread(k, st.star)
+    if (info.hasMendSeam) mendDust(k, st.star)
 }
 
-/** A mended run: a fine gold thread with small stitches, on the rim of the star or close round the hole. */
-private fun DrawScope.mendThread(k: K, star: Int) {
+/** A mended run: specks of gold dust that circle the star, or the hole, and hold it steady. */
+private fun DrawScope.mendDust(k: K, star: Int) {
     val r = when (star) {
         0 -> k.u * 0.21f
         6 -> k.u * 0.70f
         FlameEngine.FIRST_FORM -> k.u * 0.20f
-        else -> k.r * (if (star > FlameEngine.FIRST_FORM) 1.12f else 1.04f)
+        else -> k.r * 1.04f
     }
-    // A whole number of stitches, so the last one meets the first.
-    val pitch = TAU * r / (TAU * r / (k.u * 0.094f)).roundToInt().coerceAtLeast(6)
-    drawCircle(Gold.copy(alpha = 0.16f), r, k.c, style = Stroke(k.lw * 3.5f))
-    drawCircle(Gold.copy(alpha = 0.50f), r, k.c, style = Stroke(k.lw * 0.4f))
-    drawCircle(Gold, r, k.c, style = Stroke(k.lw * 0.9f, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(pitch * 0.42f, pitch * 0.58f))))
+    for (i in 0 until 46) {
+        val a = TAU * (hash(i + 300) + k.spin * (1 + i % 2))
+        val twinkle = 0.55f + 0.45f * sin(TAU * (k.spin * (2 + i % 3) + hash(i + 340)))
+        val at = r + k.u * (0.03f + 0.15f * hash(i + 380) * hash(i + 420))
+        val o = Offset(k.c.x + at * cos(a), k.c.y + at * sin(a))
+        val s = k.u * (0.004f + 0.006f * hash(i + 460))
+        drawCircle(Gold.copy(alpha = 0.20f * twinkle), s * 3f, o)
+        drawCircle(lerp(Gold, Color.White, 0.35f).copy(alpha = 0.9f * twinkle), s, o)
+    }
 }

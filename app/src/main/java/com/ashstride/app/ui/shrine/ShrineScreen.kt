@@ -3,6 +3,7 @@ package com.ashstride.app.ui.shrine
 import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.domain.Words
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import com.ashstride.app.ui.theme.DisplaySerif
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +53,7 @@ import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeOdds
 import com.ashstride.app.domain.ChallengeText
 import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.domain.RerollRules
 import com.ashstride.app.domain.ShrineSky
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.ui.PastWeek
@@ -150,10 +153,25 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                         style = MaterialTheme.typography.bodySmall,
                         color = Sky.Muted,
                     )
+                    val streak = snap?.streak?.total ?: 0
+                    val level = snap?.level?.level ?: 1
+                    val rerolls = RerollRules.left(sh.offers, streak, level)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TrackedLabel("Rerolls left this week", size = 11.sp)
+                            TrackedLabel("$rerolls of ${RerollRules.allowance(streak, level)}", color = if (rerolls > 0) Sky.Dust else Sky.Muted, size = 11.sp)
+                        }
+                        RerollRules.nextHint(streak, level)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Sky.Muted) }
+                    }
                     Column {
                         sh.offers.forEachIndexed { i, c ->
                             if (i > 0) SkyHair(alpha = 0.18f)
-                            OfferRow(c, ChallengeOdds.label(sh.odds[c.id]), sh.canPick) { confirm = c }
+                            Crossfade(c, animationSpec = tween(450), label = "reroll") { shown ->
+                                OfferRow(
+                                    shown, ChallengeOdds.label(sh.odds[shown.id]), sh.canPick,
+                                    onReroll = if (rerolls > 0) ({ scope.launch { model.rerollChallenge(sh.weekStart, shown.id) } }) else null,
+                                ) { confirm = shown }
+                            }
                         }
                     }
                 }
@@ -362,7 +380,7 @@ private fun ShrineStage(
 }
 
 @Composable
-private fun OfferRow(c: Challenge, odds: String?, canPick: Boolean, onClick: () -> Unit) {
+private fun OfferRow(c: Challenge, odds: String?, canPick: Boolean, onReroll: (() -> Unit)?, onClick: () -> Unit) {
     val tint = rimColor(c.rim)
     Row(
         Modifier
@@ -381,7 +399,17 @@ private fun OfferRow(c: Challenge, odds: String?, canPick: Boolean, onClick: () 
             Text(ChallengeText.describe(c), color = Sky.Silver, style = MaterialTheme.typography.bodyMedium)
             Text(ChallengeText.rewardText(c), color = Sky.Dust, style = MaterialTheme.typography.labelLarge)
             if (odds != null) Text(odds, color = Sky.Muted, style = MaterialTheme.typography.bodySmall)
-            if (canPick) TrackedLabel("Tap to choose", color = Sky.Fire, size = 11.sp)
+            if (canPick) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    TrackedLabel("Tap to choose", color = Sky.Fire, size = 11.sp)
+                    if (onReroll != null) {
+                        TrackedLabel(
+                            "Reroll", color = Sky.Dust, size = 11.sp,
+                            modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Swap for another task", onClick = onReroll).padding(start = 28.dp, top = 16.dp, bottom = 16.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

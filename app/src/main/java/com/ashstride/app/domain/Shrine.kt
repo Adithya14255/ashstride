@@ -36,6 +36,7 @@ object ChallengeCodec {
             o.put("days", c.targetDays)
             o.put("km", c.targetKm)
             o.put("window", c.windowMinutes)
+            if (c.rerolls > 0) o.put("rerolls", c.rerolls)
             arr.put(o)
         }
         return arr.toString()
@@ -60,6 +61,7 @@ object ChallengeCodec {
                     targetDays = o.optInt("days", 0),
                     targetKm = o.optDouble("km", 0.0),
                     windowMinutes = o.optInt("window", 0),
+                    rerolls = o.optInt("rerolls", 0),
                 ),
             )
         }

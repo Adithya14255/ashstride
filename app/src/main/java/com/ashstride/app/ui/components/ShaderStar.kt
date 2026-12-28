@@ -132,7 +132,7 @@ fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifi
 fun DrawScope.drawShaderStar(shader: ShaderPaint, info: FlameInfo, seconds: Float) {
     shader.set("uSize", size.width, size.height)
     shader.set("uTime", seconds)
-    // 1: the flawless light, 2: the gold stitches of a mended run. Both follow the rim of the star itself.
+    // 1: the flawless light, 2: the gold dust of a mended run. Both follow the rim of the star itself.
     shader.set("uFlaw", if (info.pure) 1f else if (info.hasMendSeam) 2f else 0f)
     shader.set("uHeat", FlameEngine.heatFor(info.total, info.star))
     HOLES.getOrNull(info.star - FlameEngine.FIRST_FORM)?.let { h ->
@@ -168,28 +168,34 @@ class RingShaders private constructor(internal val ring: ShaderPaint, internal v
 @Composable
 fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, time: State<Float>, modifier: Modifier = Modifier) {
     // Wider than the box it stands in, right to the edges of the screen, so its glow is never cut off.
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) { Canvas(Modifier.requiredSize(maxWidth + 40.dp, maxHeight)) {
-        val ton = star == FlameEngine.STAR_COUNT - 1
-        // The ring lies in the same plane as the disk of a black hole: the same lean and the same flatness.
-        val hole = HOLES.getOrNull(star - FlameEngine.FIRST_FORM)
-        val flat = if (hole != null) minOf(0.42f, sin(hole.inc)) else 0.34f
-        val lean = if (hole != null) -hole.tilt else Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
-        val rx = minOf(size.width / 2f - 26.dp.toPx(), 172.dp.toPx())
-        val laps = floor(fraction)
-        val head = if (fraction > 1f) fraction - laps else fraction
-        for (paint in listOf(shaders.ring, shaders.comet)) {
-            paint.set("uSize", size.width, size.height)
-            paint.set("uTime", time.value)
-            paint.set("uFlaw", 0f)
-            paint.set("uHeat", 0.6f)
-            paint.set("uRing", rx, rx * flat, lean)
-            paint.set("uWalk", head, if (fraction > 1f) laps else 0f)
-            paint.set("uFront", if (front) 1f else 0f)
-            paint.set("uGoal", goalFlash)
-            paint.set("uTon", if (ton) 1f else 0f)
-            paint.setColor("uTint", RING_TINTS[star.coerceIn(0, RING_TINTS.size - 1)])
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.requiredSize(maxWidth + 40.dp, maxHeight)) {
+            drawShaderRing(shaders, star, fraction, goalFlash, front, time.value, minOf(size.width / 2f - 26.dp.toPx(), 172.dp.toPx()))
         }
-        drawRect(shaders.ring.brush())
-        drawRect(shaders.comet.brush(), blendMode = BlendMode.Plus)
-    } }
+    }
+}
+
+/** One half of the steps ring, [rx] wide on each side of the middle. See [ShaderRing]. */
+fun DrawScope.drawShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, seconds: Float, rx: Float) {
+    val ton = star == FlameEngine.STAR_COUNT - 1
+    // The ring lies in the same plane as the disk of a black hole: the same lean and the same flatness.
+    val hole = HOLES.getOrNull(star - FlameEngine.FIRST_FORM)
+    val flat = if (hole != null) minOf(0.42f, sin(hole.inc)) else 0.34f
+    val lean = if (hole != null) -hole.tilt else Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
+    val laps = floor(fraction)
+    val head = if (fraction > 1f) fraction - laps else fraction
+    for (paint in listOf(shaders.ring, shaders.comet)) {
+        paint.set("uSize", size.width, size.height)
+        paint.set("uTime", seconds)
+        paint.set("uFlaw", 0f)
+        paint.set("uHeat", 0.6f)
+        paint.set("uRing", rx, rx * flat, lean)
+        paint.set("uWalk", head, if (fraction > 1f) laps else 0f)
+        paint.set("uFront", if (front) 1f else 0f)
+        paint.set("uGoal", goalFlash)
+        paint.set("uTon", if (ton) 1f else 0f)
+        paint.setColor("uTint", RING_TINTS[star.coerceIn(0, RING_TINTS.size - 1)])
+    }
+    drawRect(shaders.ring.brush())
+    drawRect(shaders.comet.brush(), blendMode = BlendMode.Plus)
 }

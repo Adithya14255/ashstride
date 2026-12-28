@@ -3,17 +3,11 @@ package com.ashstride.app.ui.profile
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.HardwareRenderer
-import android.graphics.PixelFormat
-import android.graphics.RenderNode
-import android.hardware.HardwareBuffer
-import android.media.ImageReader
 import android.provider.MediaStore
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas as ComposeCanvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
@@ -22,6 +16,7 @@ import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
+import com.ashstride.app.ui.components.chipPicture
 import com.ashstride.app.ui.components.drawShaderStar
 
 /** Saves card and stat sheet side by side as one PNG in Pictures/Astride. Nothing leaves the device unless you share it. */
@@ -38,31 +33,7 @@ object ProfileCard {
      */
     private fun starPicture(info: FlameInfo): ImageBitmap? {
         val shader = ShaderPaint.compile(StarShaders.star(info.star)) ?: return null
-        var reader: ImageReader? = null
-        var renderer: HardwareRenderer? = null
-        return try {
-            val usage = HardwareBuffer.USAGE_GPU_COLOR_OUTPUT or HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE
-            val r = ImageReader.newInstance(STAR_PX, STAR_PX, PixelFormat.RGBA_8888, 1, usage)
-            reader = r
-            val node = RenderNode("cardStar").apply { setPosition(0, 0, STAR_PX, STAR_PX) }
-            val hw = HardwareRenderer().apply {
-                setSurface(r.surface)
-                isOpaque = false
-                setContentRoot(node)
-            }
-            renderer = hw
-            paint(ComposeCanvas(node.beginRecording()), STAR_PX, STAR_PX) { drawShaderStar(shader, info, 7f) }
-            node.endRecording()
-            hw.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-            r.acquireNextImage()?.use { image ->
-                image.hardwareBuffer?.use { buffer -> Bitmap.wrapHardwareBuffer(buffer, null)?.copy(Bitmap.Config.ARGB_8888, false)?.asImageBitmap() }
-            }
-        } catch (e: RuntimeException) {
-            null
-        } finally {
-            renderer?.destroy()
-            reader?.close()
-        }
+        return chipPicture(STAR_PX, STAR_PX) { drawShaderStar(shader, info, 7f) }
     }
 
     private fun paint(canvas: ComposeCanvas, w: Int, h: Int, draw: DrawScope.() -> Unit) =

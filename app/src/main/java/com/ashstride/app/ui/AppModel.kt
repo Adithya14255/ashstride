@@ -31,6 +31,7 @@ import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.MenderStash
 import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.ProgressSnapshot
+import com.ashstride.app.domain.RerollRules
 import com.ashstride.app.domain.RetrieveCheck
 import com.ashstride.app.domain.RewardRules
 import com.ashstride.app.domain.ShardReward
@@ -363,6 +364,27 @@ class AppModel(private val app: AshstrideApp) {
         }
         if (ok) settleWeeks()
         return ok
+    }
+
+    /**
+     * Swaps the card [challengeId] of the week starting [weekStart] for another task of the same tier, while the week has no pick and
+     * [RerollRules] leaves a reroll. The number used is stored with the cards, in the same write, so it can never be spent twice.
+     */
+    suspend fun rerollChallenge(weekStart: LocalDate, challengeId: String): Boolean = withContext(Dispatchers.IO) {
+        val now = snapshot.value ?: return@withContext false
+        settleLock.withLock {
+            val days = db.dayDao().getAll().toLedger()
+            val hourly = db.bucketDao().getAll().isNotEmpty()
+            val goalNow = prefs.goal()
+            db.withTransaction {
+                val row = db.challengeDao().get(weekStart.toString()) ?: return@withTransaction false
+                if (!ShrineEngine.canPick(row.status, weekStart, LocalDate.now())) return@withTransaction false
+                val offers = ChallengeCodec.decode(row.offersJson)
+                if (offers.none { it.id == challengeId } || RerollRules.left(offers, now.streak.total, now.level.level) <= 0) return@withTransaction false
+                val next = offers.map { if (it.id == challengeId) ChallengeGenerator.reroll(it, days, goalNow, hourly) else it }
+                db.challengeDao().replaceOffers(row.weekStart, ChallengeCodec.encode(next)) > 0
+            }
+        }
     }
 
     /**

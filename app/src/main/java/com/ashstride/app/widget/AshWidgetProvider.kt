@@ -7,39 +7,41 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.widget.RemoteViews
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.MainActivity
 import com.ashstride.app.R
-import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.toLedger
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.drawStar
-import com.ashstride.app.ui.components.flameName
-import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.components.RingShaders
+import com.ashstride.app.ui.components.ShaderPaint
+import com.ashstride.app.ui.components.StarShaders
+import com.ashstride.app.ui.components.chipPicture
+import com.ashstride.app.ui.theme.AppFonts
+import com.ashstride.app.ui.widget.WidgetFacts
+import com.ashstride.app.ui.widget.WidgetPlan
+import com.ashstride.app.ui.widget.drawWidgetFace
+import com.ashstride.app.ui.widget.drawWidgetStar
+import com.ashstride.app.ui.widget.drawWidgetStarPlain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
- * Home-screen widget: today's goal ring with the streak flame inside, steps and streak underneath.
- * Built on plain RemoteViews (no extra library): the ring and flame are drawn into a bitmap with the
- * same drawing code as the app, so the widget flame always matches the in-app flame.
+ * Home-screen widget: the star of your streak with the ring of today's steps round it, as on the Home page, and the figures.
+ * Built on plain RemoteViews, which can show neither the star programs nor the fonts of the app, so the whole face is one picture.
  */
 class AshWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -54,6 +56,10 @@ class AshWidgetProvider : AppWidgetProvider() {
             }
         }
     }
+
+    /** Resized on the home screen: the picture is made for one size, so it is drawn again. */
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) =
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
 
     companion object {
         /** Redraws every placed widget. Call after steps change. */
@@ -79,43 +85,40 @@ class AshWidgetProvider : AppWidgetProvider() {
             val shown = com.ashstride.app.domain.FlameEngine.withChoice(
                 snap.flame, pick, pure, snap.streak.pure, snap.streak.bestPure, snap.streak.runHasMend,
             )
-            val bmp = renderArt(steps, goal, shown)
+            val facts = WidgetFacts(steps, goal, snap.streak.total, shown)
             val open = PendingIntent.getActivity(
                 context, 0, Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             for (id in ids) {
                 val rv = RemoteViews(context.packageName, R.layout.widget_ash)
-                rv.setImageViewBitmap(R.id.widget_art, bmp)
-                rv.setTextViewText(R.id.widget_steps, Fmt.n(steps))
-                rv.setTextViewText(R.id.widget_sub, "of ${Fmt.n(goal)} · ${Fmt.n(snap.streak.total)} day streak")
+                rv.setImageViewBitmap(R.id.widget_art, renderFace(context, mgr.getAppWidgetOptions(id), facts))
+                rv.setContentDescription(R.id.widget_art, "${Fmt.n(steps)} of ${Fmt.n(goal)} steps today, ${Fmt.n(snap.streak.total)} day streak")
                 rv.setOnClickPendingIntent(R.id.widget_root, open)
                 mgr.updateAppWidget(id, rv)
             }
         }
 
-        private fun renderArt(steps: Int, goal: Int, flame: FlameInfo): Bitmap {
-            val px = 420
-            val image = ImageBitmap(px, px)
-            val canvas = Canvas(image)
-            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(px.toFloat(), px.toFloat())) {
-                val stroke = 26f
-                val pad = 18f + stroke / 2f
-                val arc = Size(size.width - pad * 2f, size.height - pad * 2f)
-                drawArc(
-                    color = Sky.Mid, startAngle = 0f, sweepAngle = 360f, useCenter = false,
-                    topLeft = Offset(pad, pad), size = arc, style = Stroke(stroke),
-                )
-                val f = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
-                if (f > 0f) {
-                    drawArc(
-                        color = if (steps >= goal) Sky.Dust else Sky.Fire, startAngle = -90f, sweepAngle = 360f * f,
-                        useCenter = false, topLeft = Offset(pad, pad), size = arc,
-                        style = Stroke(stroke, cap = StrokeCap.Round),
-                    )
-                }
-                inset(78f) {
-                    drawStar(flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false)
+        /** The longest side of the picture. A widget may not hold much more than the screen does. */
+        private const val MAX_PX = 1100f
+
+        /** Draws the widget for the size it has on the home screen when the phone is held upright. */
+        private fun renderFace(context: Context, options: Bundle, facts: WidgetFacts): Bitmap {
+            val wDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).let { if (it <= 0) 160 else it }.toFloat()
+            val hDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).let { if (it <= 0) 160 else it }.toFloat()
+            val density = minOf(context.resources.displayMetrics.density, MAX_PX / maxOf(wDp, hDp))
+            val w = (wDp * density).roundToInt()
+            val h = (hDp * density).roundToInt()
+            val plan = WidgetPlan(w.toFloat(), h.toFloat(), density)
+            val star = ShaderPaint.compile(StarShaders.star(facts.flame.star))
+            val ring = RingShaders.compile()
+            val art = if (star == null || ring == null) null else {
+                chipPicture(plan.artW.roundToInt(), plan.artH.roundToInt(), density) { drawWidgetStar(star, ring, facts) }
+            }
+            val image = ImageBitmap(w, h)
+            CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(image), Size(w.toFloat(), h.toFloat())) {
+                drawWidgetFace(facts, AppFonts.display(context), AppFonts.label(context)) {
+                    if (art != null) drawImage(art) else drawWidgetStarPlain(facts)
                 }
             }
             return image.asAndroidBitmap()

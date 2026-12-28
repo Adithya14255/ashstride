@@ -387,4 +387,49 @@ class ChallengeGeneratorTest {
         val busy = samples + StepSample(45 * min, 1_000)
         assertTrue(ChallengeProgressEngine.evaluate(c, emptyList(), busy).done)
     }
+
+    // ---- Rerolls --------------------------------------------------------------------------
+
+    @Test
+    fun aRerollKeepsTheTierAndTheRewardAndAlwaysChangesTheTask() {
+        for (hourly in listOf(false, true)) for (first in manyWeeks(10_000, hourly)) {
+            val kinds = if (hourly) (if (first.tier == ChallengeTier.LEGENDARY) 3 else 4) else (if (first.tier == ChallengeTier.LEGENDARY) 2 else 3)
+            var card = first
+            val seen = hashSetOf(card.type)
+            for (k in 1 until kinds) {
+                val next = ChallengeGenerator.reroll(card, emptyList(), 10_000, hourly)
+                assertEquals(listOf(card.id, card.weekStart, card.tier, card.xp, card.shards), listOf(next.id, next.weekStart, next.tier, next.xp, next.shards))
+                assertEquals(k, next.rerolls)
+                assertTrue("${first.id} shows ${next.type} twice", seen.add(next.type))
+                card = next
+            }
+            // Only after every kind has been shown does the first one return, with the target it had.
+            assertEquals(first, ChallengeGenerator.reroll(card, emptyList(), 10_000, hourly).copy(rerolls = 0))
+        }
+    }
+
+    @Test
+    fun theNumberOfRerollsGrowsWithTheStreakAndTheRank() {
+        assertEquals(1, RerollRules.allowance(0, 1))
+        assertEquals(1, RerollRules.allowance(29, 19))
+        assertEquals(2, RerollRules.allowance(30, 19))
+        assertEquals(2, RerollRules.allowance(29, 20))
+        assertEquals(4, RerollRules.allowance(364, 80))
+        assertEquals(RerollRules.MOST, RerollRules.allowance(365, 80))
+        assertEquals(RerollRules.MOST, RerollRules.allowance(4_000, 300))
+        assertEquals("One more each week at a 365 day streak or at rank Celestial.", RerollRules.nextHint(200, 40))
+        assertEquals(null, RerollRules.nextHint(365, 80))
+    }
+
+    @Test
+    fun rerollsAreCountedForTheWholeWeekAndNeverGoBelowZero() {
+        val offers = ChallengeGenerator.offersFor(date("2026-12-28"), emptyList(), 10_000)
+        assertEquals(3, RerollRules.left(offers, 100, 50))
+        val once = listOf(ChallengeGenerator.reroll(offers[0], emptyList(), 10_000)) + offers.drop(1)
+        assertEquals(2, RerollRules.left(once, 100, 50))
+        val twice = once.dropLast(1) + ChallengeGenerator.reroll(ChallengeGenerator.reroll(once[2], emptyList(), 10_000), emptyList(), 10_000)
+        assertEquals(0, RerollRules.left(twice, 100, 50))
+        assertEquals("a broken streak cannot leave a negative count", 0, RerollRules.left(twice, 0, 1))
+        assertEquals("the count is kept with the cards", twice, ChallengeCodec.decode(ChallengeCodec.encode(twice)))
+    }
 }

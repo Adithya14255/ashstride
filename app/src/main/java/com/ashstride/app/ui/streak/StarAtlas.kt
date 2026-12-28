@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -29,11 +28,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.ashstride.app.R
 import com.ashstride.app.domain.Constellations
 import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.SkyFrame
@@ -47,7 +44,6 @@ import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.rememberArt
 import com.ashstride.app.ui.theme.AppFonts
-import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import java.time.LocalDate
 import java.time.YearMonth
@@ -66,49 +62,15 @@ private fun fitFrame(f: SkyFrame, left: Float, top: Float, w: Float, h: Float): 
     return Fit(left + (w - f.width * s) / 2f - f.x0 * s, top + (h - f.height * s) / 2f - f.y0 * s, s)
 }
 
-/** The picture of a month's beast: a faint glowing drawing of the animal, white on transparent, filling the unit square. */
-private fun beastDrawable(key: String, small: Boolean = false): Int = if (small) when (key) {
-    "wolf" -> R.drawable.beast_wolf_s
-    "whale" -> R.drawable.beast_whale_s
-    "ram" -> R.drawable.beast_ram_s
-    "bull" -> R.drawable.beast_bull_s
-    "lion" -> R.drawable.beast_lion_s
-    "swan" -> R.drawable.beast_swan_s
-    "scorpion" -> R.drawable.beast_scorpion_s
-    "pegasus" -> R.drawable.beast_pegasus_s
-    "eagle" -> R.drawable.beast_eagle_s
-    "bear" -> R.drawable.beast_bear_s
-    "hound" -> R.drawable.beast_hound_s
-    else -> R.drawable.beast_dragon_s
-} else when (key) {
-    "wolf" -> R.drawable.beast_wolf
-    "whale" -> R.drawable.beast_whale
-    "ram" -> R.drawable.beast_ram
-    "bull" -> R.drawable.beast_bull
-    "lion" -> R.drawable.beast_lion
-    "swan" -> R.drawable.beast_swan
-    "scorpion" -> R.drawable.beast_scorpion
-    "pegasus" -> R.drawable.beast_pegasus
-    "eagle" -> R.drawable.beast_eagle
-    "bear" -> R.drawable.beast_bear
-    "hound" -> R.drawable.beast_hound
-    else -> R.drawable.beast_dragon
-}
-
-/**
- * The animal as a faded drawing made of starlight, in the box of the chart. Its own baked-in stars are dim on purpose:
- * the bright stars are the days you lit. Months not yet reached are fainter still.
- */
-private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean, painted: Boolean) {
+/** The animal as a fine white drawing. The bright stars are the days you lit. Months not yet reached are fainter. */
+private fun DrawScope.drawBeastArt(art: ImageBitmap, left: Float, top: Float, w: Float, h: Float, reached: Boolean) {
     drawImage(
         art,
         srcOffset = IntOffset.Zero,
         srcSize = IntSize(art.width, art.height),
         dstOffset = IntOffset(left.roundToInt(), top.roundToInt()),
         dstSize = IntSize(w.roundToInt(), h.roundToInt()),
-        alpha = if (reached) 0.95f else 0.45f,
-        // A painted beast keeps its own colours; a plain white drawing takes the tint of the star.
-        colorFilter = if (painted) null else ColorFilter.tint(Accent.ink(Color(0xFFDDE7FF), 0.35f)),
+        alpha = if (reached) 0.92f else 0.42f,
         filterQuality = FilterQuality.High,
     )
 }
@@ -136,8 +98,7 @@ fun BeastChart(
     val gaps = remember(stars) { StarChart.nearestGaps(stars) }
     val finished = StarChart.isFinished(month, today)
     val beast = Constellations.forMonth(month.monthValue)
-    val painted = rememberArt(NewArt.beast(beast.key), 1600)
-    val art = painted ?: ImageBitmap.imageResource(beastDrawable(beast.key))
+    val art = rememberArt(NewArt.beast(beast.key), 1600)
     val frame = beast.frame
     val outline = remember(beast, stars.size) { Constellations.outline(beast, stars.size) }
     val sides = remember(beast, stars.size) { Constellations.numberSides(beast, stars.size) }
@@ -213,7 +174,7 @@ fun BeastChart(
             drawLine(Sky.Muted.copy(alpha = 0.4f), Offset(pad - 12.dp.toPx(), pad + h * t), Offset(pad - 12.dp.toPx() + len, pad + h * t), strokeWidth = 1.dp.toPx())
         }
 
-        drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit }, painted = painted != null)
+        if (art != null) drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit })
 
         // The outline of the animal lights up from each lit day to the next; a mend makes the thread gold.
         for (l in links) drawThread(outline[l.from].map { fit.at(it) }, l.gold, 1.dp.toPx())
@@ -226,7 +187,7 @@ fun BeastChart(
             when (s.state) {
                 StarState.MET -> litStar(o, s.magnitude, k)
                 StarState.MENDED -> {
-                    drawCircle(Sky.Dust.copy(alpha = 0.28f), 10.dp.toPx() * k, o)
+                    drawCircle(Sky.Dust.copy(alpha = 0.16f), 9.dp.toPx() * k, o)
                     drawCircle(Sky.Dust, 4.4.dp.toPx() * k.coerceAtLeast(0.6f), o)
                 }
                 StarState.MISSED -> drawCircle(Sky.Muted.copy(alpha = 0.6f), 3.2.dp.toPx() * k.coerceAtLeast(0.6f), o, style = Stroke(1.dp.toPx()))
@@ -269,24 +230,24 @@ private fun DrawScope.drawThread(points: List<Offset>, gold: Boolean, unit: Floa
     val path = Path()
     points.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
     val color = if (gold) Sky.Dust else Sky.Fire
-    drawPath(path, color.copy(alpha = 0.20f), style = Stroke(5f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, color.copy(alpha = 0.10f), style = Stroke(4f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
     drawPath(path, color.copy(alpha = if (gold) 0.95f else 0.80f), style = Stroke(1.7f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 private fun DrawScope.litStar(o: Offset, magnitude: StarMagnitude, k: Float) {
     when (magnitude) {
         StarMagnitude.SMALL -> {
-            drawCircle(Sky.Fire.copy(alpha = 0.22f), 8.dp.toPx() * k, o)
+            drawCircle(Sky.Fire.copy(alpha = 0.12f), 7.dp.toPx() * k, o)
             drawCircle(Sky.Bright, 3.2.dp.toPx() * k.coerceAtLeast(0.6f), o)
         }
         StarMagnitude.LARGE -> {
-            val g = 13.dp.toPx() * k
-            drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.5f), Color.Transparent), center = o, radius = g), g, o)
+            val g = 11.dp.toPx() * k
+            drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.28f), Color.Transparent), center = o, radius = g), g, o)
             drawCircle(Sky.Bright, 5.dp.toPx() * k.coerceAtLeast(0.6f), o)
         }
         StarMagnitude.BRILLIANT -> {
-            val g = 18.dp.toPx() * k
-            drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.6f), Color.Transparent), center = o, radius = g), g, o)
+            val g = 14.dp.toPx() * k
+            drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.34f), Color.Transparent), center = o, radius = g), g, o)
             drawPath(sparklePath(o.x, o.y, 17.dp.toPx() * k, 2.6.dp.toPx() * k), Sky.Bright.copy(alpha = 0.9f))
             drawCircle(Sky.Bright, 6.2.dp.toPx() * k.coerceAtLeast(0.6f), o)
         }
@@ -307,8 +268,7 @@ fun Planisphere(
 ) {
     val months = remember(year, byDate, today) { (1..12).map { StarChart.stars(YearMonth.of(year, it), byDate, today) } }
     val outlines = remember(months) { months.mapIndexed { i, stars -> Constellations.outline(Constellations.forMonth(i + 1), stars.size) } }
-    val painted = (1..12).map { rememberArt(NewArt.beast(Constellations.forMonth(it).key), 384) }
-    val arts = (1..12).map { painted[it - 1] ?: ImageBitmap.imageResource(beastDrawable(Constellations.forMonth(it).key, small = true)) }
+    val arts = (1..12).map { rememberArt(NewArt.beast(Constellations.forMonth(it).key), 384) }
     val context = LocalContext.current
     val yearPaint = remember(context) {
         android.graphics.Paint().apply {
@@ -378,7 +338,7 @@ fun Planisphere(
 
             if (reached) {
                 val litAny = stars.any { it.lit }
-                drawBeastArt(arts[m - 1], fit.ox, fit.oy, fit.s, fit.s, reached = finished || litAny, painted = painted[m - 1] != null)
+                arts[m - 1]?.let { drawBeastArt(it, fit.ox, fit.oy, fit.s, fit.s, reached = finished || litAny) }
             }
 
             if (reached) {
