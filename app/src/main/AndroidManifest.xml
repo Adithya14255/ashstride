@@ -39,6 +39,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Opens the app on Home again after something went wrong. -->
+        <activity
+            android:name=".AgainActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":again"
+            android:theme="@style/Theme.Ashstride" />
+
         <receiver
             android:name=".notify.MeteorReceiver"
             android:exported="false" />

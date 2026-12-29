@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +38,7 @@ import com.ashstride.app.domain.TrialSkyPlan
 import com.ashstride.app.ui.components.Chevron
 import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.rimColor
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
@@ -56,7 +56,7 @@ private val LensBox = 304.dp
  */
 @Composable
 internal fun Lens(vigils: List<Challenge>, state: PagerState, chosen: Boolean, plan: (Challenge) -> TrialSkyPlan, fraction: Float, modifier: Modifier = Modifier) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val tint = rimColor(vigils[state.currentPage.coerceIn(vigils.indices)].rim)
     val arc by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(700, easing = FastOutSlowInEasing), label = "arc")
     Box(modifier.fillMaxWidth().height(LensBox), contentAlignment = Alignment.Center) {

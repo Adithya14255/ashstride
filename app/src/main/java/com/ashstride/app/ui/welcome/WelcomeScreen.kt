@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +55,7 @@ import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import kotlinx.coroutines.launch
@@ -80,7 +80,7 @@ fun WelcomeScreen(app: AshstrideApp, onDone: () -> Unit) {
     val model = app.model
     val goal by model.goal.collectAsStateWithLifecycle()
     val pace by model.pace.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val pager = rememberPagerState { LEAVES.size }
     val last = LEAVES.size - 1
     fun go(page: Int) { scope.launch { pager.animateScrollToPage(page.coerceIn(0, last)) } }

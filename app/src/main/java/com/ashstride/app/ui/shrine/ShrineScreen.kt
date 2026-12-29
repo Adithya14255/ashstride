@@ -2,10 +2,9 @@
 
 package com.ashstride.app.ui.shrine
 
-import com.ashstride.app.ui.guide.GuideTopic
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +52,8 @@ import com.ashstride.app.ui.components.SkyHair
 import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rimColor
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Ui
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -73,7 +73,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (SubS
     val journey by model.journey.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val wins by model.wins.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var confirm by remember { mutableStateOf<Challenge?>(null) }
     val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
 

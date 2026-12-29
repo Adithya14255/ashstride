@@ -1,6 +1,5 @@
 package com.ashstride.app.ui.world
 
-import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -28,7 +27,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,14 +75,14 @@ import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.worldLight
 import com.ashstride.app.ui.guide.GuideTip
 import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Ui
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What is played over the page. */
 private sealed interface Film {
@@ -108,7 +106,7 @@ fun WorldScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
     val today by model.today.collectAsStateWithLifecycle()
     val nowMs by model.now.collectAsStateWithLifecycle()
     val met by model.uiPrefs.worldMetFlow.collectAsStateWithLifecycle(true)
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val context = LocalContext.current
     val time = rememberShaderTime(everyFrame = false)
     var film by remember { mutableStateOf<Film?>(null) }
@@ -187,7 +185,7 @@ fun WorldScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
         opened = null
         scope.launch {
             val from = model.walkWith(b.beast.key) ?: return@launch
-            withContext(Dispatchers.Main) { Toast.makeText(context, if (from == today) "${b.beast.name} walks with you now" else "${b.beast.name} walks with you from tomorrow", Toast.LENGTH_LONG).show() }
+            say(context, if (from == today) "${b.beast.name} walks with you now" else "${b.beast.name} walks with you from tomorrow", long = true)
         }
     }) { opened = null }
 

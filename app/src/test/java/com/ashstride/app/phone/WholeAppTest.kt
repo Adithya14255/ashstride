@@ -32,7 +32,7 @@ class WholeAppTest {
     /** The settings outlive a test, so each one starts as after a fresh installation. */
     @org.junit.Before fun fresh() = kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWelcomed(false) }
 
-    private fun settle(ms: Long = 1_500) { for (i in 0 until 5) { Thread.sleep(25); rule.mainClock.advanceTimeBy(ms / 5) } }
+    private fun settle(ms: Long = 1_500) { for (i in 0 until 5) { Thread.sleep(25); rule.waitForIdle(); rule.mainClock.advanceTimeBy(ms / 5) }; rule.waitForIdle() }
 
     private fun texts(): List<String> = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
         .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
@@ -77,12 +77,19 @@ class WholeAppTest {
         tap("Observatory")
         tap("Journey"); sees("Your route")
         rule.onAllNodes(isRoot()).fetchSemanticsNodes()
-        for (page in listOf("Star gallery and ranks", "Badges", "Stats", "Guide", "Settings")) {
+        for (page in listOf("Star gallery and ranks", "Badges", "Stats", "Settings")) {
             tap("Profile"); tap(page); settle()
             phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             settle()
         }
         sees("Settings")
+        tap("Home"); tap("Guide"); sees("One star for everything there is"); tap("Showers"); tap("See what a shower looks like"); sees("Every step is worth")
+        tap("Let's walk"); sees("What happens")
+        assertTrue("The shower is closed: ${texts()} ${app.model.celebrations.value}", texts().none { "Every step is worth" in it })
+        phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle()
+        assertTrue("One back leads to the map: ${texts()}", texts().none { "What happens" in it })
+        phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle()
+        sees("day streak"); tap("Profile"); sees("Settings")
         phone.recreate(); settle(3_000)
         sees("Settings")
         tap("Home"); sees("day streak")

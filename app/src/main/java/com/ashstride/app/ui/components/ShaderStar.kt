@@ -176,13 +176,16 @@ fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Floa
     }
 }
 
+/** How flat the ring lies and how it leans, in radians: in the same plane as the disk of a black hole. */
+internal fun ringPlane(star: Int): Pair<Float, Float> {
+    val hole = HOLES.getOrNull(star - FlameEngine.FIRST_FORM) ?: return 0.34f to Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
+    return minOf(0.42f, sin(hole.inc)) to -hole.tilt
+}
+
 /** One half of the steps ring, [rx] wide on each side of the middle. See [ShaderRing]. */
 fun DrawScope.drawShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, seconds: Float, rx: Float) {
     val ton = star == FlameEngine.STAR_COUNT - 1
-    // The ring lies in the same plane as the disk of a black hole: the same lean and the same flatness.
-    val hole = HOLES.getOrNull(star - FlameEngine.FIRST_FORM)
-    val flat = if (hole != null) minOf(0.42f, sin(hole.inc)) else 0.34f
-    val lean = if (hole != null) -hole.tilt else Math.toRadians(DISK_TILT_DEG.toDouble()).toFloat()
+    val (flat, lean) = ringPlane(star)
     val laps = floor(fraction)
     val head = if (fraction > 1f) fraction - laps else fraction
     for (paint in listOf(shaders.ring, shaders.comet)) {

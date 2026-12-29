@@ -1,5 +1,7 @@
 package com.ashstride.app.ui.components
 
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +49,8 @@ val LocalFullScreenLayers = staticCompositionLocalOf<FullScreenLayers?> { null }
 fun FullScreenLayer(onBack: () -> Unit, content: @Composable () -> Unit) {
     val layers = LocalFullScreenLayers.current
     if (layers == null) {
-        content()
+        // Never drawn where it was asked for: inside a page that scrolls there is no whole screen to fill, and the app would close.
+        Dialog(onBack, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { content() }
         return
     }
     val back = rememberUpdatedState(onBack)
@@ -59,7 +62,7 @@ fun FullScreenLayer(onBack: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Where the open layers are drawn, the last one on top. */
+/** Where the open layers are drawn, the last one on top. A page in a layer may open another one: it then lies over it, not inside it. */
 @Composable
 fun FullScreenHost(layers: FullScreenLayers) {
     for (layer in layers.open) {
@@ -69,7 +72,7 @@ fun FullScreenHost(layers: FullScreenLayers) {
             LaunchedEffect(Unit) { shown.animateTo(1f, tween(220)); layer.full = true }
             BackHandler { layer.onBack.value() }
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
-                CompositionLocalProvider(LocalContentColor provides Ui.Text) { layer.content.value() }
+                CompositionLocalProvider(LocalFullScreenLayers provides layers, LocalContentColor provides Ui.Text) { layer.content.value() }
             }
         }
     }

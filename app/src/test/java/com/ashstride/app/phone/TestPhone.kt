@@ -32,6 +32,10 @@ class TestApp : AshstrideApp(), Configuration.Provider {
     val health = FakeHealth()
     val counter = FakeRecorder()
     override val healthSync: HealthSync by lazy { HealthSync(this, db, health, counter) }
+    /** In a test, what goes wrong has to come out. */
+    override fun watch() = Unit
+    val failures = java.util.Collections.synchronizedList(ArrayList<Throwable>())
+    override fun failed(e: Throwable) { failures += e }
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().setExecutor { }.build()
 }
 

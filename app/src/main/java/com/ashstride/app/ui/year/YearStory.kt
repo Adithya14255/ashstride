@@ -1,6 +1,5 @@
 package com.ashstride.app.ui.year
 
-import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -34,7 +33,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,6 +84,8 @@ import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.components.starPreviewInfo
 import com.ashstride.app.ui.journey.PlacePicture
 import com.ashstride.app.ui.profile.CardExport
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.widget.WidgetFacts
@@ -93,9 +93,7 @@ import com.ashstride.app.ui.world.drawBeast
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val PAGES = 7
 private const val PAGE_SECONDS = 6.5f
@@ -310,9 +308,9 @@ private fun Star(r: YearRecap, t: State<Float>, modifier: Modifier) {
 /** The last page: the year on one picture, to be saved. */
 @Composable
 private fun Keep(context: android.content.Context, card: YearCard, onAgain: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var busy by remember { mutableStateOf(false) }
-    val picture by produceState<ImageBitmap?>(null, card) { value = withContext(Dispatchers.Default) { CardExport.renderYear(context, card, 720) } }
+    val picture by produceState<ImageBitmap?>(null, card) { value = CardExport.alone { CardExport.renderYear(context, card, 720) } }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.weight(1f).aspectRatio(YearCard.W / YearCard.H.toFloat(), matchHeightConstraintsFirst = true).clip(RoundedCornerShape(Ui.Radius)).background(Ui.CardLo), contentAlignment = Alignment.Center) {
             picture?.let { Image(it, "Your ${card.recap.year} on one picture", Modifier.fillMaxSize()) }
@@ -322,9 +320,9 @@ private fun Keep(context: android.content.Context, card: YearCard, onAgain: () -
             onClick = {
                 busy = true
                 scope.launch {
-                    val ok = withContext(Dispatchers.IO) { CardExport.saveYear(context, card) }
+                    val ok = CardExport.alone { CardExport.saveYear(context, card) } == true
                     busy = false
-                    Toast.makeText(context, if (ok) "Saved in Pictures, Astride" else "The picture could not be saved", Toast.LENGTH_SHORT).show()
+                    say(context, if (ok) "Saved in Pictures, Astride" else "The picture could not be saved")
                 }
             },
             enabled = !busy && picture != null, modifier = Modifier.fillMaxWidth(),

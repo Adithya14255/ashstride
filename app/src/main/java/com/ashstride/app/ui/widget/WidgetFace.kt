@@ -20,7 +20,6 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
-import com.ashstride.app.ui.components.drawNight
 import com.ashstride.app.ui.components.drawShaderRing
 import com.ashstride.app.ui.components.drawShaderStar
 import com.ashstride.app.ui.components.drawStar
@@ -73,19 +72,6 @@ fun DrawScope.drawWidgetStarPlain(f: WidgetFacts, filled: Float = f.fraction) {
         drawArc(Color.White.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(w * 0.6f))
         drawArc(starPalette(f.flame.star).light, -90f, 360f * filled.coerceAtMost(1f), false, style = Stroke(w, cap = StrokeCap.Round))
         inset(side * 0.14f) { drawStar(f.flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false) }
-    }
-}
-
-/** The star and the ring of today's steps on the whole screen, with the middle at [place]. */
-fun DrawScope.drawWallpaper(facts: WidgetFacts, star: ShaderPaint?, ring: RingShaders?, seconds: Float, filled: Float, place: Float) {
-    drawNight((seconds / 9f) % 1f)
-    val w = minOf(size.width, size.height * 0.62f)
-    val h = w * 236f / 330f
-    val top = size.height * place - h / 2f
-    val middle = Offset(size.width / 2f, top + h / 2f)
-    drawCircle(Glow.radial(listOf(starPalette(facts.flame.star).base.copy(alpha = 0.16f), Color.Transparent), middle, w * 0.75f), w * 0.75f, middle)
-    inset((size.width - w) / 2f, top, (size.width - w) / 2f, size.height - top - h) {
-        if (star != null && ring != null) drawWidgetStar(star, ring, facts, seconds, filled) else drawWidgetStarPlain(facts, filled)
     }
 }
 

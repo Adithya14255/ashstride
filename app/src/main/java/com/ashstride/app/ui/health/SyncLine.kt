@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -19,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +31,9 @@ import com.ashstride.app.sync.PhoneRecorder
 import com.ashstride.app.sync.SyncResult
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.open
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Ui
 import kotlinx.coroutines.launch
 
@@ -46,7 +47,7 @@ internal fun openFirst(context: Context, vararg intents: Intent) {
             // Not on this phone: the next one.
         }
     }
-    Toast.makeText(context, "This phone does not offer that screen.", Toast.LENGTH_LONG).show()
+    say(context, "This phone does not offer that screen.", long = true)
 }
 
 private fun storePage(context: Context) = openFirst(
@@ -64,12 +65,12 @@ internal fun appInfo(context: Context) =
  */
 @Composable
 fun rememberPhoneCounting(app: AshstrideApp, onResult: (SyncResult) -> Unit): () -> Unit {
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     fun begin() { scope.launch { onResult(app.healthSync.useRecorder()) } }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) begin() else onResult(SyncResult.NeedsStepPermission)
     }
-    return { if (app.healthSync.recorder.allowed()) begin() else ask.launch(PhoneRecorder.PERMISSION) }
+    return { if (app.healthSync.recorder.allowed()) begin() else ask.open(app, PhoneRecorder.PERMISSION) }
 }
 
 /**
@@ -79,7 +80,7 @@ fun rememberPhoneCounting(app: AshstrideApp, onResult: (SyncResult) -> Unit): ()
 @Composable
 fun SyncLine(app: AshstrideApp, syncedAt: Long?, nowMs: Long) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var result by remember { mutableStateOf<SyncResult?>(null) }
     var busy by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
@@ -127,7 +128,7 @@ fun SyncLine(app: AshstrideApp, syncedAt: Long?, nowMs: Long) {
             r is SyncResult.NeedsPermission && refused -> AshButton("Open Health Connect", onClick = {
                 openFirst(context, Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS), appInfo(context))
             })
-            r is SyncResult.NeedsPermission -> AshButton("Allow access", onClick = { askPermission.launch(HealthPermissions.all) })
+            r is SyncResult.NeedsPermission -> AshButton("Allow access", onClick = { askPermission.open(context, HealthPermissions.all) })
             r is SyncResult.NeedsStepPermission -> AshButton("Open app info", onClick = { openFirst(context, appInfo(context)) })
             update -> AshButton("Get Health Connect", onClick = { storePage(context) })
         }

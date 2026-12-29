@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +32,7 @@ import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.components.drawComet
 import com.ashstride.app.ui.components.drawMeteors
 import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Sky
 import kotlinx.coroutines.launch
 
@@ -59,7 +59,7 @@ internal fun Film(
 ) {
     val stage = rememberStageClock(id, end, beat)
     val seconds = rememberShaderTime()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     BoxWithConstraints(
         Modifier
             .fillMaxSize()

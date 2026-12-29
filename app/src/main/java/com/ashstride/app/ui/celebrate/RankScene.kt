@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -45,6 +44,7 @@ import com.ashstride.app.ui.components.TierEmblem
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.tierColor
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Sky
 import kotlin.math.PI
 import kotlin.math.abs
@@ -88,7 +88,7 @@ fun RankScene(c: Celebration.LevelUp, onDone: () -> Unit) {
     val end = beat + 3300f
     val stage = rememberStageClock(c, end, beat)
     val seconds = rememberShaderTime()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val accent = remember(c) { accentFor(c) }
     val before = if (old != null) tierColor(old.tier) else accent
     val light = lerp(accent, Color.White, 0.45f)

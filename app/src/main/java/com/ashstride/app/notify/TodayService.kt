@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  * on. With the screen off it does nothing at all.
  */
 class TodayService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default + (application as AshstrideApp).calm) }
     private var looking: Job? = null
     private var lastLook = 0L
 

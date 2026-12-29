@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.uiStore by preferencesDataStore(name = "ui_state")
+private val Context.uiStore by preferencesDataStore(name = "ui_state", corruptionHandler = StartAnew)
 
 /** What the celebration system has already shown. A null field means "never recorded": the first run sets it silently. */
 data class SeenMarks(

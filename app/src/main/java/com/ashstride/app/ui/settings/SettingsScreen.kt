@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +66,9 @@ import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.Section
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.health.rememberPhoneCounting
+import com.ashstride.app.ui.open
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
@@ -76,20 +77,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-
 private fun tryStart(context: Context, intent: Intent) {
     try {
         context.startActivity(intent)
     } catch (e: Exception) {
-        toast(context, "This phone does not offer that screen. Open Settings > Apps > Astride by hand.")
+        say(context, "This phone does not offer that screen. Open Settings > Apps > Astride by hand.", long = true)
     }
 }
 
 @Composable
 fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val goal by app.model.goal.collectAsStateWithLifecycle()
     val np = remember { NotifyPrefs(app) }
     val repo = remember { BackupRepository(app) }
@@ -108,7 +107,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
         scope.launch { TodayNote.begin(app) }
     }
     fun allowNotes() {
-        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33) permission.open(context, Manifest.permission.POST_NOTIFICATIONS)
         else tryStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
 
@@ -118,7 +117,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             val ok = withContext(Dispatchers.IO) {
                 try { context.contentResolver.openOutputStream(uri)?.use { it.write(pendingText.toByteArray()) }; true } catch (e: Exception) { false }
             }
-            toast(context, if (ok) "Backup saved" else "Could not save the file")
+            say(context, if (ok) "Backup saved" else "Could not save the file", long = true)
         }
     }
     val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
@@ -126,7 +125,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             val ok = withContext(Dispatchers.IO) {
                 try { context.contentResolver.openOutputStream(uri)?.use { it.write(pendingText.toByteArray()) }; true } catch (e: Exception) { false }
             }
-            toast(context, if (ok) "Steps exported" else "Could not save the file")
+            say(context, if (ok) "Steps exported" else "Could not save the file", long = true)
         }
     }
     var restoreJson by remember { mutableStateOf<BackupData?>(null) }
@@ -140,7 +139,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                 if (text.trimStart().startsWith("{")) restoreJson = BackupCodec.decode(text)
                 else importCsv = BackupCodec.parseCsv(text, goal)
             } catch (e: Exception) {
-                toast(context, e.message ?: "That file could not be read")
+                say(context, e.message ?: "That file could not be read", long = true)
             }
         }
     }
@@ -197,16 +196,16 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             AshButton("Save backup file", onClick = {
                 scope.launch {
                     pendingText = withContext(Dispatchers.IO) { repo.exportJson() }
-                    saveJson.launch("ashstride-backup-" + LocalDate.now() + ".json")
+                    saveJson.open(context, "ashstride-backup-" + LocalDate.now() + ".json")
                 }
             }, modifier = Modifier.fillMaxWidth())
             AshGhostButton("Export steps as CSV", onClick = {
                 scope.launch {
                     pendingText = withContext(Dispatchers.IO) { repo.exportCsv() }
-                    saveCsv.launch("ashstride-steps-" + LocalDate.now() + ".csv")
+                    saveCsv.open(context, "ashstride-steps-" + LocalDate.now() + ".csv")
                 }
             }, modifier = Modifier.fillMaxWidth())
-            AshGhostButton("Restore or import a file", onClick = { openFile.launch(arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth())
+            AshGhostButton("Restore or import a file", onClick = { openFile.open(context, arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth())
             SkyBody("Restoring a backup replaces everything. Importing a CSV only adds or replaces the days it lists. Either way a safety copy is kept inside the app first.")
         }
 
@@ -265,14 +264,14 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
         val current by prefsForPick.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
         val countHere = rememberPhoneCounting(app) {
             showSources = false
-            toast(context, if (it is SyncResult.Synced) "This phone counts your steps from now on" else "This phone may not count your steps yet. Allow Physical activity for Astride.")
+            say(context, if (it is SyncResult.Synced) "This phone counts your steps from now on" else "This phone may not count your steps yet. Allow Physical activity for Astride.", long = true)
         }
         fun pick(pkg: String?) {
             showSources = false
             scope.launch {
                 prefsForPick.setPrimarySource(pkg)
                 app.healthSync.sync()
-                toast(context, "Source changed")
+                say(context, "Source changed", long = true)
             }
         }
         AshDialog(
@@ -344,7 +343,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                     restoreJson = null
                     scope.launch {
                         val n = withContext(Dispatchers.IO) { repo.restore(rj) }
-                        toast(context, "Restored $n days")
+                        say(context, "Restored $n days", long = true)
                     }
                 })
             },
@@ -367,7 +366,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                     importCsv = null
                     scope.launch {
                         val n = withContext(Dispatchers.IO) { repo.importCsv(ic) }
-                        toast(context, "Imported $n days")
+                        say(context, "Imported $n days", long = true)
                     }
                 })
             },

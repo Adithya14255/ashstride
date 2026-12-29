@@ -1,7 +1,5 @@
 package com.ashstride.app.ui.shrine
 
-import com.ashstride.app.ui.guide.GuideTopic
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +43,9 @@ import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.StatRow
 import com.ashstride.app.ui.components.rimColor
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Ui
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -85,7 +85,7 @@ fun MendersPage(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
 fun HonorPage(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val feats by app.model.feats.collectAsStateWithLifecycle()
     val honor by app.model.honor.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val context = LocalContext.current
     Page(contentPadding) {
         BackHeader("Honor", onBack, tip = GuideTopic.HONOR)
@@ -99,7 +99,7 @@ fun HonorPage(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Un
                 onClick = {
                     scope.launch {
                         val ok = app.model.redeemHonor()
-                        Toast.makeText(context, if (ok) "One shard added" else "That did not work just now", Toast.LENGTH_SHORT).show()
+                        say(context, if (ok) "One shard added" else "That did not work just now")
                     }
                 },
             )

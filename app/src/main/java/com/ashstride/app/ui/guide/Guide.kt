@@ -3,9 +3,12 @@ package com.ashstride.app.ui.guide
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -33,9 +36,11 @@ import com.ashstride.app.domain.XpEngine
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.STAR_NAMES
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.theme.Ui
 import java.util.Locale
 import kotlin.math.sin
 
@@ -169,6 +174,36 @@ fun GuideTip(topic: GuideTopic, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The way to the whole guide: its map in small. The stars that were read shine there too. */
+@Composable
+fun GuideStars(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val read = LocalGuide.current.read.orEmpty()
+    val time = rememberShaderTime(everyFrame = false)
+    Column(
+        modifier.clip(RoundedCornerShape(Ui.RadiusSmall)).clickable(role = Role.Button, onClickLabel = "Open the guide", onClick = onClick).padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.size(46.dp)) {
+            val lit = read.size * SMALL_MAP.size / GuideTopic.entries.size
+            val at = SMALL_MAP.map { Offset(size.width * it.x, size.height * it.y) }
+            for (i in 1 until at.size) drawLine(Sky.Silver.copy(alpha = 0.40f), at[i - 1], at[i], 1.dp.toPx())
+            for ((i, p) in at.withIndex()) {
+                val beat = 0.5f + 0.5f * sin(time.value * 1.3f + i * 1.9f)
+                val color = SMALL_TONES[i]
+                if (i < lit || i == 0) drawGuideStar(p, (11f + 1.5f * beat).dp.toPx(), color, 0.75f + 0.25f * beat)
+                else {
+                    drawCircle(Glow.radial(listOf(color.copy(alpha = 0.20f + 0.20f * beat), Color.Transparent), p, 7.dp.toPx()), 7.dp.toPx(), p)
+                    drawCircle(Sky.Bright.copy(alpha = 0.70f + 0.30f * beat), 1.7.dp.toPx(), p)
+                }
+            }
+        }
+        SmallLabel("Guide\u00A0›", maxLines = 1)
+    }
+}
+
+private val SMALL_MAP = listOf(Offset(0.20f, 0.74f), Offset(0.36f, 0.36f), Offset(0.62f, 0.56f), Offset(0.82f, 0.20f))
+private val SMALL_TONES = listOf(GuideTopic.STEPS.color, GuideTopic.LEVELS.color, GuideTopic.STREAK.color, GuideTopic.SHOWERS.color)
 
 /** A star of the guide with its light round it. */
 internal fun DrawScope.drawGuideStar(at: Offset, r: Float, color: Color, glow: Float) {

@@ -1,7 +1,7 @@
 package com.ashstride.app.wallpaper
 
 import android.app.WallpaperColors
-import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.service.wallpaper.WallpaperService
 import android.view.Choreographer
@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.ashstride.app.AshstrideApp
+import com.ashstride.app.data.SkyBook
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.WallpaperPlace
 import com.ashstride.app.ui.components.RingShaders
@@ -20,9 +22,12 @@ import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
 import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.widget.WallpaperLife
 import com.ashstride.app.ui.widget.WidgetFacts
 import com.ashstride.app.ui.widget.drawWallpaper
 import com.ashstride.app.widget.SkyNow
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,27 +38,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The live wallpaper: your star behind your apps, with a ring that fills as you walk. It moves for a moment when the screen comes on or is
- * tapped and then stands still, so it costs next to nothing.
+ * The live wallpaper: your star behind your apps, always in motion for as long as it can be seen, with a ring that fills as you walk (see
+ * [WallpaperLife]). Behind another app or with the screen off nothing is drawn at all. While the phone saves power it moves only when it
+ * is touched or the screen comes on.
  */
 class StarWallpaper : WallpaperService() {
     override fun onCreateEngine(): Engine = StarEngine()
 
-    private inner class StarEngine : Engine(), Choreographer.FrameCallback {
-        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    internal inner class StarEngine : Engine(), Choreographer.FrameCallback {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + (application as AshstrideApp).calm)
+        private val life = WallpaperLife()
         private var facts: WidgetFacts? = null
         private var star: ShaderPaint? = null
         private var ring: RingShaders? = null
+        private var shower = false
         private var ready = false
         private var visible = false
         private var place = WallpaperPlace.USUAL
+        private var aside = 0f
 
-        /** When the present movement began, and the point in the life of the star where it did. */
-        private var since = 0L
-        private var from = 7f
-        private var shown = 7f
-        private var fillFrom = 0f
-        private var filled = 0f
+        private var hiddenAt = 0L
+        private var last = 0L
+        private var restful = false
+        private var askedAt = 0L
+
+        /** How long drawing takes, in milliseconds, evened out over some frames. */
+        private var cost = 0f
 
         override fun onCreate(holder: SurfaceHolder) {
             super.onCreate(holder)
@@ -66,7 +76,7 @@ class StarWallpaper : WallpaperService() {
 
         override fun onDestroy() {
             open--
-            Choreographer.getInstance().removeFrameCallback(this)
+            pause()
             scope.cancel()
             super.onDestroy()
         }
@@ -74,6 +84,10 @@ class StarWallpaper : WallpaperService() {
         private suspend fun read() {
             try {
                 withContext(Dispatchers.IO) { SkyNow.read(applicationContext) }?.let { take(it.facts) }
+                shower = withContext(Dispatchers.IO) {
+                    val seed = (applicationContext as AshstrideApp).db.xpDao().getByType(SkyBook.SEED).firstOrNull()?.ref
+                    seed != null && SkyBook.showersOf(seed, LocalDate.now().plusDays(1), ZoneId.systemDefault()).any { it.isOn(System.currentTimeMillis()) }
+                }
             } catch (e: Exception) {
                 // What is on the screen stays there.
             }
@@ -85,56 +99,70 @@ class StarWallpaper : WallpaperService() {
             if (before?.flame?.star != f.flame.star) {
                 star = ShaderPaint.compile(StarShaders.star(f.flame.star))
                 if (ring == null) ring = RingShaders.compile()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) notifyColorsChanged()
+                notifyColorsChanged()
             }
-            if (before == null || before.fraction != f.fraction || before.flame != f.flame) if (visible) stir() else draw()
+            if (visible) go() else draw()
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
-            if (!visible) { Choreographer.getInstance().removeFrameCallback(this); return }
-            stir()
+            if (!visible) { hiddenAt = SystemClock.elapsedRealtime(); pause(); return }
+            life.wake(afresh = SystemClock.elapsedRealtime() - hiddenAt > 4_000L)
+            askedAt = 0L
+            go()
             scope.launch { read() }
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder, format, width, height)
             ready = true
-            draw()
+            if (visible) go() else draw()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             ready = false
-            Choreographer.getInstance().removeFrameCallback(this)
+            pause()
             super.onSurfaceDestroyed(holder)
         }
 
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = draw()
 
-        override fun onTouchEvent(event: MotionEvent) {
-            if (event.action == MotionEvent.ACTION_DOWN) stir()
+        override fun onOffsetsChanged(xOffset: Float, yOffset: Float, xOffsetStep: Float, yOffsetStep: Float, xPixelOffset: Int, yPixelOffset: Int) {
+            // Home screens that do not tell where they stand always say the same, and then nothing moves aside.
+            aside = if (xOffsetStep > 0f && xOffsetStep < 1f && xOffset.isFinite()) (xOffset - 0.5f) * 2f else 0f
+            if (visible) go()
         }
 
-        /** Sets the star in motion for a moment. */
-        private fun stir() {
-            from = shown
-            fillFrom = filled
-            since = SystemClock.uptimeMillis()
-            if (SkyNow.still(applicationContext)) { filled = facts?.fraction ?: 0f; draw(); return }
+        override fun onTouchEvent(event: MotionEvent) {
+            if (event.action == MotionEvent.ACTION_DOWN) { life.touch(event.x, event.y); if (visible) go() }
+        }
+
+        private fun pause() {
+            Choreographer.getInstance().removeFrameCallback(this)
+            last = 0L
+        }
+
+        private fun go() {
+            if (SkyNow.still(applicationContext)) { life.settle(facts?.fraction ?: 0f); draw(); return }
             Choreographer.getInstance().run { removeFrameCallback(this@StarEngine); postFrameCallback(this@StarEngine) }
         }
 
         override fun doFrame(frameTimeNanos: Long) {
-            if (!visible || !ready) return
-            val x = ((SystemClock.uptimeMillis() - since) / MOVE_MS.toFloat()).coerceIn(0f, 1f)
-            // It sets off at once and comes to rest softly: the way covered is that of something that slows down evenly.
-            val way = 1f - (1f - x) * (1f - x)
-            shown = from + way * MOVE_MS / 2000f
-            val goal = facts?.fraction ?: 0f
-            val f = (x / 0.45f).coerceAtMost(1f).let { 1f - (1f - it) * (1f - it) * (1f - it) }
-            filled = fillFrom + (goal - fillFrom) * f
+            if (!visible || !ready) { last = 0L; return }
+            life.step(if (last == 0L) 0f else (frameTimeNanos - last) / 1e9f, facts?.fraction ?: 0f, aside)
+            last = frameTimeNanos
+            val from = System.nanoTime()
             draw()
-            if (x < 1f) Choreographer.getInstance().postFrameCallback(this) else if (shown > 600f) shown = 7f
+            cost += ((System.nanoTime() - from) / 1e6f - cost) * 0.1f
+            val now = SystemClock.elapsedRealtime()
+            if (now - askedAt > 5_000L) { askedAt = now; restful = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true }
+            val next = Choreographer.getInstance()
+            when {
+                life.busy -> next.postFrameCallback(this)
+                restful -> last = 0L
+                // Slow things look the same at thirty pictures a second, and cost half as much. A slower phone gets fewer.
+                else -> next.postFrameCallbackDelayed(this, if (cost > 22f) 60L else 26L)
+            }
         }
 
         private fun draw() {
@@ -143,9 +171,9 @@ class StarWallpaper : WallpaperService() {
             // Only the graphics chip can run the star programs.
             val canvas = try { surfaceHolder.lockHardwareCanvas() } catch (e: RuntimeException) { null } ?: return
             try {
-                if (!visible) filled = f.fraction
+                if (!visible) life.settle(f.fraction)
                 CanvasDrawScope().draw(Density(resources.displayMetrics.density), LayoutDirection.Ltr, Canvas(canvas), Size(canvas.width.toFloat(), canvas.height.toFloat())) {
-                    drawWallpaper(f, star, ring, shown, filled, place)
+                    drawWallpaper(f, star, ring, life.seconds, life.filled, place, life.shift, life.ripples, shower)
                 }
             } finally {
                 try { surfaceHolder.unlockCanvasAndPost(canvas) } catch (e: RuntimeException) { ready = false }
@@ -159,7 +187,6 @@ class StarWallpaper : WallpaperService() {
     }
 
     companion object {
-        private const val MOVE_MS = 3200L
         private var open = 0
         private val news = MutableStateFlow<WidgetFacts?>(null)
 

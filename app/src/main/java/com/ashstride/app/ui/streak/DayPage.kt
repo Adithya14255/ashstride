@@ -26,7 +26,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.MendCheck
 import com.ashstride.app.domain.SkyDay
 import com.ashstride.app.domain.SkyDays
@@ -66,11 +66,11 @@ import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.starPalette
+import com.ashstride.app.ui.components.starPreviewInfo
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.LabelSans
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
-import com.ashstride.app.domain.FlameInfo
-import com.ashstride.app.ui.components.starPreviewInfo
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -96,7 +96,7 @@ fun DayPage(app: AshstrideApp, date: LocalDate, onDate: (LocalDate) -> Unit, onD
     val goal by model.goal.collectAsStateWithLifecycle()
     val samples by model.samples.collectAsStateWithLifecycle()
     val inventory by model.inventory.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var busy by remember { mutableStateOf(false) }
     val day = SkyDays.of(date, days, today, goal)
     val hours = remember(date, samples) { SkyDays.hours(date, samples, ZoneId.systemDefault()) }

@@ -1,42 +1,27 @@
 package com.ashstride.app.ui.profile
 
-import com.ashstride.app.ui.journey.PlacePicture
-import com.ashstride.app.ui.components.starPreviewInfo
-import com.ashstride.app.ui.components.rememberStarStill
-import com.ashstride.app.ui.components.StarfieldBackground
-import com.ashstride.app.ui.components.SmallLabel
-import com.ashstride.app.ui.components.STAR_NAMES
-import com.ashstride.app.domain.Words
-import com.ashstride.app.domain.FlameEngine
-import com.ashstride.app.data.CardLook
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.border
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,40 +29,53 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.data.CardLook
+import com.ashstride.app.domain.Constellations
+import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.domain.StarChart
+import com.ashstride.app.domain.TitleEngine
+import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.Choice
-import com.ashstride.app.ui.components.Page
-import com.ashstride.app.ui.components.SkyBody
-import com.ashstride.app.ui.theme.Ui
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ashstride.app.domain.Constellations
-import com.ashstride.app.domain.StarChart
-import com.ashstride.app.domain.TitleEngine
 import com.ashstride.app.ui.components.NewArt
+import com.ashstride.app.ui.components.Page
+import com.ashstride.app.ui.components.STAR_NAMES
+import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SmallLabel
+import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.medalName
+import com.ashstride.app.ui.components.rememberStarStill
+import com.ashstride.app.ui.components.starPreviewInfo
+import com.ashstride.app.ui.journey.PlacePicture
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
+import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.widget.WidgetFacts
 import java.time.YearMonth
+import kotlinx.coroutines.launch
 
 /** Choose one of the three cards and save it as a picture. What stands here is the picture itself, only smaller. */
 @Composable
 fun CardsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     var saving by remember { mutableStateOf(false) }
     val model = app.model
@@ -106,7 +104,7 @@ fun CardsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
         Choice(ShareCard.values().map { it.label }, chosen, onSelect = { chosen = it })
         // The card before this one stays until the new one is drawn, so nothing flickers while you try things out.
         val drawn by produceState<Pair<ShareCard, ImageBitmap>?>(null, card, facts) {
-            if (facts != null) value = card to withContext(Dispatchers.Default) { CardExport.render(context, facts, card, card.w * 3 / 4) }
+            if (facts != null) CardExport.alone { CardExport.render(context, facts, card, card.w * 3 / 4) }?.let { value = card to it }
         }
         Box(
             // The tall card stays small enough that what you choose below it can be seen on it.
@@ -144,8 +142,8 @@ fun CardsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> 
                 val f = facts ?: return@AshButton
                 saving = true
                 scope.launch {
-                    val ok = try { withContext(Dispatchers.Default) { CardExport.save(context, f, card) } } finally { saving = false }
-                    Toast.makeText(context, if (ok) "Saved to Pictures/Astride" else "The card could not be saved", Toast.LENGTH_SHORT).show()
+                    val ok = try { CardExport.alone { CardExport.save(context, f, card) } == true } finally { saving = false }
+                    say(context, if (ok) "Saved to Pictures/Astride" else "The card could not be saved")
                 }
             },
         )

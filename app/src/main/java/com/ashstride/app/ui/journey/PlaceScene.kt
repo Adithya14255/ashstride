@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -54,6 +53,7 @@ import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Sky
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -88,7 +88,7 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
     val still = rememberReduceMotion()
     val stage = rememberStageClock(place, ALL_SHOWN, Float.MAX_VALUE)
     val seconds = rememberShaderTime()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val close: () -> Unit = {
         scope.launch {
             if (!still) open.animateTo(0f, tween(360, easing = FastOutSlowInEasing))

@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +45,6 @@ import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.TitleEngine
 import com.ashstride.app.ui.SubScreen
-import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.BadgeArt
@@ -59,8 +57,10 @@ import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.Section
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.TierEmblem
+import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.tierColor
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.AshHigh
 import com.ashstride.app.ui.theme.Cinder
 import com.ashstride.app.ui.theme.DisplaySerif
@@ -105,7 +105,7 @@ fun AvatarView(name: String, ring: Color, auraRank: Int, modifier: Modifier = Mo
 fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (SubScreen) -> Unit) {
     val model = app.model
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val goal by model.goal.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val chosenFlame by model.flame.collectAsStateWithLifecycle()
@@ -149,7 +149,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (Sub
                         Text(
                             name,
                             style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.clickable { editName = true },
+                            modifier = Modifier.clickable(onClickLabel = "Change your name") { editName = true },
                         )
                         SkyBody("Tap to rename", color = Sky.Muted)
                         Spacer(Modifier.height(6.dp))
@@ -193,7 +193,6 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (Sub
                 LinkRow("Star gallery and ranks", "Every star you have lit, and which one you wear") { onOpen(SubScreen.TIERS) }
                 LinkRow("Badges", "${badges.size} earned") { onOpen(SubScreen.BADGES) }
                 LinkRow("Stats", "Averages, months and records") { onOpen(SubScreen.STATS) }
-                LinkRow("Guide", "What everything here is, as a map of stars") { onOpen(SubScreen.GUIDE) }
                 LinkRow("Settings", "Alerts, backup and syncing") { onOpen(SubScreen.SETTINGS) }
             }
         }

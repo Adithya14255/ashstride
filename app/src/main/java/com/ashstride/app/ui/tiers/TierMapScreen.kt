@@ -1,6 +1,5 @@
 package com.ashstride.app.ui.tiers
 
-import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,7 +38,6 @@ import com.ashstride.app.domain.LevelCurve
 import com.ashstride.app.domain.LevelInfo
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.ui.Fmt
-import com.ashstride.app.ui.components.fadeUnderHeader
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.Choice
 import com.ashstride.app.ui.components.HairBar
@@ -48,7 +45,10 @@ import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SkyHair
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.TierEmblem
+import com.ashstride.app.ui.components.fadeUnderHeader
 import com.ashstride.app.ui.components.tierColor
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import kotlinx.coroutines.launch
@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: Int, onBack: () -> Unit) {
     val snap by app.model.snapshot.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
 
     Column(
         modifier = Modifier

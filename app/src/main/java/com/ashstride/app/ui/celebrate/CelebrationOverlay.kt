@@ -10,13 +10,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.rememberSafeScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -36,7 +36,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
 
     val still = rememberReduceMotion()
     val shown = remember { Animatable(if (still) 1f else 0f) }
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var leaving by remember { mutableStateOf(false) }
     val leave: () -> Unit = {
         if (!leaving) {

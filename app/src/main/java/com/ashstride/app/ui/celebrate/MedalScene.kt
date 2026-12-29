@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -62,6 +61,7 @@ import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.tierColor
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.DisplaySerif
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Sky
@@ -112,7 +112,7 @@ internal fun accentFor(c: Celebration): Color = when (c) {
 fun MedalScene(c: Celebration, onDone: () -> Unit) {
     val stage = rememberStageClock(c, END, BEAT)
     val seconds = rememberShaderTime()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val accent = remember(c) { accentFor(c) }
     val light = lerp(accent, Color.White, 0.45f)
     val words = remember(c) { wordsFor(c) }

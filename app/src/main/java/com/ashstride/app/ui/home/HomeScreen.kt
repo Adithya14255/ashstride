@@ -37,7 +37,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +66,7 @@ import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.LocalCurtain
 import com.ashstride.app.ui.ShrineState
+import com.ashstride.app.ui.SubScreen
 import com.ashstride.app.ui.Tab
 import com.ashstride.app.ui.components.DISK_TILT_DEG
 import com.ashstride.app.ui.components.Figure
@@ -88,7 +88,9 @@ import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.rippleStrength
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.starRadius
+import com.ashstride.app.ui.guide.GuideStars
 import com.ashstride.app.ui.health.SyncLine
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
@@ -109,12 +111,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onNavigate: (Tab) -> Unit, onOpenTierMap: (Int) -> Unit, onOpenWorld: () -> Unit) {
+fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onNavigate: (Tab) -> Unit, onOpenTierMap: (Int) -> Unit, onOpen: (SubScreen) -> Unit) {
     val model = app.model
     var showFlame by remember { mutableStateOf(false) }
     val ledger by model.ledger.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val chosenFlame by model.flame.collectAsStateWithLifecycle()
     val today by model.today.collectAsStateWithLifecycle()
     val goal by model.goal.collectAsStateWithLifecycle()
@@ -150,10 +152,11 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
         ) {
             Row(Modifier.counted(0), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(DateTimeFormatter.ofPattern("EEE, d MMMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
+                Text(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
                 SyncLine(app, syncedAt, nowMs)
                 }
-                world?.let { WorldOrb(it, calls = it.calls || it.giftReady(today, nowMs), onClick = onOpenWorld) }
+                GuideStars { onOpen(SubScreen.GUIDE) }
+                world?.let { WorldOrb(it, calls = it.calls || it.giftReady(today, nowMs), onClick = { onOpen(SubScreen.WORLD) }) }
             }
 
             val s = snap

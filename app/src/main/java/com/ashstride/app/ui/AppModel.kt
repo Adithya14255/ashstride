@@ -1,32 +1,21 @@
 package com.ashstride.app.ui
 
-import com.ashstride.app.ui.guide.GuideTopic
-import com.ashstride.app.notify.MeteorAlarm
-import com.ashstride.app.domain.WalkPace
-import com.ashstride.app.domain.SkyDays
-import com.ashstride.app.domain.SkyDay
-import kotlinx.coroutines.CancellationException
-import com.ashstride.app.domain.WorldState
-import com.ashstride.app.domain.WorldRules
-import com.ashstride.app.domain.WorldBook
-import com.ashstride.app.domain.MeteorShower
-import com.ashstride.app.domain.MeteorRules
-import com.ashstride.app.data.toBookRows
-import com.ashstride.app.data.SkyBook
 import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.data.SkyBook
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.db.BadgeUnlock
 import com.ashstride.app.data.db.ChallengeWeek
 import com.ashstride.app.data.db.Inventory
 import com.ashstride.app.data.db.MendLog
 import com.ashstride.app.data.db.XpEvent
+import com.ashstride.app.data.toBookRows
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
 import com.ashstride.app.domain.BadgeVariant
-import com.ashstride.app.domain.CareerStats
 import com.ashstride.app.domain.Brought
+import com.ashstride.app.domain.CareerStats
 import com.ashstride.app.domain.Challenge
 import com.ashstride.app.domain.ChallengeCodec
 import com.ashstride.app.domain.ChallengeGenerator
@@ -42,6 +31,8 @@ import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.MendCheck
 import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.MenderStash
+import com.ashstride.app.domain.MeteorRules
+import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.ProgressSnapshot
 import com.ashstride.app.domain.RerollRules
@@ -49,6 +40,8 @@ import com.ashstride.app.domain.RetrieveCheck
 import com.ashstride.app.domain.RewardRules
 import com.ashstride.app.domain.ShardReward
 import com.ashstride.app.domain.ShrineEngine
+import com.ashstride.app.domain.SkyDay
+import com.ashstride.app.domain.SkyDays
 import com.ashstride.app.domain.StatsEngine
 import com.ashstride.app.domain.StatsSummary
 import com.ashstride.app.domain.StepSample
@@ -56,29 +49,37 @@ import com.ashstride.app.domain.Story
 import com.ashstride.app.domain.StoryParser
 import com.ashstride.app.domain.StreakEngine
 import com.ashstride.app.domain.Tier
+import com.ashstride.app.domain.WalkPace
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.domain.WonChallenge
+import com.ashstride.app.domain.WorldBook
+import com.ashstride.app.domain.WorldRules
+import com.ashstride.app.domain.WorldState
 import com.ashstride.app.domain.toLedger
+import com.ashstride.app.notify.MeteorAlarm
 import com.ashstride.app.sync.ConfirmedDays
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.celebrate.Celebration
+import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.widget.Widgets
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -93,7 +94,12 @@ class AppModel(private val app: AshstrideApp) {
     private val db = app.db
     private val prefs = SyncPrefs(app)
     val uiPrefs = UiPrefs(app)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + app.calm)
+
+    /** Always the newest value. When reading fails, it tries again a little later: a page must not stay empty for good, and the app must not close over it. */
+    private fun <T> Flow<T>.kept(first: T): StateFlow<T> =
+        retryWhen { e, tries -> app.failed(e); delay(minOf(30_000L, 500L * (tries + 1))); e is Exception }.stateIn(scope, SharingStarted.Eagerly, first)
+
     private val settleLock = Mutex()
     private val rewardLock = Mutex()
 
@@ -107,26 +113,26 @@ class AppModel(private val app: AshstrideApp) {
 
     val ledger: StateFlow<List<LedgerDay>> =
         db.dayDao().observeAll().map { rows -> rows.toLedger() }.flowOn(Dispatchers.Default)
-            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+            .kept(emptyList())
 
     /** When steps were last read from Health Connect successfully (null before the first sync). */
-    val lastSyncedAt: StateFlow<Long?> = prefs.lastSyncEpochMs.stateIn(scope, SharingStarted.Eagerly, null)
-    val goal: StateFlow<Int> = prefs.goalFlow.stateIn(scope, SharingStarted.Eagerly, SyncPrefs.DEFAULT_GOAL)
+    val lastSyncedAt: StateFlow<Long?> = prefs.lastSyncEpochMs.kept(null)
+    val goal: StateFlow<Int> = prefs.goalFlow.kept(SyncPrefs.DEFAULT_GOAL)
 
     val inventory: StateFlow<Inventory> =
         db.inventoryDao().observe().map { it ?: Inventory() }
-            .stateIn(scope, SharingStarted.Eagerly, Inventory())
+            .kept(Inventory())
 
     val snapshot: StateFlow<ProgressSnapshot?> =
         combine(ledger, _today, db.xpDao().observeTotal()) { l, t, x ->
             if (l.isEmpty()) null else Progress.compute(l, t, x)
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     /** The star the player picked as their indicator, or -1 for "always the newest unlocked". */
-    val indicator: StateFlow<Int> = uiPrefs.indicatorFlow.stateIn(scope, SharingStarted.Eagerly, UiPrefs.AUTO_STAR)
+    val indicator: StateFlow<Int> = uiPrefs.indicatorFlow.kept(UiPrefs.AUTO_STAR)
 
     /** Whether the picked star is worn in its flawless form. */
-    val indicatorPure: StateFlow<Boolean> = uiPrefs.indicatorPureFlow.stateIn(scope, SharingStarted.Eagerly, false)
+    val indicatorPure: StateFlow<Boolean> = uiPrefs.indicatorPureFlow.kept(false)
 
     /**
      * The streak star as the player wants to see it: their chosen star (in the form they chose) if it is available, else the
@@ -137,7 +143,7 @@ class AppModel(private val app: AshstrideApp) {
             s?.let {
                 FlameEngine.withChoice(it.flame, pick, pure, it.streak.pure, it.streak.bestPure, it.streak.runHasMend)
             }
-        }.stateIn(scope, SharingStarted.Eagerly, null)
+        }.kept(null)
 
     suspend fun setIndicator(star: Int, pure: Boolean = false) = uiPrefs.setIndicator(star, pure)
 
@@ -154,36 +160,36 @@ class AppModel(private val app: AshstrideApp) {
 
     val stats: StateFlow<StatsSummary?> =
         combine(ledger, _today) { l, t -> if (l.isEmpty()) null else StatsEngine.summarize(l, t) }
-            .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+            .flowOn(Dispatchers.Default).kept(null)
 
     // ---- Journey -------------------------------------------------------------------------------
 
     val journey: StateFlow<JourneyPosition?> =
         ledger.map { l ->
             if (l.isEmpty()) null else JourneyEngine.position(story, l.sumOf { it.distanceKm })
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     // ---- Shrine --------------------------------------------------------------------------------
 
     private val weekRows: StateFlow<List<ChallengeWeek>> =
-        db.challengeDao().observeAll().stateIn(scope, SharingStarted.Eagerly, emptyList())
+        db.challengeDao().observeAll().kept(emptyList())
 
     /** Steps a minute when walking, from the quarter hours of the last weeks. */
-    val pace: StateFlow<Int> by lazy { samples.map { WalkPace.perMinute(it) }.stateIn(scope, SharingStarted.Eagerly, WalkPace.USUAL) }
+    val pace: StateFlow<Int> by lazy { samples.map { WalkPace.perMinute(it) }.kept(WalkPace.USUAL) }
 
     /** Every stored day as a star of its own. */
     val skyDays: StateFlow<Map<LocalDate, SkyDay>> =
-        combine(ledger, _today) { l, t -> SkyDays.all(l, t) }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
+        combine(ledger, _today) { l, t -> SkyDays.all(l, t) }.flowOn(Dispatchers.Default).kept(emptyMap())
 
     /** Steps in quarter hours, for the last weeks. */
     val samples: StateFlow<List<StepSample>> =
         db.bucketDao().observeAll().map { rows -> rows.map { StepSample(it.startMs, it.steps) } }
-            .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+            .flowOn(Dispatchers.Default).kept(emptyList())
 
     val shrine: StateFlow<ShrineState?> =
         combine(weekRows, ledger, samples, _today) { rows, l, s, t ->
             if (l.isEmpty()) null else ShrineState.build(rows, l, s, t, ZoneId.systemDefault())
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     /** Weekly wins, newest first. They feed the badge list, XP and the profile. */
     val wins: StateFlow<List<WonChallenge>> =
@@ -196,7 +202,7 @@ class AppModel(private val app: AshstrideApp) {
                     WonChallenge(c, date)
                 }
             }
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+        }.flowOn(Dispatchers.Default).kept(emptyList())
 
     // ---- Meteor showers and the own world --------------------------------------------------------
 
@@ -206,7 +212,7 @@ class AppModel(private val app: AshstrideApp) {
     private val showers: StateFlow<List<MeteorShower>> =
         combine(db.xpDao().observeByType(SkyBook.SEED), _today) { rows, t ->
             rows.firstOrNull()?.ref?.let { SkyBook.showersOf(it, t.plusDays(1), ZoneId.systemDefault()) } ?: emptyList()
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+        }.flowOn(Dispatchers.Default).kept(emptyList())
 
     /** The meteor shower that is on right now, with what it has brought so far, or null. */
     val meteor: StateFlow<MeteorNow?> =
@@ -215,7 +221,7 @@ class AppModel(private val app: AshstrideApp) {
                 val steps = MeteorRules.steps(m, s)
                 MeteorNow(m, steps, MeteorRules.bonusXp(steps, l.firstOrNull { it.date == m.date }?.goal ?: goal.value))
             }
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     /** Changes when a shower begins, and again a little after its end, when its sum is known. */
     private val showerClock: Flow<Int> =
@@ -224,7 +230,7 @@ class AppModel(private val app: AshstrideApp) {
     val world: StateFlow<WorldState?> =
         combine(db.xpDao().observeByTypes(WorldBook.TYPES), snapshot, ledger) { rows, s, l ->
             if (s == null || rows.isEmpty()) null else WorldBook.read(rows.toBookRows(), s.level.level, l)
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     suspend fun feedWorld(amount: Int): Int = withContext(Dispatchers.IO) { book.feed(levelNow(), amount) }
     suspend fun breakThrough(): Boolean = withContext(Dispatchers.IO) { book.breakThrough(levelNow()) }
@@ -237,7 +243,7 @@ class AppModel(private val app: AshstrideApp) {
     val guideRead: StateFlow<Set<String>?> =
         db.xpDao().observeByType(WorldBook.DUST).map { rows ->
             rows.mapNotNull { r -> r.ref?.let(WorldBook::grant)?.key }.filter { it.startsWith("guide:") }.map { it.removePrefix("guide:") }.toSet()
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     /** Lights a star of the guide. Returns the world dust it paid: nothing when it was lit already. */
     suspend fun readGuide(topic: GuideTopic): Int = withContext(Dispatchers.IO) {
@@ -285,7 +291,7 @@ class AppModel(private val app: AshstrideApp) {
     /** Great feats are computed from the ledger, like badges, together with the ones on record: once earned, always earned. */
     val feats: StateFlow<FeatSummary> =
         combine(ledger, db.badgeDao().observeAll()) { l, kept -> if (l.isEmpty()) FeatSummary.EMPTY else FeatEngine.evaluate(l, keptFeats(kept)) }
-            .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, FeatSummary.EMPTY)
+            .flowOn(Dispatchers.Default).kept(FeatSummary.EMPTY)
 
     /** Honor earned by feats minus honor already spent at the shrine (spends live in xp_event, so backups carry them). */
     val honor: StateFlow<HonorState> =
@@ -299,14 +305,14 @@ class AppModel(private val app: AshstrideApp) {
             }
             val earned = f.honorEarned + (w?.brought?.sumOf { it.honor } ?: 0)
             HonorState(earned, spent, HonorRules.balance(earned, spent), thisWeek)
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, HonorState(0, 0, 0, 0))
+        }.flowOn(Dispatchers.Default).kept(HonorState(0, 0, 0, 0))
 
     val badgeEntries: StateFlow<List<BadgeEntry>> =
         combine(snapshot, wins, feats) { s, w, f -> BadgeCatalog.entries(s?.badges ?: emptyList(), w, f.records) }
-            .flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyList())
+            .flowOn(Dispatchers.Default).kept(emptyList())
 
     val mendsUsed: StateFlow<Int> =
-        db.mendDao().observeCount().stateIn(scope, SharingStarted.Eagerly, 0)
+        db.mendDao().observeCount().kept(0)
 
     val career: StateFlow<CareerStats?> =
         combine(snapshot, stats, wins, mendsUsed, journey) { s, st, w, m, j ->
@@ -322,16 +328,16 @@ class AppModel(private val app: AshstrideApp) {
                 mendersUsed = m,
                 journeyFraction = j.fraction,
             )
-        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+        }.flowOn(Dispatchers.Default).kept(null)
 
     val profileName: StateFlow<String> =
-        uiPrefs.nameFlow.stateIn(scope, SharingStarted.Eagerly, UiPrefs.DEFAULT_NAME)
+        uiPrefs.nameFlow.kept(UiPrefs.DEFAULT_NAME)
     val profileTitleId: StateFlow<String?> =
-        uiPrefs.titleFlow.stateIn(scope, SharingStarted.Eagerly, null)
+        uiPrefs.titleFlow.kept(null)
     val equippedBadge: StateFlow<String?> =
-        uiPrefs.equippedFlow.stateIn(scope, SharingStarted.Eagerly, null)
+        uiPrefs.equippedFlow.kept(null)
     val showcase: StateFlow<List<String>> =
-        uiPrefs.showcaseFlow.stateIn(scope, SharingStarted.Eagerly, emptyList())
+        uiPrefs.showcaseFlow.kept(emptyList())
 
     // ---- Celebrations --------------------------------------------------------------------------
 

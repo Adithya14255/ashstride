@@ -23,6 +23,7 @@ import com.ashstride.app.ui.LocalCurtain
 import com.ashstride.app.ui.Opening
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.starPalette
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.AshstrideTheme
 import kotlinx.coroutines.launch
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as AshstrideApp
+        if (savedInstanceState == null && intent?.getBooleanExtra(Again.TOLD, false) == true) say(this, "Something went wrong, so Astride started again.", long = true)
         val last = LastStar.read(this)
         setContent {
             // The whole app takes its accent colour from the star being shown; until that is read, from the one of last time.

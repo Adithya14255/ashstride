@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.provider.MediaStore
+import android.util.Log
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
@@ -24,9 +25,25 @@ import com.ashstride.app.ui.widget.drawWidgetStarPlain
 import com.ashstride.app.ui.year.YearCard
 import com.ashstride.app.ui.year.YearPictures
 import com.ashstride.app.ui.year.drawYearCard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Paints the cards and saves them as PNG in Pictures/Astride. Nothing leaves the phone unless you share it. */
 object CardExport {
+    private val turn = Mutex()
+
+    /**
+     * Does [work] on a picture, one at a time: each takes the phone a moment, and somebody who taps through the stars asks for many. Those that
+     * are no longer wanted when their turn comes are never drawn. Null when it could not be done.
+     */
+    suspend fun <T : Any> alone(work: () -> T): T? = turn.withLock {
+        withContext(Dispatchers.Default) {
+            try { work() } catch (e: Exception) { Log.w("Astride", "No picture", e); null }
+        }
+    }
+
     /** A saved card is this many times the size it is designed in. */
     private const val SCALE = 2
 

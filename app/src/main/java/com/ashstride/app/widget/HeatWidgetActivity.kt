@@ -23,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +36,7 @@ import com.ashstride.app.ui.components.Choice
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.StarfieldBackground
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.AshstrideTheme
 import com.ashstride.app.ui.theme.Ui
@@ -55,7 +55,7 @@ class HeatWidgetActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AshstrideTheme {
-                val scope = rememberCoroutineScope()
+                val scope = rememberSafeScope()
                 HeatChoice(HeatWidgetProvider.span(this, id)) { days ->
                     HeatWidgetProvider.setSpan(this, id, days)
                     scope.launch {

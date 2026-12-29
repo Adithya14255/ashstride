@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.notifyStore by preferencesDataStore(name = "notify_state")
+private val Context.notifyStore by preferencesDataStore(name = "notify_state", corruptionHandler = StartAnew)
 
 /** Alert settings and the "already sent" markers that keep each alert to once per day or week. */
 class NotifyPrefs(private val context: Context) {

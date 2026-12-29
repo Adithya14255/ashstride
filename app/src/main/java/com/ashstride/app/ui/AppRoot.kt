@@ -23,7 +23,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -55,8 +54,10 @@ import com.ashstride.app.ui.home.HomeScreen
 import com.ashstride.app.ui.journey.JourneyScreen
 import com.ashstride.app.ui.journey.OpenPlace
 import com.ashstride.app.ui.journey.PlaceScene
+import com.ashstride.app.ui.open
 import com.ashstride.app.ui.profile.CardsScreen
 import com.ashstride.app.ui.profile.ProfileScreen
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.settings.SettingsScreen
 import com.ashstride.app.ui.shrine.HonorPage
 import com.ashstride.app.ui.shrine.MendersPage
@@ -105,7 +106,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val goal by app.model.goal.collectAsStateWithLifecycle()
     val celebrations by app.model.celebrations.collectAsStateWithLifecycle()
     val meteor by app.model.meteor.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     // Null until it is read: nothing may be celebrated before it is known that the introduction is over.
     val met by app.model.uiPrefs.welcomedFlow.collectAsStateWithLifecycle(null)
     val welcomed = met != false
@@ -122,6 +123,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     // [quiet]: the opening is still on, so a celebration waits until it can be seen.
     val head = if (quiet || met != true) null else celebrations.firstOrNull()
     val layers = remember { FullScreenLayers() }
+    val door = GuideDoor(guideRead) { topic = it }
     val covered = layers.any || place != null || head != null || !welcomed
 
     // What a full-screen page hides is not drawn: the page then has the phone to itself.
@@ -129,7 +131,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     Box(Modifier.fillMaxSize()) {
         StarfieldBackground(Modifier.fillMaxSize().then(seen))
         if (meteor != null) MeteorSky(Modifier.fillMaxSize().then(seen))
-        CompositionLocalProvider(LocalFullScreenLayers provides layers, LocalGuide provides GuideDoor(guideRead) { topic = it }) {
+        CompositionLocalProvider(LocalFullScreenLayers provides layers, LocalGuide provides door) {
             Scaffold(
                 // Screen readers must not read the page that is hidden under a full-screen one.
                 modifier = if (covered) seen.clearAndSetSemantics { } else seen,
@@ -150,7 +152,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     SubScreen.WORLD -> WorldScreen(app, inner) { sub = SubScreen.NONE }
                     SubScreen.GUIDE -> GuideScreen(app, inner) { sub = SubScreen.NONE }
                     SubScreen.NONE -> when (tab) {
-                        Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap) { sub = SubScreen.WORLD }
+                        Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap) { sub = it }
                         Tab.STREAK -> StreakScreen(app, inner)
                         Tab.SHRINE -> ShrineScreen(app, inner) { sub = it }
                         Tab.JOURNEY -> JourneyScreen(app, inner) { place = it }
@@ -162,7 +164,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
         }
         StatusBarShade()
         place?.let { PlaceScene(it) { place = null } }
-        FullScreenHost(layers)
+        CompositionLocalProvider(LocalGuide provides door) { FullScreenHost(layers) }
         // Before anything else, once: what all of this is about.
         if (!welcomed) WelcomeScreen(app) { scope.launch { app.model.uiPrefs.setWelcomed() } }
         if (head != null) {
@@ -189,12 +191,12 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
 @Composable
 private fun AskForNotes(app: AshstrideApp, ready: Boolean) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) scope.launch { TodayNote.begin(app) } }
     LaunchedEffect(ready) {
         if (!ready || app.model.uiPrefs.askedNotes()) return@LaunchedEffect
         delay(1_500)
         app.model.uiPrefs.setAskedNotes()
-        if (ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.open(app, Manifest.permission.POST_NOTIFICATIONS)
     }
 }

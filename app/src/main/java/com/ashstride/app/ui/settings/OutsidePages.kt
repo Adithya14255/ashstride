@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -30,7 +29,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +57,8 @@ import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.drawNight
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.rememberStarShader
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.widget.drawWallpaper
 import com.ashstride.app.wallpaper.StarWallpaper
@@ -110,7 +110,7 @@ internal fun WidgetDialog(w: HomeWidget, onClose: () -> Unit) {
 @Composable
 internal fun WallpaperPage(app: AshstrideApp, onClose: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     val prefs = app.model.uiPrefs
     val now by produceState<SkyNow?>(null) { value = SkyNow.read(context) }
     var place by remember { mutableFloatStateOf(WallpaperPlace.USUAL) }
@@ -151,7 +151,7 @@ internal fun WallpaperPage(app: AshstrideApp, onClose: () -> Unit) {
                         AshButton("Use it", {
                             scope.launch {
                                 prefs.setWallpaperPlace(place)
-                                if (!openWallpaper(context)) Toast.makeText(context, "Choose Astride under Wallpaper, Live wallpapers in the phone's settings", Toast.LENGTH_LONG).show()
+                                if (!openWallpaper(context)) say(context, "Choose Astride under Wallpaper, Live wallpapers in the phone's settings", long = true)
                             }
                         }, Modifier.weight(1f))
                     }

@@ -52,8 +52,11 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
     /** What a test wants stored besides the long history. */
     protected open fun more() = Unit
 
+    /** What has been walked so far. */
+    protected open fun history() = app.seedFarAlong()
+
     @Before fun seed() {
-        app.seedFarAlong()
+        history()
         more()
         kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWelcomed(); app.model.uiPrefs.setWorldMet() }
         rule.mainClock.autoAdvance = false
@@ -62,13 +65,19 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
 
     protected fun waitFor(what: String, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000
-        while (!done()) { if (System.currentTimeMillis() > end) fail("$what did not come"); Thread.sleep(20) }
+        while (!done()) { if (System.currentTimeMillis() > end) fail("$what did not come: snapshot ${app.model.snapshot.value != null}, ledger ${app.model.ledger.value.size}, failures ${app.failures.map { it.stackTraceToString().take(1500) }}, waiting: ${Thread.getAllStackTraces().filter { (_, s) -> s.any { "ashstride" in it.className || "room" in it.className } }.map { (t, s) -> t.name + " " + s.take(14) }}"); Thread.sleep(20) }
     }
 
     protected fun show(ms: Long = 6_000, content: @androidx.compose.runtime.Composable () -> Unit) {
         val c = androidx.compose.runtime.mutableStateOf(content)
         rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) { AshstrideTheme { Box { c.value() } } }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                val layers = androidx.compose.runtime.remember { com.ashstride.app.ui.components.FullScreenLayers() }
+                AshstrideTheme { Box {
+                    CompositionLocalProvider(com.ashstride.app.ui.components.LocalFullScreenLayers provides layers) { c.value() }
+                    com.ashstride.app.ui.components.FullScreenHost(layers)
+                } }
+            }
         }
         systemBars()
         settle(ms)

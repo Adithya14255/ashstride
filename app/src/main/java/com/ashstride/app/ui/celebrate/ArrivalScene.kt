@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -45,6 +44,7 @@ import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.journey.PlaceFrame
 import com.ashstride.app.ui.journey.PlacePicture
 import com.ashstride.app.ui.journey.drawYou
+import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Sky
 import kotlin.math.hypot
 import kotlinx.coroutines.launch
@@ -64,7 +64,7 @@ private val OVERLAP = 26.dp
 fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
     val stage = rememberStageClock(c, DONE, ARRIVE)
     val seconds = rememberShaderTime()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
 
     BoxWithConstraints(
         Modifier
