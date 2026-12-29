@@ -15,14 +15,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.ashstride.app.notify.TodayNote
 import com.ashstride.app.ui.AppRoot
-import com.ashstride.app.ui.LocalCurtain
 import com.ashstride.app.ui.LastStar
+import com.ashstride.app.ui.LocalCurtain
 import com.ashstride.app.ui.Opening
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.AshstrideTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private enum class Stage { CLOSED, LIFTING, OPEN }
@@ -61,6 +64,7 @@ class MainActivity : ComponentActivity() {
         model.inForeground = true
         model.refreshToday()
         model.syncNow()
+        lifecycleScope.launch { TodayNote.begin(application as AshstrideApp) }
     }
 
     override fun onPause() {

@@ -69,6 +69,7 @@ import com.ashstride.app.domain.Tier
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.CrystalPalette
 import com.ashstride.app.ui.components.FlameShapes
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.crystalPalette
 import com.ashstride.app.ui.components.drawShaderStar
@@ -172,12 +173,6 @@ private fun nextStepGoal(total: Long): Long {
     val ladder = longArrayOf(100_000L, 250_000L, 500_000L, 1_000_000L, 2_500_000L, 5_000_000L, 10_000_000L)
     for (m in ladder) if (total < m) return m
     return (total / 5_000_000L + 1L) * 5_000_000L
-}
-
-private fun compact(v: Long): String = when {
-    v >= 1_000_000L -> String.format(java.util.Locale.US, "%.1fM", v / 1_000_000.0)
-    v >= 10_000L -> String.format(java.util.Locale.US, "%.0fk", v / 1_000.0)
-    else -> Fmt.n(v)
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -604,7 +599,7 @@ fun DrawScope.drawCardFace(
     arch.close()
     if (part == null || part == CardPart.GROUND) clipPath(arch) {
         drawRect(
-            Brush.radialGradient(
+            Glow.radial(
                 listOf(
                     lerp(Sky.Zenith, pal.glow, 0.22f),
                     lerp(Gilt.NightMid, pal.deep, 0.38f),
@@ -815,7 +810,6 @@ fun DrawScope.drawStatPanel(
     val u = w / PANEL_W
     val pal = crystalPalette(d.flame)
     val shift = 0.5f
-    val tau = TAU
 
     val panel = chamfer(0f, 0f, w, h, 34f * u)
     drawPath(
@@ -938,7 +932,7 @@ fun DrawScope.drawStatPanel(
             drawCircle(Gilt.GoldMid.copy(alpha = 0.55f), mr, Offset(cx, my), style = Stroke(2.5f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f * u, 8f * u))))
         } else {
             val rc = rimColor(b.rim)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF2B2A36), Gilt.Night), center = Offset(cx, my), radius = mr), mr, Offset(cx, my))
+            drawCircle(Glow.radial(listOf(Color(0xFF2B2A36), Gilt.Night), center = Offset(cx, my), radius = mr), mr, Offset(cx, my))
             drawCircle(metal(shift, cx - mr, my - mr, cx + mr, my + mr), mr, Offset(cx, my), style = Stroke(6f * u))
             drawCircle(rc, mr - 9f * u, Offset(cx, my), style = Stroke(2.5f * u))
             if (b.stitched) drawCircle(Color.White.copy(alpha = 0.6f), mr - 16f * u, Offset(cx, my), style = Stroke(1.5f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * u, 5f * u))))
@@ -992,7 +986,7 @@ fun AshProfileSuite(d: CardData, modifier: Modifier = Modifier) {
                 val light = 0.5f + 0.5f * sin(TAU * i * 0.07f)
                 drawCircle(Sky.Bright.copy(alpha = 0.05f + 0.14f * light), (0.8f + (i % 3) * 0.4f).dp.toPx(), Offset(fx * size.width, fy * size.height))
             }
-            drawRect(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.12f), Color.Transparent), center = Offset(size.width * 0.38f, size.height * 0.4f), radius = size.width * 0.7f))
+            drawRect(Glow.radial(listOf(Sky.Fire.copy(alpha = 0.12f), Color.Transparent), center = Offset(size.width * 0.38f, size.height * 0.4f), radius = size.width * 0.7f))
         }
         Column(Modifier.fillMaxWidth()) {
             AshCardView(d, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), suite = true, scene = scene)
@@ -1024,7 +1018,7 @@ fun AshCardView(d: CardData, modifier: Modifier = Modifier, suite: Boolean = fal
             .drawBehind {
                 val pad = 8.dp.toPx()
                 drawRoundRect(
-                    brush = Brush.radialGradient(
+                    brush = Glow.radial(
                         listOf(Sky.Fire.copy(alpha = 0.22f), Sky.Dust.copy(alpha = 0.08f), Color.Transparent),
                         center = Offset(size.width / 2f, size.height * 0.42f),
                         radius = size.width * 0.62f,

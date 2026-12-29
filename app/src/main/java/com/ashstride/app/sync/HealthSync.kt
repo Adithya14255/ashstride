@@ -66,12 +66,7 @@ class HealthSync(
 
     /** Only one sync runs at a time (app, 15-minute job and 30-minute job may all ask). */
     suspend fun sync(background: Boolean = false): SyncResult =
-        syncLock.withLock {
-            val result = syncInner(background)
-            // Keep the outcome so Settings can show why the app is not updating, instead of failing silently.
-            try { prefs.saveResult(result.describe(background), System.currentTimeMillis()) } catch (e: Exception) { /* best effort */ }
-            result
-        }
+        syncLock.withLock { syncInner(background) }
 
     private suspend fun syncInner(background: Boolean): SyncResult = withContext(Dispatchers.IO) {
         try {

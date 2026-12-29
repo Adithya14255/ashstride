@@ -57,6 +57,7 @@ import com.ashstride.app.ui.celebrate.EXIT_LIFT
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshGhostButton
 import com.ashstride.app.ui.components.FlameView
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.STAR_NAMES
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyBody
@@ -179,7 +180,7 @@ private fun Dial(day: SkyDay, hours: List<Int>?) {
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.16f), Color.Transparent), center, size.height * 0.62f), size.height * 0.62f)
+            drawCircle(Glow.radial(listOf(tint.copy(alpha = 0.16f), Color.Transparent), center, size.height * 0.62f), size.height * 0.62f)
             drawDial(day, hours, tint, grow.value)
             if (hours != null) for (h in 0 until 24 step 6) {
                 val t = measurer.measure("$h", TextStyle(fontFamily = LabelSans, fontSize = 12.sp, color = Sky.Muted))

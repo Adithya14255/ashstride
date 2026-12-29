@@ -22,6 +22,7 @@ class NotifyPrefs(private val context: Context) {
     private val milestoneOn = booleanPreferencesKey("milestone_on")
     private val meteorOn = booleanPreferencesKey("meteor_on")
     private val sentMeteor = stringPreferencesKey("sent_meteor")
+    private val todayOn = booleanPreferencesKey("today_on")
     private val quietOn = booleanPreferencesKey("quiet_on")
     private val quietFrom = intPreferencesKey("quiet_from")
     private val quietTo = intPreferencesKey("quiet_to")
@@ -41,6 +42,7 @@ class NotifyPrefs(private val context: Context) {
             shrineMinutes = this[shrineAt] ?: d.shrineMinutes,
             milestonesEnabled = this[milestoneOn] ?: d.milestonesEnabled,
             meteorsEnabled = this[meteorOn] ?: d.meteorsEnabled,
+            todayEnabled = this[todayOn] ?: d.todayEnabled,
             quietEnabled = this[quietOn] ?: d.quietEnabled,
             quietStartMinutes = this[quietFrom] ?: d.quietStartMinutes,
             quietEndMinutes = this[quietTo] ?: d.quietEndMinutes,
@@ -55,6 +57,7 @@ class NotifyPrefs(private val context: Context) {
             it[shrineAt] = s.shrineMinutes
             it[milestoneOn] = s.milestonesEnabled
             it[meteorOn] = s.meteorsEnabled
+            it[todayOn] = s.todayEnabled
             it[quietOn] = s.quietEnabled
             it[quietFrom] = s.quietStartMinutes
             it[quietTo] = s.quietEndMinutes

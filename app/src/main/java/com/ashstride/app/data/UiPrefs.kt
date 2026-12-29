@@ -3,6 +3,7 @@ package com.ashstride.app.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,6 +26,13 @@ data class SeenMarks(
 /** The look of a card to share. [place]: a place on the road, -1 for the night, null for what suits the card. [star] -1: the one that is worn. */
 data class CardLook(val place: Int? = null, val star: Int = -1, val pure: Boolean = false)
 
+/** How high the star of the live wallpaper stands: its middle, as a part of the screen from the top. */
+object WallpaperPlace {
+    /** Clear of the clock on the lock screen above it, and of the fingerprint sensor below. */
+    const val USUAL = 0.57f
+    val RANGE = 0.30f..0.68f
+}
+
 /** Profile choices and celebration bookkeeping. Everything stays on the device. */
 class UiPrefs(private val context: Context) {
     private val nameKey = stringPreferencesKey("profile_name")
@@ -43,23 +51,25 @@ class UiPrefs(private val context: Context) {
     private val showerOverKey = stringPreferencesKey("shower_over")
     private val welcomedKey = booleanPreferencesKey("welcomed")
     private val worldMetKey = booleanPreferencesKey("world_met")
+    private val wallpaperPlaceKey = floatPreferencesKey("wallpaper_place")
+    private val askedNotesKey = booleanPreferencesKey("asked_notes")
     private val cardStarKey = intPreferencesKey("card_star")
     private val cardStarPureKey = booleanPreferencesKey("card_star_pure")
     private val cardPlaceKey = intPreferencesKey("card_place")
     private val indicatorKey = intPreferencesKey("indicator_star")
     private val indicatorPureKey = booleanPreferencesKey("indicator_pure")
 
-    /** The star the player chose to show as their indicator (index into the sixteen), or -1 for "always the newest unlocked". */
+    /** The star the player chose to show as their indicator (index into the fourteen), or -1 for "always the newest unlocked". */
     val indicatorFlow: Flow<Int> = context.uiStore.data.map { it[indicatorKey] ?: AUTO_STAR }
     suspend fun indicator(): Int = context.uiStore.data.first()[indicatorKey] ?: AUTO_STAR
     suspend fun setIndicator(star: Int, pure: Boolean = false) {
         context.uiStore.edit {
             it[indicatorKey] = star
-            it[indicatorPureKey] = pure && star >= 0
+            it[indicatorPureKey] = pure
         }
     }
 
-    /** True when the picked star is worn in its flawless form. */
+    /** True when the star is worn in its flawless form, be it a picked one or always the newest. */
     val indicatorPureFlow: Flow<Boolean> = context.uiStore.data.map { it[indicatorPureKey] ?: false }
     suspend fun indicatorPure(): Boolean = context.uiStore.data.first()[indicatorPureKey] ?: false
 
@@ -100,6 +110,14 @@ class UiPrefs(private val context: Context) {
     /** True once the film of how the own world is born has been shown. */
     val worldMetFlow: Flow<Boolean> = context.uiStore.data.map { it[worldMetKey] ?: false }
     suspend fun setWorldMet() { context.uiStore.edit { it[worldMetKey] = true } }
+
+    /** How high the star of the live wallpaper stands. */
+    val wallpaperPlaceFlow: Flow<Float> = context.uiStore.data.map { it[wallpaperPlaceKey] ?: WallpaperPlace.USUAL }
+    suspend fun setWallpaperPlace(v: Float) { context.uiStore.edit { it[wallpaperPlaceKey] = v.coerceIn(WallpaperPlace.RANGE) } }
+
+    /** True once the phone's question about notifications has been put. */
+    suspend fun askedNotes(): Boolean = context.uiStore.data.first()[askedNotesKey] ?: false
+    suspend fun setAskedNotes() { context.uiStore.edit { it[askedNotesKey] = true } }
 
     /** What was last chosen for a card to share: background (-1: the night) and star (-1: the one that is worn). */
     val cardLookFlow: Flow<CardLook> = context.uiStore.data.map { CardLook(it[cardPlaceKey], it[cardStarKey] ?: AUTO_STAR, it[cardStarPureKey] ?: false) }

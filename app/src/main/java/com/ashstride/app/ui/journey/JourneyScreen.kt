@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.journey
 
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -204,7 +205,7 @@ private fun LegBar(fraction: Float) {
         drawLine(Sky.Dust, Offset(r, y), Offset(x, y), 2.dp.toPx(), StrokeCap.Round)
         drawCircle(Sky.Dust, 3.dp.toPx(), Offset(r, y))
         drawCircle(Ui.Text3, 3.dp.toPx(), Offset(size.width - r, y), style = Stroke(1.2.dp.toPx()))
-        drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.6f), Color.Transparent), Offset(x, y), r * 1.1f), r * 1.1f, Offset(x, y))
+        drawCircle(Glow.radial(listOf(Sky.Dust.copy(alpha = 0.6f), Color.Transparent), Offset(x, y), r * 1.1f), r * 1.1f, Offset(x, y))
         drawPath(sparklePath(x, y, r, r * 0.3f), Color.White)
     }
 }

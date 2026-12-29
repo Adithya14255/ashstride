@@ -13,8 +13,8 @@ android {
         applicationId = "com.ashstride.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 61
-        versionName = "0.17.0"
+        versionCode = 62
+        versionName = "0.18.0"
     }
 
     // One fixed key for every build, so a new APK installs over the old one
@@ -54,7 +54,6 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

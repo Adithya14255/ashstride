@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
@@ -26,6 +25,7 @@ import com.ashstride.app.ui.celebrate.drawShock
 import com.ashstride.app.ui.celebrate.drawSparks
 import com.ashstride.app.ui.celebrate.easeInOut
 import com.ashstride.app.ui.celebrate.easeOut
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SmallLabel
@@ -151,7 +151,7 @@ internal fun DustScene() {
             drawGathering(center, size.width * 0.52f, Sky.Dust, part(s, 0f, 2.4f))
             drawGathering(center, size.width * 0.52f, Color.White, part(s, 1.4f, 3.8f))
             val r = size.minDimension * (0.10f + 0.24f * easeInOut(part(s, 0.4f, 3.8f)))
-            drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.35f), Color.Transparent), center, r * 1.7f), r * 1.7f)
+            drawCircle(Glow.radial(listOf(Sky.Dust.copy(alpha = 0.35f), Color.Transparent), center, r * 1.7f), r * 1.7f)
             if (s < 4.2f) inset(size.width / 2f - r, size.height / 2f - r) { drawDustMark(s, 1f - part(s, 3.4f, 4.2f)) }
         }
         WorldView(WorldTier.DUST, Modifier.fillMaxSize().graphicsLayer { alpha = part(now(), 3.4f, 4.6f) * (1f - part(now(), 5.7f, 6f)) }, growth = { easeInOut(part(now(), 3.4f, 5f)) })

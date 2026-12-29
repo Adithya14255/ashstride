@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.ashstride.app.data.UiPrefs
+import com.ashstride.app.data.WallpaperPlace
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
@@ -26,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,6 +46,7 @@ class StarWallpaper : WallpaperService() {
         private var ring: RingShaders? = null
         private var ready = false
         private var visible = false
+        private var place = WallpaperPlace.USUAL
 
         /** When the present movement began, and the point in the life of the star where it did. */
         private var since = 0L
@@ -56,6 +60,7 @@ class StarWallpaper : WallpaperService() {
             setTouchEventsEnabled(true)
             open++
             scope.launch { news.collect { if (it != null) take(it) } }
+            scope.launch { UiPrefs(applicationContext).wallpaperPlaceFlow.catch { }.collect { place = it; draw() } }
             scope.launch { read() }
         }
 
@@ -140,7 +145,7 @@ class StarWallpaper : WallpaperService() {
             try {
                 if (!visible) filled = f.fraction
                 CanvasDrawScope().draw(Density(resources.displayMetrics.density), LayoutDirection.Ltr, Canvas(canvas), Size(canvas.width.toFloat(), canvas.height.toFloat())) {
-                    drawWallpaper(f, star, ring, shown, filled)
+                    drawWallpaper(f, star, ring, shown, filled, place)
                 }
             } finally {
                 try { surfaceHolder.unlockCanvasAndPost(canvas) } catch (e: RuntimeException) { ready = false }

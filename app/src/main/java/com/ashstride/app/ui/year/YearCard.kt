@@ -4,7 +4,6 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -19,6 +18,7 @@ import com.ashstride.app.domain.Words
 import com.ashstride.app.domain.YearRecap
 import com.ashstride.app.domain.YearRecapEngine
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.GlyphLine
 import com.ashstride.app.ui.components.STAR_NAMES
 import com.ashstride.app.ui.components.drawAstride
@@ -64,7 +64,7 @@ private fun DrawScope.paint(card: YearCard, art: YearPictures, display: Typeface
     val dim = lerp(Color(0xFF7C8198), tones.hot, 0.10f)
     val mid = Offset(540f, 760f)
     drawRect(night)
-    drawRect(Brush.radialGradient(0f to tones.tint, 0.55f to lerp(night, tones.tint, 0.45f), 1f to night, center = mid, radius = 1150f))
+    drawRect(Glow.radial(0f to tones.tint, 0.55f to lerp(night, tones.tint, 0.45f), 1f to night, center = mid, radius = 1150f))
     val rnd = java.util.Random(r.year.toLong())
     repeat(210) { drawCircle(Color.White.copy(alpha = 0.10f + 0.5f * rnd.nextFloat()), 0.8f + 1.9f * rnd.nextFloat() * rnd.nextFloat(), Offset(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height)) }
     fun line(s: String, y: Float, px: Float, color: Color, face: Typeface?, weight: Int = 0, x: Float = 540f, room: Float = 940f, align: Paint.Align = Paint.Align.CENTER) = text(s, x, y, px, color, face, weight, align, room)
@@ -79,8 +79,8 @@ private fun DrawScope.paint(card: YearCard, art: YearPictures, display: Typeface
     for (m in r.months) {
         val a = (-PI / 2 + 2 * PI * (m.month - 1) / 12).toFloat()
         val at = Offset(mid.x + wheel * cos(a), mid.y + wheel * sin(a))
-        drawCircle(Brush.radialGradient(listOf(night.copy(alpha = 0.9f), Color.Transparent), at, 92f), 92f, at)
-        if (m.light > 0f) drawCircle(Brush.radialGradient(listOf(tones.mid.copy(alpha = 0.26f * m.light), Color.Transparent), at, 96f), 96f, at)
+        drawCircle(Glow.radial(listOf(night.copy(alpha = 0.9f), Color.Transparent), at, 92f), 92f, at)
+        if (m.light > 0f) drawCircle(Glow.radial(listOf(tones.mid.copy(alpha = 0.26f * m.light), Color.Transparent), at, 96f), 96f, at)
         art.beasts.getOrNull(m.month - 1)?.let { drawImage(it, dstOffset = IntOffset((at.x - 62f).toInt(), (at.y - 74f).toInt()), dstSize = IntSize(124, 124), alpha = 0.14f + 0.86f * m.light, filterQuality = FilterQuality.High) }
         text(Month.of(m.month).getDisplayName(TextStyle.SHORT, Locale.getDefault()), at.x, at.y + 80f, 24f, if (m.days > 0) pale else dim, label, 400, Paint.Align.CENTER, 120f)
     }

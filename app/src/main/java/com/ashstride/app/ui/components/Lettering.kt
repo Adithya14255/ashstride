@@ -78,7 +78,7 @@ private class Quill(val s: DrawScope, val k: Float) {
 
     fun glow(x: Float, y: Float, r: Float, color: Color, a: Float = 1f) {
         val o = at(x, y)
-        s.drawCircle(Brush.radialGradient(listOf(color.copy(alpha = color.alpha * a.coerceIn(0f, 1f)), color.copy(alpha = 0f)), o, r * k), r * k, o)
+        s.drawCircle(Glow.radial(listOf(color.copy(alpha = color.alpha * a.coerceIn(0f, 1f)), color.copy(alpha = 0f)), o, r * k), r * k, o)
     }
 
     fun star(x: Float, y: Float, r: Float, a: Float = 1f, color: Color = Color.White) {

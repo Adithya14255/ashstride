@@ -1,27 +1,26 @@
 package com.ashstride.app.ui.components
 
-import kotlinx.coroutines.delay
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.ui.theme.Sky
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 /** True when the person has switched animations off in the system settings (animator duration scale 0). */
 @Composable
@@ -95,7 +94,7 @@ private fun DrawScope.drawSky() {
     drawRect(Sky.Zenith)
     scale(size.width * 1.2f / reach, 1f, middle) {
         drawRect(
-            Brush.radialGradient(0f to Sky.Horizon, 0.48f to Sky.Mid, 1f to Sky.Zenith, center = middle, radius = reach),
+            Glow.radial(0f to Sky.Horizon, 0.48f to Sky.Mid, 1f to Sky.Zenith, center = middle, radius = reach),
             topLeft = Offset(middle.x - reach, middle.y - reach), size = Size(2f * reach, 2f * reach),
         )
     }

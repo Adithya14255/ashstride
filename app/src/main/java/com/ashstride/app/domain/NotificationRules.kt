@@ -14,6 +14,8 @@ data class NotifySettings(
     val quietEnabled: Boolean = true,
     val quietStartMinutes: Int = 22 * 60,
     val quietEndMinutes: Int = 7 * 60,
+    /** Today's steps always stand in the notifications. */
+    val todayEnabled: Boolean = true,
 )
 
 /** Pure rules for when an alert may fire. The caller supplies the clock and the data; nothing here touches Android. */
@@ -21,6 +23,13 @@ object NotificationRules {
     private const val EARLIEST_NUDGE = 15 * 60
 
     const val DAY_MINUTES = 24 * 60
+
+    /** The line under today's steps in the notification that stays: what is left, how long that takes, and the streak. */
+    fun todayLine(steps: Int, goal: Int, walkMinutes: Int, streak: Int): String {
+        val left = goal - steps
+        val run = if (streak > 0) " · day $streak" else ""
+        return if (left <= 0) "Goal met$run" else "${"%,d".format(java.util.Locale.US, left)} to go, ${WalkPace.words(walkMinutes)}$run"
+    }
 
     /** Quiet hours may wrap past midnight (22:00 to 07:00). Equal start and end means no quiet time. */
     fun inQuietHours(s: NotifySettings, minuteOfDay: Int): Boolean {

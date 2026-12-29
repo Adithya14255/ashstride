@@ -49,6 +49,7 @@ import com.ashstride.app.ui.celebrate.exitRoom
 import com.ashstride.app.ui.celebrate.rememberStageClock
 import com.ashstride.app.ui.celebrate.rise
 import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rememberReduceMotion
@@ -132,13 +133,13 @@ fun PlaceScene(place: OpenPlace, onClosed: () -> Unit) {
                     if (x < 1f && place.reached) {
                         val r = 30.dp.toPx() + hypot(size.width, size.height) * 1.2f * x
                         val dark = Sky.Zenith.copy(alpha = 0.72f * open.value * (1f - 0.6f * x))
-                        drawRect(Brush.radialGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to dark, center = you, radius = r))
+                        drawRect(Glow.radial(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to dark, center = you, radius = r))
                     }
                     if (place.reached) {
                         val flicker = 0.9f + 0.1f * sin(seconds.value * 5.3f) * sin(seconds.value * 2.1f)
                         val r = 88.dp.toPx() * flicker
                         val lit = stage.part(200f, 900f)
-                        drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.42f * lit), Sky.Dust.copy(alpha = 0.12f * lit), Color.Transparent), you, r), r, you, blendMode = BlendMode.Screen)
+                        drawCircle(Glow.radial(listOf(Sky.Dust.copy(alpha = 0.42f * lit), Sky.Dust.copy(alpha = 0.12f * lit), Color.Transparent), you, r), r, you, blendMode = BlendMode.Screen)
                     }
                     // The lower edge melts into the page, and the top is darker so the clock can be read.
                     drawRect(Brush.verticalGradient(0f to Sky.Zenith.copy(alpha = 0.55f * open.value), 0.14f to Color.Transparent))

@@ -7,8 +7,6 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-data class LedgerSummary(val days: Int, val steps: Long, val km: Double)
-
 @Dao
 interface DayDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -45,8 +43,6 @@ interface DayDao {
     @Query("SELECT * FROM day_entry ORDER BY date DESC")
     fun observeAll(): Flow<List<DayEntry>>
 
-    @Query("SELECT COUNT(*) AS days, COALESCE(SUM(steps), 0) AS steps, COALESCE(SUM(distanceKm), 0.0) AS km FROM day_entry")
-    fun observeSummary(): Flow<LedgerSummary>
 }
 
 @Dao

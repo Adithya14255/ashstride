@@ -34,15 +34,15 @@ class SmoothScrollTest(private val name: String) : FitTest("w364dp-h800dp-560dpi
         if (name in listOf("Calendar", "Year")) tap(name)
         val view = android.view.inspector.WindowInspector.getGlobalWindowViews().maxByOrNull { it.width * it.height }!!
         val node = android.graphics.RenderNode("cost").apply { setPosition(0, 0, view.width, view.height) }
-        fun draw() = rule.runOnUiThread { val c = node.beginRecording(view.width, view.height); view.draw(c); node.endRecording() }
-        repeat(5) { draw(); rule.mainClock.advanceTimeByFrame() }
+        fun paint() = rule.runOnUiThread { val c = node.beginRecording(view.width, view.height); view.draw(c); node.endRecording() }
+        repeat(5) { paint(); rule.mainClock.advanceTimeByFrame() }
         fun page() = nodes().filter { (it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f }.maxByOrNull { it.size.height }
         fun frame(move: Float): Double {
             val from = System.nanoTime()
             if (move != 0f) rule.runOnUiThread { page()?.let { it.config[SemanticsActions.ScrollBy].action!!(0f, move) } }
             val moved = System.nanoTime()
             rule.mainClock.advanceTimeByFrame()
-            draw()
+            paint()
             return (System.nanoTime() - (if (move != 0f) moved else from)) / 1e6
         }
         repeat(60) { frame(70f) }

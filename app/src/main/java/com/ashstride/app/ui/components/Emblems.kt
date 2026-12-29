@@ -1,31 +1,24 @@
 package com.ashstride.app.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -37,7 +30,6 @@ import com.ashstride.app.domain.LevelInfo
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.ui.theme.Ash
 import com.ashstride.app.ui.theme.Cinder
-import com.ashstride.app.ui.theme.Ember
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Smoke
 import kotlin.math.cos
@@ -52,40 +44,6 @@ fun tierColor(tier: Tier): Color = when (tier) {
     Tier.WARDEN -> Color(0xFFC7CDD4)
     Tier.PARAGON -> Gold
     Tier.IMMORTAL -> Color(0xFF9FDDF7)
-}
-
-/** Daily step ring: eases up to the day's fraction and turns gold, with a soft glow, once the goal is met. */
-@Composable
-fun StepRing(steps: Int, goal: Int, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val target = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
-    val fraction by animateFloatAsState(target, tween(1100, easing = FastOutSlowInEasing), label = "ring")
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val met = goal > 0 && steps >= goal
-    val fill = if (met) Gold else Ember
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = 16.dp.toPx()
-            val inset = stroke / 2f + 6.dp.toPx()
-            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
-            drawArc(
-                color = track, startAngle = 0f, sweepAngle = 360f, useCenter = false,
-                topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke),
-            )
-            if (fraction > 0f) {
-                // Glow underlay, then the ring itself.
-                drawArc(
-                    color = fill.copy(alpha = 0.22f), startAngle = -90f, sweepAngle = 360f * fraction, useCenter = false,
-                    topLeft = Offset(inset, inset), size = arcSize,
-                    style = Stroke(stroke + 8.dp.toPx(), cap = StrokeCap.Round),
-                )
-                drawArc(
-                    color = fill, startAngle = -90f, sweepAngle = 360f * fraction, useCenter = false,
-                    topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round),
-                )
-            }
-        }
-        content()
-    }
 }
 
 private fun polygon(cx: Float, cy: Float, r: Float, n: Int, startDeg: Double): Path {
@@ -148,7 +106,7 @@ private fun RankMedal(picture: ImageBitmap, level: LevelInfo, color: Color, modi
     Box(modifier.size(emblemSize), contentAlignment = Alignment.Center) {
         if (!bare) Canvas(Modifier.fillMaxSize()) {
             val glow = size.minDimension * (0.50f + 0.04f * minOf(level.immortalRank, 4))
-            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent), center, glow), glow, center)
+            drawCircle(Glow.radial(listOf(color.copy(alpha = 0.30f), Color.Transparent), center, glow), glow, center)
         }
         Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.High)
         val label = "${level.level}"
@@ -199,7 +157,7 @@ fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp =
                 }
             }
             if (!bare) drawCircle(
-                brush = Brush.radialGradient(listOf(color.copy(alpha = 0.28f), Color.Transparent), Offset(cx, cy), r * 1.7f),
+                brush = Glow.radial(listOf(color.copy(alpha = 0.28f), Color.Transparent), Offset(cx, cy), r * 1.7f),
                 radius = r * 1.7f, center = Offset(cx, cy),
             )
             val body = tierShape(level.tier, cx, cy, r)
@@ -233,7 +191,7 @@ fun TierEmblem(level: LevelInfo, modifier: Modifier = Modifier, emblemSize: Dp =
                 .padding(bottom = (sz * 0.06f).dp)
                 .drawBehind {
                     drawCircle(
-                        brush = Brush.radialGradient(
+                        brush = Glow.radial(
                             listOf(color.copy(alpha = 0.45f), Color.Transparent),
                             center = center,
                             radius = size.minDimension * 0.55f,

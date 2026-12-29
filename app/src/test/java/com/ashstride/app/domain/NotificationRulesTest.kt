@@ -86,4 +86,10 @@ class NotificationRulesTest {
         assertEquals("Streak 100", NotificationRules.milestoneText(listOf("Streak 100")))
         assertEquals("A and 2 more", NotificationRules.milestoneText(listOf("A", "B", "C")))
     }
+
+    @Test fun `the line of the notification that stays`() {
+        assertEquals("4,281 to go, 45 min · day 489", NotificationRules.todayLine(5_719, 10_000, 45, 489))
+        assertEquals("Goal met · day 490", NotificationRules.todayLine(10_000, 10_000, 0, 490))
+        assertEquals("10,000 to go, 1 h 40 min", NotificationRules.todayLine(0, 10_000, 100, 0))
+    }
 }

@@ -21,8 +21,6 @@ class SyncPrefs(private val context: Context) {
     private val lastSyncDateKey = stringPreferencesKey("last_sync_date")
     private val lastSyncEpochKey = longPreferencesKey("last_sync_epoch_ms")
     private val goalKey = intPreferencesKey("goal")
-    private val lastResultKey = stringPreferencesKey("last_result")
-    private val lastResultAtKey = longPreferencesKey("last_result_at")
     private val primaryKey = stringPreferencesKey("primary_source")
     private val autoSourceKey = stringPreferencesKey("auto_source")
     private val autoCheckedKey = stringPreferencesKey("auto_checked")
@@ -39,16 +37,6 @@ class SyncPrefs(private val context: Context) {
     val goalFlow: Flow<Int> = context.syncStore.data.map { it[goalKey] ?: DEFAULT_GOAL }
 
     val lastSyncEpochMs: Flow<Long?> = context.syncStore.data.map { it[lastSyncEpochKey] }
-
-    /** The latest sync outcome as a sentence, and when it happened (works or not, unlike [lastSyncEpochMs]). */
-    val lastResult: Flow<String?> = context.syncStore.data.map { it[lastResultKey] }
-    val lastResultAt: Flow<Long?> = context.syncStore.data.map { it[lastResultAtKey] }
-    suspend fun saveResult(text: String, epochMs: Long) {
-        context.syncStore.edit {
-            it[lastResultKey] = text
-            it[lastResultAtKey] = epochMs
-        }
-    }
 
     suspend fun saveSync(token: String, date: String, epochMs: Long) {
         context.syncStore.edit {
@@ -68,7 +56,6 @@ class SyncPrefs(private val context: Context) {
 
     /** "<steps source or ->|<yyyy-MM-dd>|<distance source or ->", worked out once a day so distance reads are cheap. */
     suspend fun distanceChoice(): String? = context.syncStore.data.first()[distanceChoiceKey]
-    val distanceChoiceFlow: Flow<String?> = context.syncStore.data.map { it[distanceChoiceKey] }
     suspend fun setDistanceChoice(v: String) {
         context.syncStore.edit { it[distanceChoiceKey] = v }
     }

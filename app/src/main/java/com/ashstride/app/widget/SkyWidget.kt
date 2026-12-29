@@ -19,6 +19,7 @@ import com.ashstride.app.domain.Progress
 import com.ashstride.app.domain.toLedger
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.ui.widget.WidgetFacts
+import com.ashstride.app.notify.TodayNote
 import com.ashstride.app.wallpaper.StarWallpaper
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -95,14 +96,16 @@ abstract class SkyWidget : AppWidgetProvider() {
 }
 
 object Widgets {
-    /** Redraws every placed widget, and the live wallpaper if it is on. Call after steps change. */
+    /** Redraws every placed widget, the notification of today and the live wallpaper, each if it is on. Call after steps change. */
     suspend fun refresh(context: Context) {
         val mgr = AppWidgetManager.getInstance(context)
         val placed = listOf(AshWidgetProvider(), StarWidgetProvider(), HeatWidgetProvider())
             .map { it to mgr.getAppWidgetIds(ComponentName(context, it::class.java)) }.filter { it.second.isNotEmpty() }
-        if (placed.isEmpty() && !StarWallpaper.on) return
+        val noted = TodayNote.wanted(context)
+        if (placed.isEmpty() && !StarWallpaper.on && !noted) return
         val now = SkyNow.read(context) ?: return
         StarWallpaper.show(now.facts)
+        if (noted) TodayNote.show(context.applicationContext as AshstrideApp, now)
         for ((widget, ids) in placed) widget.draw(context, mgr, ids, now)
     }
 }

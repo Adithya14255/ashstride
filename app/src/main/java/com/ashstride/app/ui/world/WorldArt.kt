@@ -1,7 +1,6 @@
 package com.ashstride.app.ui.world
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -16,6 +15,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.Beast
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.sparklePath
 import kotlin.math.sin
 
@@ -54,11 +54,11 @@ internal fun DrawScope.drawEgg(beast: Beast, at: Offset, r: Float, warmth: Float
     }
     val beat = 0.5f + 0.5f * sin(seconds * (1.3f + 2.2f * warmth))
     val halo = r * (1.7f + 0.25f * beat * warmth)
-    drawCircle(Brush.radialGradient(listOf(PEARL.copy(alpha = 0.26f + 0.30f * warmth * (0.6f + 0.4f * beat)), Color.Transparent), at, halo), halo, at)
+    drawCircle(Glow.radial(listOf(PEARL.copy(alpha = 0.26f + 0.30f * warmth * (0.6f + 0.4f * beat)), Color.Transparent), at, halo), halo, at)
     // Now and then it stirs; the warmer it is, the more.
     val stir = (sin(seconds * 0.9f) - 0.72f).coerceAtLeast(0f) * sin(seconds * 17f) * (1.5f + 7f * warmth)
     rotate(stir, at + Offset(0f, r)) {
-        drawPath(shell, Brush.radialGradient(0f to Color(0xFFFFFFFF), 0.45f to Color(0xFFE2DCF6), 1f to Color(0xFF8A80B8), center = at + Offset(-r * 0.26f, -r * 0.40f), radius = r * 1.75f))
+        drawPath(shell, Glow.radial(0f to Color(0xFFFFFFFF), 0.45f to Color(0xFFE2DCF6), 1f to Color(0xFF8A80B8), center = at + Offset(-r * 0.26f, -r * 0.40f), radius = r * 1.75f))
         clipPath(shell) {
             val f = beast.frame
             val w = r * 1.04f / maxOf(f.width, f.height)
@@ -93,7 +93,7 @@ internal fun DrawScope.drawEgg(beast: Beast, at: Offset, r: Float, warmth: Float
 /** The picture of a beast in the square round [at]: white, with its own soft light. */
 internal fun DrawScope.drawBeast(art: ImageBitmap?, at: Offset, side: Float, alpha: Float = 1f, glow: Float = 1f) {
     if (alpha <= 0f || side < 1f) return
-    if (glow > 0f) drawCircle(Brush.radialGradient(listOf(PEARL.copy(alpha = 0.20f * alpha * glow), Color.Transparent), at, side * 0.62f), side * 0.62f, at)
+    if (glow > 0f) drawCircle(Glow.radial(listOf(PEARL.copy(alpha = 0.20f * alpha * glow), Color.Transparent), at, side * 0.62f), side * 0.62f, at)
     if (art == null) return
     drawImage(
         art, srcSize = IntSize(art.width, art.height), dstOffset = IntOffset((at.x - side / 2f).toInt(), (at.y - side / 2f).toInt()),
@@ -105,7 +105,7 @@ internal fun DrawScope.drawBeast(art: ImageBitmap?, at: Offset, side: Float, alp
 internal fun DrawScope.drawDustMark(seconds: Float, alpha: Float = 1f) {
     val c = center
     val r = size.minDimension / 2f
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFDC9A).copy(alpha = 0.55f * alpha), Color.Transparent), c, r), r, c)
+    drawCircle(Glow.radial(listOf(Color(0xFFFFDC9A).copy(alpha = 0.55f * alpha), Color.Transparent), c, r), r, c)
     for (i in 0 until 7) {
         val a = i * 2.4f + seconds * 0.35f
         val d = r * (0.18f + 0.10f * i)

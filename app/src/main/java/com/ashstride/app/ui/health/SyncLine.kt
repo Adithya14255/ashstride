@@ -109,7 +109,7 @@ fun SyncLine(app: AshstrideApp, syncedAt: Long?, nowMs: Long) {
             if (r.updateRequired) "Health Connect needs to be installed or updated before steps can be read."
             else if (canCount) "This phone has no Health Connect, but it can count your steps itself."
             else "Health Connect is not available on this phone."
-        r is SyncResult.Failed -> "New steps could not be read: ${r.message}"
+        r is SyncResult.Failed -> "New steps could not be read just now. Tap here to try again."
         silent && PhoneRecorder.healthConnectCounts() -> "Your phone has started counting. Steps appear here a few minutes after you walk."
         silent && canCount -> "No app writes steps to Health Connect here, but this phone can count them itself."
         silent -> "No app on this phone writes steps to Health Connect yet."

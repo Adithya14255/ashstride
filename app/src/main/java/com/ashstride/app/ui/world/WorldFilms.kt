@@ -1,9 +1,5 @@
 package com.ashstride.app.ui.world
 
-import com.ashstride.app.ui.theme.Ui
-import com.ashstride.app.ui.components.sparklePath
-import com.ashstride.app.domain.Brought
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -13,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.domain.Brought
 import com.ashstride.app.domain.WorldBeast
 import com.ashstride.app.domain.WorldTier
 import com.ashstride.app.ui.Fmt
@@ -26,11 +23,14 @@ import com.ashstride.app.ui.celebrate.drawSparks
 import com.ashstride.app.ui.celebrate.easeBack
 import com.ashstride.app.ui.celebrate.easeIn
 import com.ashstride.app.ui.celebrate.easeOut
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.WorldView
 import com.ashstride.app.ui.components.drawMeteors
 import com.ashstride.app.ui.components.rememberArt
+import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.worldLight
+import com.ashstride.app.ui.theme.Ui
 import kotlin.math.sin
 
 /** How large a picture of a beast is read for its page and its film, and for the small ones that circle the world. */
@@ -161,7 +161,7 @@ fun GiftFilm(b: WorldBeast, found: Brought, onDone: () -> Unit) {
             val x = s.stage.part(0f, beat)
             if (x < 1f) {
                 val r = (6f + 20f * easeIn(x)).dp.toPx()
-                drawCircle(Brush.radialGradient(listOf(s.light.copy(alpha = 0.7f * x), Color.Transparent), s.at, r * 2.6f), r * 2.6f, s.at)
+                drawCircle(Glow.radial(listOf(s.light.copy(alpha = 0.7f * x), Color.Transparent), s.at, r * 2.6f), r * 2.6f, s.at)
                 drawPath(sparklePath(s.at.x, s.at.y, r * 1.3f, r * 0.38f), Color.White)
             }
             drawShock(s.at, size.height * 0.42f, s.light, s.stage.part(beat, beat + 1200f))

@@ -2,11 +2,11 @@
 
 package com.ashstride.app.ui.shrine
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -38,6 +37,7 @@ import com.ashstride.app.domain.ShrineSky
 import com.ashstride.app.domain.TrialShape
 import com.ashstride.app.domain.TrialSkyPlan
 import com.ashstride.app.ui.components.Chevron
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
@@ -116,7 +116,7 @@ private fun SkyInLens(vigil: Challenge, plan: TrialSkyPlan, chosen: Boolean) {
         val d = 1.dp.toPx()
         val r = size.minDimension / 2f
         drawRect(
-            Brush.radialGradient(
+            Glow.radial(
                 0f to Accent.tint(Color(0xFF1C2A66), 0.30f), 0.62f to Accent.tint(Color(0xFF101A44), 0.24f), 1f to Color(0xFF05060E),
                 center = center, radius = r,
             ),

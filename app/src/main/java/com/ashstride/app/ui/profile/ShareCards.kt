@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.IntSize
 import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeRim
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.GlyphLine
 import com.ashstride.app.ui.components.drawAstride
 import com.ashstride.app.ui.components.rimColor
@@ -114,7 +115,6 @@ fun DrawScope.drawShareCard(card: ShareCard, d: ShareCardData, p: SharePictures,
 
 private val Ink = Color(0xFFF6F3FC)
 private val Soft = Color(0xFFBDB6D0)
-private val Faint = Color(0xFF8F88A6)
 
 /** The left part of the Place card, which stays open for the picture and the traveller in it. */
 private const val OPEN_W = 1000f
@@ -166,7 +166,7 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         val w = s.size.width
         val h = s.size.height
         s.drawRect(night)
-        s.drawRect(Brush.radialGradient(0f to glow, 0.5f to lerp(night, glow, 0.35f), 1f to night, center = Offset(cx, cy), radius = r))
+        s.drawRect(Glow.radial(0f to glow, 0.5f to lerp(night, glow, 0.35f), 1f to night, center = Offset(cx, cy), radius = r))
         val rnd = java.util.Random(11L)
         repeat(dust) { s.drawCircle(Color.White.copy(alpha = 0.10f + 0.45f * rnd.nextFloat()), 0.6f + 1.1f * rnd.nextFloat() * rnd.nextFloat(), Offset(rnd.nextFloat() * w, rnd.nextFloat() * h)) }
     }
@@ -199,7 +199,7 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
         if (p.place != null && behind != null) {
             scenery(p.place, behind.index)
             // The star needs a dark sky, and the name below it as well.
-            s.drawRect(Brush.radialGradient(0f to night.copy(alpha = 0.62f), 0.55f to night.copy(alpha = 0.42f), 1f to night.copy(alpha = 0.18f), center = Offset(378f, 367f), radius = 620f))
+            s.drawRect(Glow.radial(0f to night.copy(alpha = 0.62f), 0.55f to night.copy(alpha = 0.42f), 1f to night.copy(alpha = 0.18f), center = Offset(378f, 367f), radius = 620f))
             s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0f), night.copy(alpha = 0.88f)), 520f, 864f), Offset(0f, 520f), Size(s.size.width, 344f))
             s.drawRect(Brush.horizontalGradient(listOf(night.copy(alpha = 0f), night.copy(alpha = 0.36f)), 600f, 860f), Offset(600f, 0f), Size(s.size.width - 600f, s.size.height))
         } else backdrop(385f, 340f, 900f, 130)
@@ -313,7 +313,7 @@ private class Pen(val s: DrawScope, val display: Typeface?, val label: Typeface?
             val frame = PlaceFrame(Size(s.size.width, 1010f), behind.index)
             s.clipRect(bottom = 1010f) { picture(p.place, frame.left, frame.top, frame.width, frame.height) }
             s.drawRect(night.copy(alpha = 0.30f), size = Size(s.size.width, 1012f))
-            s.drawRect(Brush.radialGradient(0f to night.copy(alpha = 0.55f), 0.7f to night.copy(alpha = 0.20f), 1f to night.copy(alpha = 0f), center = Offset(432f, 550f), radius = 470f), size = Size(s.size.width, 1012f))
+            s.drawRect(Glow.radial(0f to night.copy(alpha = 0.55f), 0.7f to night.copy(alpha = 0.20f), 1f to night.copy(alpha = 0f), center = Offset(432f, 550f), radius = 470f), size = Size(s.size.width, 1012f))
             s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0.80f), night.copy(alpha = 0f)), 0f, 230f), size = Size(s.size.width, 230f))
             s.drawRect(Brush.verticalGradient(listOf(night.copy(alpha = 0f), night), 640f, 1006f), Offset(0f, 640f), Size(s.size.width, 372f))
         }

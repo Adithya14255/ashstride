@@ -12,9 +12,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -28,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -39,19 +38,18 @@ import com.ashstride.app.domain.Star
 import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StarMagnitude
 import com.ashstride.app.domain.StarState
-import com.ashstride.app.ui.components.rememberReduceMotion
-import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.PreloadArt
 import com.ashstride.app.ui.components.rememberArt
+import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.Sky
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.roundToInt
-
-private fun chartPos(p: SkyPoint, left: Float, top: Float, w: Float, h: Float) = Offset(left + p.x * w, top + p.y * h)
 
 /** Maps a picture's unit square to the screen so that the animal's own box ([SkyFrame]) fills the chart as much as it can. */
 private class Fit(val ox: Float, val oy: Float, val s: Float) {
@@ -246,12 +244,12 @@ private fun DrawScope.litStar(o: Offset, magnitude: StarMagnitude, k: Float) {
         }
         StarMagnitude.LARGE -> {
             val g = 11.dp.toPx() * k
-            drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.28f), Color.Transparent), center = o, radius = g), g, o)
+            drawCircle(Glow.radial(listOf(Sky.Fire.copy(alpha = 0.28f), Color.Transparent), center = o, radius = g), g, o)
             drawCircle(Sky.Bright, 5.dp.toPx() * k.coerceAtLeast(0.6f), o)
         }
         StarMagnitude.BRILLIANT -> {
             val g = 14.dp.toPx() * k
-            drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.34f), Color.Transparent), center = o, radius = g), g, o)
+            drawCircle(Glow.radial(listOf(Sky.Fire.copy(alpha = 0.34f), Color.Transparent), center = o, radius = g), g, o)
             drawPath(sparklePath(o.x, o.y, 17.dp.toPx() * k, 2.6.dp.toPx() * k), Sky.Bright.copy(alpha = 0.9f))
             drawCircle(Sky.Bright, 6.2.dp.toPx() * k.coerceAtLeast(0.6f), o)
         }

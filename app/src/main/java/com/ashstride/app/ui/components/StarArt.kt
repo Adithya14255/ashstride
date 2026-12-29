@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.theme.Gold
-import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
@@ -29,7 +28,6 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
-private const val HALF_PI = 1.5707964f
 
 /** Cheap deterministic noise in 0..1, stable between frames. */
 private fun hash(n: Int): Float {
@@ -76,7 +74,7 @@ private fun circlePath(c: Offset, r: Float): Path = Path().apply { addOval(Rect(
 private fun DrawScope.glow(c: Offset, rad: Float, color: Color, a: Float) {
     if (rad <= 0f || a <= 0f) return
     drawCircle(
-        Brush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = a * 0.32f), Color.Transparent), center = c, radius = rad),
+        Glow.radial(listOf(color.copy(alpha = a), color.copy(alpha = a * 0.32f), Color.Transparent), center = c, radius = rad),
         radius = rad,
         center = c,
     )
@@ -87,7 +85,7 @@ private fun DrawScope.halo(c: Offset, r0: Float, r1: Float, color: Color, a: Flo
     val f = (r0 / r1).coerceIn(0.05f, 0.95f)
     val m = (f + 1f) / 2f
     drawCircle(
-        Brush.radialGradient(f to color.copy(alpha = a), m to color.copy(alpha = a * 0.30f), 1f to Color.Transparent, center = c, radius = r1),
+        Glow.radial(f to color.copy(alpha = a), m to color.copy(alpha = a * 0.30f), 1f to Color.Transparent, center = c, radius = r1),
         radius = r1,
         center = c,
     )
@@ -96,7 +94,7 @@ private fun DrawScope.halo(c: Offset, r0: Float, r1: Float, color: Color, a: Flo
 /** A lit ball: bright heart high on the left, the shadow side low on the right. */
 private fun DrawScope.sphere(c: Offset, r: Float, pal: CrystalPalette) {
     drawCircle(
-        Brush.radialGradient(
+        Glow.radial(
             listOf(pal.hot, pal.light, pal.base, pal.deep),
             center = Offset(c.x - r * 0.28f, c.y - r * 0.30f),
             radius = r * 1.5f,
@@ -109,7 +107,7 @@ private fun DrawScope.sphere(c: Offset, r: Float, pal: CrystalPalette) {
 /** Darkens the edge of a ball so it reads as round. */
 private fun DrawScope.limb(c: Offset, r: Float, a: Float) {
     drawCircle(
-        Brush.radialGradient(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = a), center = c, radius = r),
+        Glow.radial(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = a), center = c, radius = r),
         radius = r,
         center = c,
     )
@@ -118,8 +116,6 @@ private fun DrawScope.limb(c: Offset, r: Float, a: Float) {
 private val rayPath = Path()
 private val bandPath = Path()
 private val annPath = Path()
-private val diskPath = Path()
-private val holeClip = Path()
 
 /** A tapered beam along [angle] degrees from [from] to [len] out, [w0] wide at the start and [w1] at the end, fading away. */
 private fun DrawScope.cone(c: Offset, angle: Float, from: Float, len: Float, w0: Float, w1: Float, color: Color, a: Float) {
@@ -157,14 +153,6 @@ private fun DrawScope.sparkle4(x: Float, y: Float, s: Float, a: Float, col: Colo
     drawLine(cc, Offset(x - s, y), Offset(x + s, y), strokeWidth = lw, cap = StrokeCap.Round)
     drawLine(cc, Offset(x, y - s * 1.3f), Offset(x, y + s * 1.3f), strokeWidth = lw, cap = StrokeCap.Round)
     drawCircle(cc, radius = lw * 1.2f, center = Offset(x, y))
-}
-
-/** Point on a tilted ellipse at angle [th] (radians). */
-private fun ellipsePoint(c: Offset, rx: Float, ry: Float, tilt: Float, th: Float): Offset {
-    val ex = rx * cos(th)
-    val ey = ry * sin(th)
-    val a = (tilt * PI / 180.0).toFloat()
-    return Offset(c.x + ex * cos(a) - ey * sin(a), c.y + ex * sin(a) + ey * cos(a))
 }
 
 /** A soft patch on the surface of a turning ball: [lon] 0..1 round the equator, [lat] in radians. Hidden on the far side. */
@@ -290,7 +278,7 @@ private fun DrawScope.blueGiant(k: K) {
         spot(k, 0.55f, -0.30f, 0.45f, Color.White, 0.26f)
         spot(k, 0.85f, 0.45f, 0.40f, pal.deep, 0.30f)
     }
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = c, radius = r * 0.8f), r * 0.8f, c)
+    drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = c, radius = r * 0.8f), r * 0.8f, c)
     limb(c, r, 0.16f)
 }
 
@@ -331,7 +319,7 @@ private fun DrawScope.cloud(c: Offset, rad: Float, seed: Int, color: Color, a: F
         val out = Offset(c.x + (q.x - c.x) * 1.18f, c.y + (q.y - c.y) * 1.18f)
         p.quadraticBezierTo(out.x, out.y, e.x, e.y)
     }
-    drawPath(p, Brush.radialGradient(0f to color.copy(alpha = a), 0.65f to color.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rad * 1.2f))
+    drawPath(p, Glow.radial(0f to color.copy(alpha = a), 0.65f to color.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rad * 1.2f))
 }
 
 /** A nebula bursting out of a white heart, warm inside and cold at its edge. The drawn twin of S06. */
@@ -456,9 +444,6 @@ private class Hole(val hot: Color, val mid: Color, val rim: Color)
 internal const val DISK_TILT_DEG = -8f
 internal const val DEFAULT_OPENNESS = 0.26f
 
-/** Lean of the accretion disk: 90 is upright, 0 is level. */
-private const val HOLE_ROLL = 90f
-
 private val HOLES: List<Hole> = listOf(
     Hole(Color(0xFFF0FFFF), Color(0xFF7FE0D8), Color(0xFF1E5C78)), // V723 Mon: quiet ice
     Hole(Color(0xFFFFF4DC), Color(0xFFFFA84A), Color(0xFF9A2E18)), // Sgr A*: embers
@@ -503,7 +488,7 @@ private fun DrawScope.upright(k: K, h: Hole) {
         cone(c, 180f * side, r * 1.2f, k.u * 0.98f, r * 0.10f, r * 0.30f, h.mid, 0.40f)
         cone(c, 180f * side, r * 1.2f, k.u * 0.98f, r * 0.025f, r * 0.07f, Color.White, 0.65f)
     }
-    fun ring(out: Float) = Brush.radialGradient(
+    fun ring(out: Float) = Glow.radial(
         0.66f to Color.Transparent, 0.70f to h.mid, 0.80f to h.hot, 0.88f to h.hot.copy(alpha = 0.85f),
         0.94f to h.mid.copy(alpha = 0.8f), 1f to Color.Transparent, center = c, radius = r * out,
     )
@@ -631,7 +616,7 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
                         p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
                     }
                     p.close()
-                    drawPath(p, Brush.radialGradient(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u), alpha = 0.10f + 0.34f * q * q)
+                    drawPath(p, Glow.radial(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u), alpha = 0.10f + 0.34f * q * q)
                 }
             }
         }

@@ -53,6 +53,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.BadgeArt
 import com.ashstride.app.ui.components.FlameView
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.flameColors
@@ -132,7 +133,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
             val at = Offset(size.width / 2f, middle.toPx())
             val reach = maxOf(size.width, size.height) * 0.62f
             val lit = easeOut(stage.part(BEAT - 60f, BEAT + 700f))
-            drawRect(Brush.radialGradient(listOf(accent.copy(alpha = 0.10f + 0.24f * lit), accent.copy(alpha = 0.07f * lit), Color.Transparent), at, reach * 1.1f))
+            drawRect(Glow.radial(listOf(accent.copy(alpha = 0.10f + 0.24f * lit), accent.copy(alpha = 0.07f * lit), Color.Transparent), at, reach * 1.1f))
             drawRays(at, reach * 0.95f, light, lit * 0.9f, seconds.value)
             drawEmbers(size, light, lit, seconds.value)
             drawGathering(at, reach, light, stage.part(0f, BEAT))
@@ -140,7 +141,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
             val seed = stage.part(150f, BEAT)
             if (seed > 0f && stage.now < BEAT) {
                 val r = (8f + 46f * easeIn(seed)).dp.toPx() * (0.94f + 0.06f * sin(stage.now * 0.05f))
-                drawCircle(Brush.radialGradient(listOf(Color.White, light.copy(alpha = 0.6f), Color.Transparent), at, r), r, at)
+                drawCircle(Glow.radial(listOf(Color.White, light.copy(alpha = 0.6f), Color.Transparent), at, r), r, at)
             }
             drawExtras(c, stage, at, prize.toPx() / 2f, light)
             drawSparks(at, reach * 0.8f, light, stage.now - BEAT, if (c is Celebration.FlameStage) 110 else 72)
@@ -287,7 +288,7 @@ private fun DrawScope.drawExtras(c: Celebration, stage: StageClock, at: Offset, 
                 val next = spots[(i + 1) % n]
                 val y = easeInOut(stage.part(BEAT + 520f + 130f * i, BEAT + 900f + 130f * i))
                 if (y > 0f) drawLine(light.copy(alpha = 0.55f), p, Offset(p.x + (next.x - p.x) * y, p.y + (next.y - p.y) * y), 1.2.dp.toPx())
-                drawCircle(Brush.radialGradient(listOf(light.copy(alpha = 0.6f * x), Color.Transparent), p, 16.dp.toPx()), 16.dp.toPx(), p)
+                drawCircle(Glow.radial(listOf(light.copy(alpha = 0.6f * x), Color.Transparent), p, 16.dp.toPx()), 16.dp.toPx(), p)
                 drawPath(sparklePath(p.x, p.y, 10.dp.toPx() * x, 2.6.dp.toPx() * x), Color.White)
             }
         }
@@ -327,6 +328,6 @@ private fun DrawScope.drawShards(earned: Int, x: Float) {
     }
     if (earned >= whole) {
         val g = r * 0.42f * y
-        drawCircle(Brush.radialGradient(listOf(Color.White, Gold.copy(alpha = 0.5f), Color.Transparent), c, g), g, c)
+        drawCircle(Glow.radial(listOf(Color.White, Gold.copy(alpha = 0.5f), Color.Transparent), c, g), g, c)
     }
 }

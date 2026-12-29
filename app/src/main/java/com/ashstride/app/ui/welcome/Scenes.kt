@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -50,6 +49,7 @@ import com.ashstride.app.ui.celebrate.drawShock
 import com.ashstride.app.ui.celebrate.drawSparks
 import com.ashstride.app.ui.celebrate.easeInOut
 import com.ashstride.app.ui.celebrate.easeOut
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.STAR_NAMES
@@ -162,7 +162,7 @@ internal fun StreakScene(on: Boolean) {
             }
             val x = easeOut(part(u, 0f, 0.36f))
             val light = starPalette(now).light
-            drawCircle(Brush.radialGradient(listOf(light.copy(alpha = 0.18f), Color.Transparent), center, side * 0.7f), side * 0.7f)
+            drawCircle(Glow.radial(listOf(light.copy(alpha = 0.18f), Color.Transparent), center, side * 0.7f), side * 0.7f)
             if (now > 0 && x < 1f) star(now - 1, 1f - x, 1f + 0.12f * x)
             star(now, x, 0.82f + 0.18f * x + 0.012f * sin(t.value * 1.7f))
             if (now > 0) part(u, 0f, 0.75f).let { if (it < 1f) drawShock(center, side * 0.6f, light, it) }
@@ -266,7 +266,7 @@ internal fun VigilScene(on: Boolean) {
                 val x = part(s, 0.5f + i * DAY_BEAT, 0.5f + (i + 1) * DAY_BEAT)
                 if (i > 0 && x > 0f) { val b = (-PI / 2 + 2 * PI * (i - 1) / 7).toFloat(); val from = Offset(center.x + r * cos(b), center.y + r * sin(b)); drawLine(Sky.Fire.copy(alpha = 0.6f * rest), from, from + (at - from) * x, 1.5.dp.toPx()) }
                 drawCircle(Sky.Muted.copy(alpha = 0.6f * rest), 3.dp.toPx(), at)
-                if (x >= 1f) { drawCircle(Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.5f * rest), Color.Transparent), at, 14.dp.toPx()), 14.dp.toPx(), at); drawPath(sparklePath(at.x, at.y, 9.dp.toPx(), 3.dp.toPx()), Color.White.copy(alpha = rest)) }
+                if (x >= 1f) { drawCircle(Glow.radial(listOf(Sky.Fire.copy(alpha = 0.5f * rest), Color.Transparent), at, 14.dp.toPx()), 14.dp.toPx(), at); drawPath(sparklePath(at.x, at.y, 9.dp.toPx(), 3.dp.toPx()), Color.White.copy(alpha = rest)) }
             }
             part(s, WON, WON + 1.2f).let { if (it > 0f && it < 1f) drawShock(center, size.minDimension * 0.6f, Sky.Fire, it) }
             drawForging(s)
@@ -291,12 +291,12 @@ internal fun DrawScope.drawForging(s: Float, from: Float = SHARDS, whole: Float 
     if (s < whole) for (i in 0 until 3) {
         val a = (-PI / 2 + 2 * PI * i / 3 + join * 2.4).toFloat()
         val at = Offset(center.x + far * cos(a), center.y + far * sin(a))
-        drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.35f * come), Color.Transparent), at, 26.dp.toPx()), 26.dp.toPx(), at)
+        drawCircle(Glow.radial(listOf(Sky.Dust.copy(alpha = 0.35f * come), Color.Transparent), at, 26.dp.toPx()), 26.dp.toPx(), at)
         drawPath(sparklePath(at.x, at.y, 15.dp.toPx() * come, 5.dp.toPx() * come), Sky.Dust)
     } else {
         val x = part(s, whole, whole + 0.5f)
         val r = size.minDimension * 0.30f
-        drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.40f), Color.Transparent), center, r), r)
+        drawCircle(Glow.radial(listOf(Sky.Dust.copy(alpha = 0.40f), Color.Transparent), center, r), r)
         drawPath(sparklePath(center.x, center.y, size.minDimension * (0.10f + 0.07f * easeOut(x)), size.minDimension * 0.045f), Sky.Dust)
         drawPath(sparklePath(center.x, center.y, size.minDimension * 0.085f, size.minDimension * 0.026f), Color.White)
         part(s, whole, whole + 1.3f).let { if (it < 1f) { drawShock(center, size.minDimension * 0.6f, Sky.Dust, it); drawSparks(center, size.minDimension * 0.66f, Sky.Dust, it * 1300f, 22) } }

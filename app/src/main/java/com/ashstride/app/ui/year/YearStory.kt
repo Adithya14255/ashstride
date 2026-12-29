@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
@@ -72,6 +71,7 @@ import com.ashstride.app.ui.celebrate.easeOut
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.FlameView
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyBody
@@ -276,7 +276,7 @@ private fun Burst(r: YearRecap, t: State<Float>) {
         val hit = part(s, 0.5f, 2.2f)
         val grow = easeOut(part(s, 0.2f, 1.2f))
         val side = size.minDimension
-        drawCircle(Brush.radialGradient(listOf(light.copy(alpha = 0.30f * grow), Color.Transparent), center, side * 0.55f), side * 0.55f)
+        drawCircle(Glow.radial(listOf(light.copy(alpha = 0.30f * grow), Color.Transparent), center, side * 0.55f), side * 0.55f)
         drawRays(center, side * 0.75f, light, grow, s)
         // One great star, with a fainter one behind it that turns very slowly.
         rotate(45f + s * 1.5f) { drawPath(sparklePath(center.x, center.y, side * 0.24f * grow, side * 0.026f * grow), light.copy(alpha = 0.45f)) }

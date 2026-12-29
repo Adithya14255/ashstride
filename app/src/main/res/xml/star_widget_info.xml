@@ -8,5 +8,7 @@
     android:minWidth="110dp"
     android:previewImage="@drawable/widget_star_preview"
     android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

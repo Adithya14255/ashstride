@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -15,6 +14,7 @@ import com.ashstride.app.domain.BadgeRim
 import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.ShrineSky
 import com.ashstride.app.domain.TrialMark
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.rimColor
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Sky
@@ -23,7 +23,7 @@ import com.ashstride.app.ui.theme.Sky
 internal fun DrawScope.drawGlint(center: Offset, outer: Float, color: Color, alpha: Float = 1f, halo: Float = 2.4f) {
     val hr = outer * halo
     drawCircle(
-        Brush.radialGradient(listOf(color.copy(alpha = 0.34f * alpha), Color.Transparent), center = center, radius = hr),
+        Glow.radial(listOf(color.copy(alpha = 0.34f * alpha), Color.Transparent), center = center, radius = hr),
         radius = hr,
         center = center,
     )

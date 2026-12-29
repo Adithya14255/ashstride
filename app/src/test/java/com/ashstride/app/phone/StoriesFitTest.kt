@@ -1,5 +1,13 @@
 package com.ashstride.app.phone
 
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.performTouchInput
+import com.ashstride.app.data.WallpaperPlace
+import com.ashstride.app.ui.components.FlameShowcase
+import com.ashstride.app.ui.settings.HomeWidget
+import com.ashstride.app.ui.settings.WallpaperPage
+import com.ashstride.app.ui.settings.WidgetDialog
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import com.ashstride.app.data.SkyBook
@@ -81,6 +89,49 @@ class StoriesFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
     }
 
     @Test fun guide() { page(SubScreen.GUIDE); for (t in GuideTopic.entries) assertTrue(t.title, nodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t.title } == true }) }
+
+    /** A finger on a star of the map must reach that star, and not a neighbour whose name lies over it. */
+    @Test fun `every star of the guide can be touched`() {
+        show { AppRoot(app, Tab.PROFILE, SubScreen.GUIDE, quiet = true) }
+        val dp = rule.activity.resources.displayMetrics.density
+        val stars = GuideTopic.entries.associateWith { t -> nodes().first { n -> n.config.contains(SemanticsActions.OnClick) && n.config.getOrNull(SemanticsProperties.StateDescription) != null && n.children.any { c -> c.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t.title } == true } } }
+        for ((t, n) in stars) {
+            fun box(x: SemanticsNode) = androidx.compose.ui.geometry.Rect(x.positionInRoot, androidx.compose.ui.unit.IntSize(x.size.width, x.size.height).let { androidx.compose.ui.geometry.Size(it.width.toFloat(), it.height.toFloat()) })
+            val b = box(n)
+            val at = androidx.compose.ui.geometry.Offset(b.center.x, b.top + 23 * dp)
+            assertEquals("a touch on ${t.title}", t, stars.entries.last { box(it.value).contains(at) }.key)
+        }
+    }
+
+    /** Home shows a star whose flawless form is not theirs yet: a tap must show it, say what is missing, and change nothing. */
+    @Test fun `a flawless form that is not yours can be looked at`() {
+        val s = app.model.snapshot.value!!
+        show { FlameShowcase(app.model.flame.value ?: s.flame, {}, {}, bestPure = s.streak.bestPure, onForm = { throw AssertionError("nothing may be worn") }, mended = true) }
+        check("The star")
+        tap("Flawless")
+        assertTrue(words().any { it.text.startsWith("Not yours yet. It takes 365 days in a row without a Mender. Your longest such run is 289 days.") })
+        check("The star, flawless")
+    }
+
+    @Test fun `how to place each widget`() {
+        show { androidx.compose.runtime.key(every.value) { WidgetDialog(HomeWidget.entries[every.value]) {} } }
+        for (w in HomeWidget.entries) { rule.runOnUiThread { every.value = w.ordinal }; settle(900); check(w.title) }
+    }
+
+    @Test fun `the star of the wallpaper goes where it is dragged, and stays there`() {
+        show { WallpaperPage(app) {} }
+        val slider = nodes().first { it.config.contains(SemanticsActions.SetProgress) }
+        assertEquals(WallpaperPlace.USUAL, slider.config[SemanticsProperties.ProgressBarRangeInfo].current, 0.001f)
+        assertTrue(faults().toString(), faults().isEmpty())
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Height of the star")).performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, -height * 0.02f)) }; up() }
+        settle(900)
+        val now = nodes().first { it.config.contains(SemanticsActions.SetProgress) }.config[SemanticsProperties.ProgressBarRangeInfo].current
+        assertTrue("$now", now < WallpaperPlace.USUAL - 0.1f)
+        waitFor("the place") { kotlinx.coroutines.runBlocking { app.model.uiPrefs.wallpaperPlaceFlow.first() } == now }
+        rule.runOnUiThread { slider.config[SemanticsActions.SetProgress].action!!.invoke(5f) }
+        waitFor("the lowest place") { kotlinx.coroutines.runBlocking { app.model.uiPrefs.wallpaperPlaceFlow.first() } == WallpaperPlace.RANGE.endInclusive }
+        kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWallpaperPlace(WallpaperPlace.USUAL) }
+    }
 
     @Test fun `every star of the guide`() {
         show { androidx.compose.runtime.key(every.value) { GuidePage(app, GuideTopic.entries[every.value], {}) {} } }

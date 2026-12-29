@@ -170,12 +170,6 @@ val STAR_DESCRIPTIONS: List<String> = listOf(
 /** Streak days the star is showing. */
 fun flameTotalDays(info: FlameInfo): Int = info.total
 
-/** Days until the next star unlocks, or null once all fourteen are. */
-fun flameDaysToNextStar(info: FlameInfo): Int? = FlameEngine.nextUnlock(info.total)?.second
-
-/** Name of the next star to unlock, or null. */
-fun flameNextStarName(info: FlameInfo): String? = FlameEngine.nextUnlock(info.total)?.let { STAR_NAMES[it.first] }
-
 /** A star as it looks in the gallery: shown at the day it unlocks plus a little, so it is mid-growth. */
 fun starPreviewInfo(star: Int, mend: Boolean = false): FlameInfo {
     val s = star.coerceIn(0, FlameEngine.STAR_COUNT - 1)

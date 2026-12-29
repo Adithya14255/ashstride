@@ -9,16 +9,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Sky
 import kotlin.math.sin
 
 private val FOG = Color(0xFF070A14)
-private val UNSEEN = Color(0xFF12182A)
 
 fun DrawScope.drawNightSky(alpha: Float = 1f) {
     drawRect(
-        Brush.radialGradient(
+        Glow.radial(
             listOf(Sky.Mid.copy(alpha = alpha * 0.5f), Sky.Zenith.copy(alpha = alpha), Sky.Zenith),
             center = Offset(size.width * 0.42f, size.height * 0.35f),
             radius = size.width * 1.1f,
@@ -47,7 +47,7 @@ private fun DrawScope.drawMist(y: Float, alpha: Float) {
 
 private fun DrawScope.drawMoon(x: Float, y: Float, r: Float, alpha: Float) {
     drawCircle(
-        Brush.radialGradient(listOf(Sky.Bright.copy(alpha = 0.35f * alpha), Color.Transparent), center = Offset(x, y), radius = r * 2.2f),
+        Glow.radial(listOf(Sky.Bright.copy(alpha = 0.35f * alpha), Color.Transparent), center = Offset(x, y), radius = r * 2.2f),
         radius = r * 2.2f,
         center = Offset(x, y),
     )
@@ -97,7 +97,7 @@ fun DrawScope.drawChapterPanorama(chapterId: String, fogged: Boolean) {
             for (i in 0..8) {
                 val x = size.width * (0.08f + i * 0.1f)
                 drawCircle(
-                    Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.35f * a), Color(0xFF4A4038).copy(alpha = 0.7f * a)), center = Offset(x, size.height * 0.78f), radius = 8.dp.toPx()),
+                    Glow.radial(listOf(Sky.Fire.copy(alpha = 0.35f * a), Color(0xFF4A4038).copy(alpha = 0.7f * a)), center = Offset(x, size.height * 0.78f), radius = 8.dp.toPx()),
                     5.dp.toPx(),
                     Offset(x, size.height * 0.78f),
                 )

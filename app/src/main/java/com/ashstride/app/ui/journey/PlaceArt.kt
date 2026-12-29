@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -16,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.rememberArt
 import com.ashstride.app.ui.components.sparklePath
@@ -92,6 +92,6 @@ fun DrawScope.drawYou(at: Offset, pulse: Float, strength: Float = 1f) {
         drawCircle(Sky.Dust.copy(alpha = 0.75f * (1f - p) * strength), (7f + 25f * p).dp.toPx(), at, style = Stroke((1.8f - p).dp.toPx()))
     }
     val r = 22.dp.toPx()
-    drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.55f * strength), Color.Transparent), at, r), r, at)
+    drawCircle(Glow.radial(listOf(Sky.Dust.copy(alpha = 0.55f * strength), Color.Transparent), at, r), r, at)
     drawPath(sparklePath(at.x, at.y, 9.dp.toPx() * strength, 2.8.dp.toPx() * strength), Color.White.copy(alpha = strength))
 }

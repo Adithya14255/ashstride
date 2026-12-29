@@ -1,14 +1,5 @@
 package com.ashstride.app.ui.settings
 
-import com.ashstride.app.ui.components.LinkRow
-import com.ashstride.app.widget.StarWidgetProvider
-import com.ashstride.app.widget.HeatWidgetProvider
-import com.ashstride.app.widget.AshWidgetProvider
-import com.ashstride.app.wallpaper.StarWallpaper
-import android.content.ComponentName
-import android.appwidget.AppWidgetManager
-import android.app.WallpaperManager
-import com.ashstride.app.domain.MeteorRules
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -26,23 +17,26 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
-import com.ashstride.app.ui.components.AstrideName
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.data.BackupRepository
@@ -50,29 +44,33 @@ import com.ashstride.app.data.NotifyPrefs
 import com.ashstride.app.domain.BackupCodec
 import com.ashstride.app.domain.BackupData
 import com.ashstride.app.domain.CsvResult
+import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.NotificationRules
 import com.ashstride.app.domain.NotifySettings
 import com.ashstride.app.notify.NotificationEngine
+import com.ashstride.app.notify.TodayNote
 import com.ashstride.app.sync.PhoneCare
 import com.ashstride.app.sync.SourceLabels
 import com.ashstride.app.sync.SourceRules
 import com.ashstride.app.sync.StepSource
 import com.ashstride.app.sync.SyncPrefs
 import com.ashstride.app.sync.SyncResult
-import com.ashstride.app.sync.describe
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.components.AstrideName
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.FullScreenLayer
+import com.ashstride.app.ui.components.LinkRow
 import com.ashstride.app.ui.components.Page
-import com.ashstride.app.ui.components.Pill
 import com.ashstride.app.ui.components.Section
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.health.rememberPhoneCounting
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Sky
+import com.ashstride.app.ui.theme.Ui
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,10 +97,20 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
     fun save(s: NotifySettings) { scope.launch { np.save(s) } }
 
     var showSources by remember { mutableStateOf(false) }
+    var showCare by remember { mutableStateOf(false) }
+    var widget by remember { mutableStateOf<HomeWidget?>(null) }
+    var placing by rememberSaveable { mutableStateOf(false) }
     var sourceList by remember { mutableStateOf<List<StepSource>>(emptyList()) }
 
     var notifOk by remember { mutableStateOf(NotificationEngine.canPost(context)) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifOk = NotificationEngine.canPost(context) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notifOk = NotificationEngine.canPost(context)
+        scope.launch { TodayNote.begin(app) }
+    }
+    fun allowNotes() {
+        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else tryStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }
 
     var pendingText by remember { mutableStateOf("") }
     val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
@@ -149,14 +157,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
         Section("Alerts") {
             if (!notifOk) {
                 SkyBody("Notifications are off for Astride, so no alert can appear.")
-                AshButton("Allow notifications", onClick = {
-                    if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else tryStart(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                })
-            } else {
-                AshGhostButton("Send a test alert", onClick = {
-                    toast(context, if (NotificationEngine.sendTest(context)) "Test alert sent" else "Notifications are blocked")
-                })
+                AshButton("Allow notifications", onClick = ::allowNotes)
             }
             ToggleRow("Streak at risk", "One nudge while there is still time to walk.", settings.atRiskEnabled) { save(settings.copy(atRiskEnabled = it)) }
             if (settings.atRiskEnabled) TimeRow("Send by", settings.atRiskMinutes) { save(settings.copy(atRiskMinutes = it)) }
@@ -177,20 +178,17 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             }
         }
 
-        Section("On your home screen") {
-            SkyBody("Everything here follows your star and today's steps.")
+        Section("Outside the app", note = "Everything here follows your star and today's steps.") {
+            ToggleRow("Steps in your notifications", "Always there and silent. Swipe it away and it comes back.", settings.todayEnabled && notifOk) { on ->
+                if (on && !notifOk) allowNotes()
+                scope.launch {
+                    np.save(settings.copy(todayEnabled = on))
+                    if (on) TodayNote.begin(app) else TodayNote.end(context)
+                }
+            }
             Column {
-                fun pin(widget: Class<*>) {
-                    val mgr = AppWidgetManager.getInstance(context)
-                    val asked = try { mgr.isRequestPinAppWidgetSupported && mgr.requestPinAppWidget(ComponentName(context, widget), null, null) } catch (e: RuntimeException) { false }
-                    if (!asked) toast(context, "Press and hold an empty spot on the home screen, then choose Widgets and Astride")
-                }
-                LinkRow("Live wallpaper", "Your star behind your apps. Its ring fills as you walk.") {
-                    if (!openWallpaper(context)) toast(context, "Choose Astride under Wallpaper, Live wallpapers in the phone's settings")
-                }
-                LinkRow("Star widget", "Only your star. It stirs now and then.") { pin(StarWidgetProvider::class.java) }
-                LinkRow("Your days widget", "One light for each day, from two weeks to a year.") { pin(HeatWidgetProvider::class.java) }
-                LinkRow("Steps and star widget", "Today's steps, the goal ring and your streak.") { pin(AshWidgetProvider::class.java) }
+                LinkRow("Live wallpaper", "Your star behind your apps. Its ring fills as you walk.") { placing = true }
+                for (w in HomeWidget.entries) LinkRow(w.title, w.line) { widget = w }
             }
         }
 
@@ -212,80 +210,54 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             SkyBody("Restoring a backup replaces everything. Importing a CSV only adds or replaces the days it lists. Either way a safety copy is kept inside the app first.")
         }
 
-        Section("Keep syncing in the background") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill(if (unrestricted) "Unrestricted" else "Battery limits apply", if (unrestricted) Gold else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            // What the last sync did, so a silent failure is visible, plus a button that runs one and shows the real outcome.
-            val resultPrefs = remember { SyncPrefs(context) }
-            val lastResult by resultPrefs.lastResult.collectAsStateWithLifecycle(initialValue = null)
-            val lastAt by resultPrefs.lastResultAt.collectAsStateWithLifecycle(initialValue = null)
-            val syncScope = rememberCoroutineScope()
-            var syncing by remember { mutableStateOf(false) }
-            val whenText = lastAt?.let { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it)) }
-            SkyBody(
-                if (lastResult == null) "No sync has run yet." else "Last sync $whenText: $lastResult",
-            )
-            AshButton(
-                if (syncing) "Syncing..." else "Sync now",
-                enabled = !syncing,
-                onClick = {
-                    syncing = true
-                    syncScope.launch {
-                        try { app.healthSync.sync() } finally { syncing = false }
+        Section("Your steps") {
+            Column {
+                val syncPrefs = remember { SyncPrefs(context) }
+                val chosen by syncPrefs.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
+                val auto by syncPrefs.autoSourceFlow.collectAsStateWithLifecycle(initialValue = null)
+                val source = chosen ?: auto
+                LinkRow("Counted by", if (source == null) "Chosen by itself as soon as there are steps" else SourceLabels.label(context, source)) {
+                    scope.launch {
+                        sourceList = app.healthSync.listSources()
+                        showSources = true
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            val care = remember { PhoneCare.forPhone(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) }
-            SkyBody(care.intro)
-            for ((i, s) in care.steps.withIndex()) {
-                SkyBody("${i + 1}.  $s")
-            }
-            AshButton("Open app info", onClick = {
-                tryStart(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
-            }, modifier = Modifier.fillMaxWidth())
-            AshGhostButton("Open battery optimisation list", onClick = {
-                tryStart(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
-            }, modifier = Modifier.fillMaxWidth())
-            AshGhostButton("Check again", onClick = { unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true })
-        }
-
-        Section("Where your steps come from") {
-            SkyBody("Steps are read from one source only, so a phone and a watch (or two apps) recording the same walk are never added together.")
-            val syncPrefs = remember { SyncPrefs(context) }
-            val chosen by syncPrefs.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
-            val auto by syncPrefs.autoSourceFlow.collectAsStateWithLifecycle(initialValue = null)
-            Text(
-                "Source: " + when {
-                    chosen != null -> SourceLabels.label(context, chosen!!)
-                    auto != null -> SourceLabels.label(context, auto!!) + " (auto)"
-                    else -> "Auto, picked on the next sync"
-                },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            val distChoice by syncPrefs.distanceChoiceFlow.collectAsStateWithLifecycle(initialValue = null)
-            val distPkg = distChoice?.split("|")?.getOrNull(2)
-            SkyBody(
-                "Distance: " + when {
-                    chosen == SourceRules.RECORDER -> "worked out from your steps"
-                    distChoice == null -> "worked out on the next sync"
-                    distPkg == null || distPkg == "-" -> "estimated from your steps (no app has written distance)"
-                    else -> "from " + SourceLabels.label(context, distPkg) + ", never below your steps at 0.77 m each"
-                },
-            )
-            AshGhostButton("Choose the source", onClick = {
-                scope.launch {
-                    sourceList = app.healthSync.listSources()
-                    showSources = true
                 }
-            }, modifier = Modifier.fillMaxWidth())
-            SkyBody("Astride only reads. It never writes steps to Health Connect.")
+                LinkRow("Do steps or alerts come late?", if (unrestricted) "What to set on this phone" else "This phone limits Astride in the background. See what to set.") { showCare = true }
+            }
+            SkyBody("Astride only reads your steps, and only from one app, so no walk is ever counted twice.")
         }
 
         AstrideName(44.sp, Modifier.padding(top = 20.dp))
         SkyBody("Version $version. No account, no ads, no cloud.", Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+    }
+
+    // What was changed on a page of the phone's own settings is true when the person comes back from it.
+    LifecycleResumeEffect(Unit) {
+        notifOk = NotificationEngine.canPost(context)
+        unrestricted = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+        onPauseOrDispose { }
+    }
+
+    widget?.let { WidgetDialog(it) { widget = null } }
+    if (placing) FullScreenLayer({ placing = false }) { WallpaperPage(app) { placing = false } }
+    if (showCare) {
+        val care = remember { PhoneCare.forPhone(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) }
+        AshDialog(
+            onDismissRequest = { showCare = false },
+            title = "Steps on time",
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SkyBody(care.intro)
+                    for ((i, step) in care.steps.withIndex()) SkyBody("${i + 1}.  $step", color = Ui.Text)
+                }
+            },
+            confirmButton = {
+                DialogButton("Open app info", onClick = {
+                    tryStart(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
+                })
+            },
+            dismissButton = { DialogButton("Close", onClick = { showCare = false }, quiet = true) },
+        )
     }
 
     if (showSources) {
@@ -293,7 +265,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
         val current by prefsForPick.primarySourceFlow.collectAsStateWithLifecycle(initialValue = null)
         val countHere = rememberPhoneCounting(app) {
             showSources = false
-            toast(context, if (it is SyncResult.Synced) "This phone counts your steps from now on" else it.describe(background = false))
+            toast(context, if (it is SyncResult.Synced) "This phone counts your steps from now on" else "This phone may not count your steps yet. Allow Physical activity for Astride.")
         }
         fun pick(pkg: String?) {
             showSources = false
@@ -423,16 +395,4 @@ private fun TimeRow(label: String, minutes: Int, onChange: (Int) -> Unit) {
         Text(NotificationRules.clockText(minutes), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 12.dp))
         AshGhostButton("+30", onClick = { onChange(NotificationRules.shift(minutes, 30)) })
     }
-}
-
-/** Opens the phone's own page that shows the wallpaper and asks whether to use it. */
-private fun openWallpaper(context: Context): Boolean {
-    val direct = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, StarWallpaper::class.java))
-    for (way in listOf(direct, Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))) try {
-        context.startActivity(way)
-        return true
-    } catch (e: RuntimeException) {
-        // This phone has no such page: try the next one.
-    }
-    return false
 }

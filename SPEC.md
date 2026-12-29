@@ -66,7 +66,7 @@ Home (steps ring around the star, XP bar, tier emblem), Streak (calendar + mend 
 Profile (on-device only): name, generated avatar, earned titles, equipped emblem and aura, 3-badge showcase, career stats, optional export of a profile card image.
 
 ## 10. Notifications, widget, data
-At-risk alert, shrine-open (Saturday), milestone alerts, quiet hours. Home-screen widget (steps, goal ring, star). CSV/JSON export and import, local backup. OxygenOS battery-optimization guide for reliable background sync.
+At-risk alert, shrine-open (Saturday), milestone alerts, quiet hours. Notification of today's steps that always stays. Home-screen widgets (steps and star, star, heat map) and a live wallpaper. CSV/JSON export and import, local backup. OxygenOS battery-optimization guide for reliable background sync.
 
 ## 11. Decisions log
 10k default goal, selectable | one challenge per week | mend floor 25% of goal | write-back off by default | unlimited mend look-back | name Astride (renamed from Ashstride in 0.9.1; applicationId stays com.ashstride.app so data survives) | a new star every 10 days, black hole from day 90 | pure pays more than mended | no real-world comparison or percentile ranking | story framing with weekend shrine.

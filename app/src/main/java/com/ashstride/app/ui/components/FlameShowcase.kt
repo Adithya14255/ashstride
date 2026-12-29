@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameEngine
@@ -81,11 +84,10 @@ fun FlameShowcase(
     mended: Boolean = info.hasMendSeam,
 ) {
     val pureOwned = FlameEngine.isPureUnlocked(info.star, bestPure)
-    var showPure by remember(info.star) { mutableStateOf(info.pure && pureOwned) }
-    val shownPure = showPure && pureOwned
+    // The flawless form can be looked at by everyone; only its owner can wear it.
+    var shownPure by remember(info.star) { mutableStateOf(info.pure) }
     val seam = mended && !shownPure
     val worn = onForm != null && (wearing == null || wearing.first == info.star)
-    fun form(pure: Boolean) { showPure = pure; if (worn) onForm?.invoke(pure) }
     val drawn = info.copy(pure = shownPure, hasMendSeam = seam)
     val inUse = wearing != null && wearing == (info.star to shownPure)
     val pal = crystalPalette(info)
@@ -99,6 +101,11 @@ fun FlameShowcase(
     val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "t")
     var burstCount by remember { mutableIntStateOf(0) }
     val burst = remember { Animatable(1f) }
+    fun form(pure: Boolean) {
+        if (pure != shownPure) burstCount += 1
+        shownPure = pure
+        if (worn && (pureOwned || !pure)) onForm?.invoke(pure)
+    }
     LaunchedEffect(burstCount) {
         if (burstCount > 0) {
             burst.snapTo(0f)
@@ -126,7 +133,7 @@ fun FlameShowcase(
                 val md = size.minDimension
 
                 drawCircle(
-                    Brush.radialGradient(listOf(tint.copy(alpha = 0.26f), Color.Transparent), Offset(cx, cy), md * 0.8f),
+                    Glow.radial(listOf(tint.copy(alpha = 0.26f), Color.Transparent), Offset(cx, cy), md * 0.8f),
                     radius = md * 0.8f, center = Offset(cx, cy),
                 )
                 for (k in 0 until 3) {
@@ -201,33 +208,30 @@ fun FlameShowcase(
                 if (unlocked || pureOwned) {
                     Spacer(Modifier.height(2.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FormChip(if (mended) "Mended" else "Standard", selected = !shownPure, enabled = true, tint = tint) { form(false) }
-                        FormChip(Words.FLAWLESS, selected = shownPure, enabled = pureOwned, tint = Color.White) { form(true) }
+                        FormChip(if (mended) "Mended" else "Standard", selected = !shownPure, tint = tint) { form(false) }
+                        FormChip(Words.FLAWLESS, selected = shownPure, tint = Color.White) { form(true) }
                     }
-                    if (pureOwned) {
-                        if (shownPure) {
-                            Text(
-                                "Earned without a single Mender. " + if (style.isBlackHole) {
-                                    "One small white star burns in the middle of its shadow."
-                                } else {
-                                    "A clean rim of pale light runs all the way round it."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.9f),
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-                    } else {
+                    if (shownPure) {
                         Text(
-                            "${Words.FLAWLESS} form: reach day ${Fmt.n(FlameEngine.pureUnlockDay(info.star))} without a Mender. Your best ${Words.FLAWLESS.lowercase()} run is ${Words.count(bestPure, "day")}.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = pal.light,
-                            textAlign = TextAlign.Center,
+                            if (style.isBlackHole) "One small white star burns in the middle of its shadow." else "A clean rim of pale light runs all the way round it.",
+                            style = MaterialTheme.typography.bodyMedium, color = Color.White, textAlign = TextAlign.Center,
                         )
+                        if (pureOwned) Text(
+                            if (worn) "You wear it now. You earned it without a single Mender." else "Yours. You earned it without a single Mender.",
+                            style = MaterialTheme.typography.bodySmall, color = pal.light, textAlign = TextAlign.Center,
+                        ) else {
+                            val need = FlameEngine.pureUnlockDay(info.star)
+                            Text(
+                                "Not yours yet. It takes ${Words.count(need, "day")} in a row without a Mender. Your longest such run is ${Words.count(bestPure, "day")}.",
+                                style = MaterialTheme.typography.bodySmall, color = pal.light, textAlign = TextAlign.Center,
+                            )
+                            HairBar((bestPure.toFloat() / need).coerceIn(0f, 1f), color = Color.White)
+                        }
                     }
                 }
                 val next = FlameEngine.nextUnlock(total)
-                if (next != null) {
+                if (shownPure && !pureOwned) Unit
+                else if (next != null) {
                     val from = FlameEngine.starUnlockDay(maxOf(0, next.first - 1))
                     val to = FlameEngine.starUnlockDay(next.first)
                     HairBar(((total - from).toFloat() / (to - from).toFloat()).coerceIn(0f, 1f), color = tint)
@@ -263,23 +267,20 @@ fun FlameShowcase(
     }
 }
 
-/** One of the two forms of a star, as a small pill: lit when picked, dimmed (and not tappable) when the form is not yours yet. */
+/** One of the two forms of a star, as a small pill: lit when picked. */
 @Composable
-private fun FormChip(label: String, selected: Boolean, enabled: Boolean, tint: Color, onClick: () -> Unit) {
+private fun FormChip(label: String, selected: Boolean, tint: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
         Modifier
             .clip(shape)
             .background(if (selected) tint.copy(alpha = 0.20f) else Color.Transparent)
-            .border(1.dp, tint.copy(alpha = if (selected) 0.9f else if (enabled) 0.45f else 0.2f), shape)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+            .border(1.dp, tint.copy(alpha = if (selected) 0.9f else 0.45f), shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            if (enabled) label else "$label  (locked)",
-            style = MaterialTheme.typography.labelMedium,
-            color = tint.copy(alpha = if (selected) 1f else if (enabled) 0.8f else 0.4f),
-        )
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) Color.White else tint.copy(alpha = 0.85f))
     }
 }

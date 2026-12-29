@@ -27,10 +27,8 @@ object Ui {
 
     val Ember: Color get() = Accent.mid
     val EmberHot: Color get() = Accent.hot
-    val EmberDeep: Color get() = Accent.deep
     val Star: Color get() = Accent.ink(Color(0xFF9DB6FF), 0.6f)
     val Gold = Color(0xFFF0CC74)
-    val Good = Color(0xFF7FD9A0)
     val Bad = Color(0xFFFF8A80)
 
     /** What stands on a pale button. */

@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,6 +31,7 @@ import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.domain.WorldTier
 import com.ashstride.app.domain.XpEngine
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.STAR_NAMES
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
@@ -172,7 +172,7 @@ fun GuideTip(topic: GuideTopic, modifier: Modifier = Modifier) {
 
 /** A star of the guide with its light round it. */
 internal fun DrawScope.drawGuideStar(at: Offset, r: Float, color: Color, glow: Float) {
-    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.55f * glow), Color.Transparent), at, r), r, at)
+    drawCircle(Glow.radial(listOf(color.copy(alpha = 0.55f * glow), Color.Transparent), at, r), r, at)
     drawPath(sparklePath(at.x, at.y, r * 0.66f, r * 0.19f), color)
     drawPath(sparklePath(at.x, at.y, r * 0.36f, r * 0.11f), Color.White)
 }

@@ -69,10 +69,10 @@ fun DrawScope.drawShaderWorld(shader: ShaderPaint, growth: Float, flash: Float, 
     drawRect(shader.brush())
 }
 
-private fun DrawScope.light(at: Offset, r: Float, vararg stops: Pair<Float, Color>) = drawCircle(Brush.radialGradient(*stops, center = at, radius = r), r, at)
+private fun DrawScope.light(at: Offset, r: Float, vararg stops: Pair<Float, Color>) = drawCircle(Glow.radial(*stops, center = at, radius = r), r, at)
 
 private fun DrawScope.ball(at: Offset, r: Float, light: Color, base: Color, deep: Color) =
-    drawCircle(Brush.radialGradient(0f to light, 0.45f to base, 1f to deep, center = at + Offset(-r * 0.36f, -r * 0.42f), radius = r * 1.7f), r, at)
+    drawCircle(Glow.radial(0f to light, 0.45f to base, 1f to deep, center = at + Offset(-r * 0.36f, -r * 0.42f), radius = r * 1.7f), r, at)
 
 private fun spot(i: Int, salt: Int): Float { val v = sin(i * 91.7f + salt * 211.3f) * 43758.547f; return v - floor(v) }
 
@@ -141,14 +141,14 @@ fun DrawScope.drawPlainWorld(tier: WorldTier, growth: Float, flash: Float, secon
         }
         WorldTier.ETERNAL -> {
             val r = u * 0.74f
-            drawCircle(Brush.radialGradient(0f to Color(0xFF1A2A5C), 0.7f to Color(0xFF0C2438), 1f to Color(0xFF6E78C8), center = c, radius = r), r, c)
+            drawCircle(Glow.radial(0f to Color(0xFF1A2A5C), 0.7f to Color(0xFF0C2438), 1f to Color(0xFF6E78C8), center = c, radius = r), r, c)
             for (i in 0 until 5 + (growth * 4f).toInt()) {
                 val a = 2.4f * i + seconds * 0.04f
                 val d = if (i == 0) 0f else r * (0.44f + 0.05f * i - 0.14f * (i % 2))
                 val at = c + Offset(cos(a) * d, sin(a) * d)
                 val s = r * if (i == 0) 0.30f else 0.15f
                 val tint = listOf(Color(0xFF9DB0FF), Color(0xFFFFA8CC), Color(0xFF8CE8EC))[i % 3]
-                rotate(40f * i, at) { drawOval(Brush.radialGradient(listOf(Color(0xFFFFF4DC), tint.copy(alpha = 0.5f), Color.Transparent), at, s), Offset(at.x - s, at.y - s * 0.5f), Size(2 * s, s)) }
+                rotate(40f * i, at) { drawOval(Glow.radial(listOf(Color(0xFFFFF4DC), tint.copy(alpha = 0.5f), Color.Transparent), at, s), Offset(at.x - s, at.y - s * 0.5f), Size(2 * s, s)) }
             }
             for (i in 0 until 60) { val a = 6.28f * spot(i, 8); val d = r * kotlin.math.sqrt(spot(i, 9)) * 0.95f; drawCircle(Color.White.copy(alpha = 0.3f + 0.4f * spot(i, 10)), 0.8.dp.toPx(), c + Offset(cos(a) * d, sin(a) * d)) }
             drawCircle(Color(0xFFFFE9BC).copy(alpha = 0.75f), r, c, style = Stroke(1.5.dp.toPx()))

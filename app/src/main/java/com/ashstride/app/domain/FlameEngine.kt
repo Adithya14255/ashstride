@@ -30,7 +30,6 @@ object FlameEngine {
 
     /** Nine stars, one every ten days, then the black hole cycle from day 90. */
     const val TIER_DAYS = 10
-    const val TIER_COUNT = 10
     const val BLACK_HOLE_TIER = 9
     const val FIRST_FORM = 9
     const val FORM_COUNT = 5

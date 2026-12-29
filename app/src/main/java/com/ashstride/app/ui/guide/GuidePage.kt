@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,14 +61,15 @@ import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.domain.Words
-import com.ashstride.app.ui.celebrate.Celebration
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.celebrate.Celebration
 import com.ashstride.app.ui.celebrate.MeteorBeginScene
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshGhostButton
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.FullScreenLayer
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.HairBar
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.STAR_NAMES
@@ -252,7 +252,7 @@ private fun Rail(day: Int, most: Int, onDay: (Int) -> Unit) {
             val d = FlameEngine.starUnlockDay(s)
             drawCircle(if (d <= day) starPalette(s).light else Sky.Muted.copy(alpha = 0.6f), 3.2.dp.toPx(), Offset(x(d), y))
         }
-        drawCircle(Brush.radialGradient(listOf(light.copy(alpha = 0.45f), Color.Transparent), Offset(x(day), y), 22.dp.toPx()), 22.dp.toPx(), Offset(x(day), y))
+        drawCircle(Glow.radial(listOf(light.copy(alpha = 0.45f), Color.Transparent), Offset(x(day), y), 22.dp.toPx()), 22.dp.toPx(), Offset(x(day), y))
         drawCircle(Color.White, 8.dp.toPx(), Offset(x(day), y))
     }
 }

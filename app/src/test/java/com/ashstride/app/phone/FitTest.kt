@@ -84,9 +84,25 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
         ViewCompat.dispatchApplyWindowInsets(rule.activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0), bars)
     }
 
-    /** Lets what is loaded elsewhere arrive and what moves come to rest. */
+    /** Lets what is loaded elsewhere arrive and what moves come to rest. What moves is drawn from its very first moment on, as a phone would. */
     protected fun settle(ms: Long) {
-        for (i in 0 until 6) { Thread.sleep(25); rule.mainClock.advanceTimeBy(ms / 6) }
+        draw()
+        repeat(4) { rule.mainClock.advanceTimeByFrame(); draw() }
+        for (i in 0 until 6) { Thread.sleep(25); rule.mainClock.advanceTimeBy(ms / 6); draw() }
+    }
+
+    private val sheet = android.graphics.RenderNode("page")
+
+    /**
+     * Draws everything on the screen. A simulated phone only lays pages out by itself, so without this a page that cannot be drawn, and
+     * takes the app down with it, would go unnoticed here.
+     */
+    protected fun draw() = rule.runOnUiThread {
+        for (view in android.view.inspector.WindowInspector.getGlobalWindowViews()) if (view.width > 0 && view.height > 0) {
+            sheet.setPosition(0, 0, view.width, view.height)
+            val c = sheet.beginRecording(view.width, view.height)
+            try { view.draw(c) } finally { sheet.endRecording() }
+        }
     }
 
     protected class Word(val text: String, val node: SemanticsNode, val layout: TextLayoutResult?)
@@ -120,7 +136,9 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
             val whole = w.node.size
             if (l != null && ((0 until l.lineCount).any { l.getLineRight(it) - l.getLineLeft(it) > whole.width + 2f } || l.multiParagraph.height > whole.height + 2f)) out += "does not fit its place: \"${w.text}\""
             if (l != null && (0 until l.lineCount).any { l.isLineEllipsized(it) }) out += "ends in dots: \"${w.text}\""
-            if (w.node.boundsInRoot.width < whole.width - 1.5f) out += "cut off at the side: \"${w.text}\""
+            // What stands in a row that is moved sideways may run off its edge.
+            val sideways = w.node.under { (it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.maxValue?.invoke() ?: 0f) > 0f } != null
+            if (!sideways && w.node.boundsInRoot.width < whole.width - 1.5f) out += "cut off at the side: \"${w.text}\""
         }
         // The bar at the bottom lies over the page, and the number on a rank medal changes while the old one breaks.
         val free = all.filter { !it.node.inBar() && it.text.any { c -> !c.isDigit() } }

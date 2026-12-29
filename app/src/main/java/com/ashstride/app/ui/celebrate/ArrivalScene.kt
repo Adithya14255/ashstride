@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SmallLabel
@@ -91,7 +92,7 @@ fun ArrivalScene(c: Celebration.WaypointReached, onDone: () -> Unit) {
                     val x = easeInOut(stage.part(ARRIVE, ARRIVE + 1500f))
                     if (x < 1f) {
                         val r = 24.dp.toPx() + hypot(size.width, size.height) * 1.25f * x
-                        drawRect(Brush.radialGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent, center = you, radius = r), blendMode = BlendMode.DstIn)
+                        drawRect(Glow.radial(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent, center = you, radius = r), blendMode = BlendMode.DstIn)
                     }
                     drawRect(Brush.verticalGradient(0f to Color.Black, 0.72f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                 },
@@ -177,7 +178,7 @@ private fun DrawScope.drawRoad(you: Offset, stage: StageClock, seconds: Float) {
         val p = road(walked)
         val swell = 0.92f + 0.08f * kotlin.math.sin(seconds * 9f) + 1.2f * easeIn(stage.part(ARRIVE - 500f, ARRIVE))
         val r = 64.dp.toPx() * swell
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.85f), Sky.Dust.copy(alpha = 0.40f), Color.Transparent), p, r), r, p)
+        drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.85f), Sky.Dust.copy(alpha = 0.40f), Color.Transparent), p, r), r, p)
         drawPath(sparklePath(p.x, p.y, 13.dp.toPx() * swell, 3.6.dp.toPx() * swell), Color.White)
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.LevelCurve
 import com.ashstride.app.domain.LevelInfo
 import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.TierEmblem
 import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
@@ -112,7 +113,7 @@ fun RankScene(c: Celebration.LevelUp, onDone: () -> Unit) {
             val turn = if (old != null) stage.part(BREAK, JOIN) else 1f
             val tone = lerp(vivid(before), vivid(accent), turn)
             val calm = if (old != null) 0.16f * stage.part(0f, 400f) else 0.10f
-            drawRect(Brush.radialGradient(listOf(tone.copy(alpha = calm + 0.22f * lit), tone.copy(alpha = 0.03f + 0.07f * lit), Color.Transparent), at, reach * 1.1f))
+            drawRect(Glow.radial(listOf(tone.copy(alpha = calm + 0.22f * lit), tone.copy(alpha = 0.03f + 0.07f * lit), Color.Transparent), at, reach * 1.1f))
             drawRays(at, reach * 0.95f, vivid(light), lit * 0.8f, seconds.value)
             drawEmbers(size, light, lit, seconds.value)
             if (old == null) drawGathering(at, reach, light, stage.part(0f, beat))

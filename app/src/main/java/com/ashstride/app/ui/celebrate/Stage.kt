@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.rememberReduceMotion
 import com.ashstride.app.ui.components.sparklePath
@@ -148,7 +149,7 @@ internal fun DrawScope.drawRays(at: Offset, reach: Float, color: Color, strength
         p.lineTo(at.x + len * cos(a - half), at.y + len * sin(a - half))
         p.lineTo(at.x + len * cos(a + half), at.y + len * sin(a + half))
         p.close()
-        drawPath(p, Brush.radialGradient(listOf(color.copy(alpha = 0.34f * strength), color.copy(alpha = 0.10f * strength), Color.Transparent), at, len))
+        drawPath(p, Glow.radial(listOf(color.copy(alpha = 0.34f * strength), color.copy(alpha = 0.10f * strength), Color.Transparent), at, len))
     }
 }
 
@@ -178,7 +179,7 @@ internal fun DrawScope.drawShock(at: Offset, reach: Float, color: Color, x: Floa
     val flash = (1f - x * 2.6f).coerceAtLeast(0f)
     if (flash > 0f) {
         val r = reach * (0.35f + 0.75f * easeOut(x))
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.95f * flash), color.copy(alpha = 0.55f * flash), Color.Transparent), at, r), r, at)
+        drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.95f * flash), color.copy(alpha = 0.55f * flash), Color.Transparent), at, r), r, at)
     }
     for (k in 0..2) {
         val u = ((x - 0.09f * k) / (1f - 0.09f * k)).coerceIn(0f, 1f)

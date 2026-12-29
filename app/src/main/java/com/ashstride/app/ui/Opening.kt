@@ -1,5 +1,6 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.components.starPalette
 import androidx.compose.ui.graphics.lerp
@@ -144,7 +145,7 @@ private fun DrawScope.drawEclipse(c: Offset, unit: Float, t: Float, left: Float,
     val r = 27f * 0.9f * unit
     val breath = 1f + 0.10f * settle(t / 0.7f) + 0.02f * sin(t * 3f)
     val halo = 37f * 0.9f * unit * breath
-    drawCircle(Brush.radialGradient(0f to mid.copy(alpha = 0.55f), 0.6f / breath to mid.copy(alpha = 0.55f), 1f to mid.copy(alpha = 0f), center = c, radius = halo), halo, c)
+    drawCircle(Glow.radial(0f to mid.copy(alpha = 0.55f), 0.6f / breath to mid.copy(alpha = 0.55f), 1f to mid.copy(alpha = 0f), center = c, radius = halo), halo, c)
     val d = r / 27f
     drawCircle(
         Brush.linearGradient(0f to Color.White, 0.45f to hot, 1f to deep.copy(alpha = 0.25f), start = c + Offset(-23.2f, -30.9f) * d, end = c + Offset(23.2f, 30.9f) * d),
@@ -164,7 +165,7 @@ private fun DrawScope.drawEclipse(c: Offset, unit: Float, t: Float, left: Float,
     val swell = 13f * d * (1f + 0.55f * ease((t - 0.30f) / 0.35f)) * (1f - left)
     if (swell > 0f) {
         val shine = 0.60f * settle(t / 0.4f)
-        drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = shine), 0.35f to hot.copy(alpha = shine * 0.35f), 1f to mid.copy(alpha = 0f), center = g, radius = swell * 1.5f), swell * 1.5f, g)
+        drawCircle(Glow.radial(0f to Color.White.copy(alpha = shine), 0.35f to hot.copy(alpha = shine * 0.35f), 1f to mid.copy(alpha = 0f), center = g, radius = swell * 1.5f), swell * 1.5f, g)
         drawPath(sparklePath(g.x, g.y, swell, swell * 0.17f), Color.White)
     }
 }

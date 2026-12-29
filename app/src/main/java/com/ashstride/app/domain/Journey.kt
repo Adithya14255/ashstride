@@ -18,7 +18,6 @@ data class Story(
     val waypoints: List<Waypoint>,
     val scenes: List<ShrineScene>,
 ) {
-    val destination: Waypoint get() = waypoints.last()
 
     fun sceneFor(chapterId: String): ShrineScene =
         scenes.firstOrNull { it.chapterId == chapterId } ?: scenes.first()

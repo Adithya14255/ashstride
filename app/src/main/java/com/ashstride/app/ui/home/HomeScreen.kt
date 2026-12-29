@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -59,12 +58,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ashstride.app.ui.world.WorldOrb
-import com.ashstride.app.domain.WalkPace
-import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.domain.MeteorRules
+import com.ashstride.app.domain.WalkPace
 import com.ashstride.app.domain.WeekStatus
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.LocalCurtain
@@ -76,6 +74,7 @@ import com.ashstride.app.ui.components.FigureLine
 import com.ashstride.app.ui.components.FigureRow
 import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.components.FlameView
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.RingWaveform
 import com.ashstride.app.ui.components.RisingNumber
@@ -93,6 +92,7 @@ import com.ashstride.app.ui.health.SyncLine
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.world.WorldOrb
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
@@ -390,7 +390,7 @@ private fun DrawScope.moon(ring: Ring, headTurn: Float, index: Int, phase: Float
     }
     if (frontAt(0f) == front) {
         val m = at(0f)
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Accent.hot.copy(alpha = 0.22f), Color.Transparent), center = m, radius = size * 2.6f), radius = size * 2.6f, center = m)
+        drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.55f), Accent.hot.copy(alpha = 0.22f), Color.Transparent), center = m, radius = size * 2.6f), radius = size * 2.6f, center = m)
         drawPath(sparklePath(m.x, m.y, size, size * 0.34f), Color.White)
         drawCircle(Color.White, size * 0.28f, m)
     }
@@ -425,7 +425,7 @@ private fun OrbitRings(fraction: Float, openness: Float, shadow: Float, front: B
             if ((sin(e) > 0f) == front) {
                 val o = ring.point(e)
                 val size = 11.dp.toPx()
-                drawCircle(Brush.radialGradient(listOf(Accent.hot.copy(alpha = 0.9f), Color.Transparent), center = o, radius = size * 1.6f), radius = size * 1.6f, center = o)
+                drawCircle(Glow.radial(listOf(Accent.hot.copy(alpha = 0.9f), Color.Transparent), center = o, radius = size * 1.6f), radius = size * 1.6f, center = o)
                 drawPath(sparklePath(o.x, o.y, size, size * 0.3f), Accent.hot)
             }
         }
@@ -449,7 +449,7 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, height: Dp, onClic
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Look at the star", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         val openness = diskOpenness(star)
@@ -481,7 +481,7 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, h
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Look at the star", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         ShaderRing(shaders, info.star, fraction, flash.value, front = false, time = time, modifier = Modifier.fillMaxSize())

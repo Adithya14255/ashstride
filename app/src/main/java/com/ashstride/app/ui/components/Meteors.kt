@@ -64,7 +64,7 @@ fun DrawScope.drawComet(from: Offset, to: Offset, x: Float, strength: Float, gro
     val ion = at - way * (far * 1.2f) - side * (far * 0.05f)
     drawLine(Brush.linearGradient(listOf(Color(0xFF9CC8FF).copy(alpha = 0.75f * strength), Color.Transparent), at, ion), at, ion, (2.4f * grow).dp.toPx(), StrokeCap.Round)
     val r = (92f * grow).dp.toPx()
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = strength), 0.07f to Color(0xFFFFF4DC).copy(alpha = 0.80f * strength), 0.16f to Color(0xFFE6D6FF).copy(alpha = 0.36f * strength), 0.36f to Color(0xFFC7B0FF).copy(alpha = 0.12f * strength), 0.66f to Color(0xFFB59CFF).copy(alpha = 0.03f * strength), 1f to Color.Transparent, center = at, radius = r), r, at)
+    drawCircle(Glow.radial(0f to Color.White.copy(alpha = strength), 0.07f to Color(0xFFFFF4DC).copy(alpha = 0.80f * strength), 0.16f to Color(0xFFE6D6FF).copy(alpha = 0.36f * strength), 0.36f to Color(0xFFC7B0FF).copy(alpha = 0.12f * strength), 0.66f to Color(0xFFB59CFF).copy(alpha = 0.03f * strength), 1f to Color.Transparent, center = at, radius = r), r, at)
     drawCircle(Color.White.copy(alpha = strength), (6f * grow).dp.toPx(), at)
 }
 

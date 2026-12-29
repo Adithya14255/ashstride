@@ -115,12 +115,6 @@ object NotificationEngine {
         return true
     }
 
-    /** A test notification from Settings. Returns false when notifications are blocked. */
-    fun sendTest(context: Context): Boolean {
-        ensureChannels(context)
-        return post(context, CH_MILESTONE, ID_MILESTONE, "Astride", "Alerts are working. Your star shines on.")
-    }
-
     suspend fun run(app: AshstrideApp) {
         val db = app.db
         val prefs = NotifyPrefs(app)

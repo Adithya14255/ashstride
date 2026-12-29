@@ -149,7 +149,7 @@ fun BadgeArt(
             val rimStroke: Brush = if (locked) SolidColor(Cinder) else rimBrush(rim, c)
 
             drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF2B3042), AshHigh), c, r),
+                brush = Glow.radial(listOf(Color(0xFF2B3042), AshHigh), c, r),
                 radius = r, center = c,
             )
             drawCircle(brush = rimStroke, radius = r, center = c, style = Stroke(width = (sz * 0.07f).dp.toPx()))

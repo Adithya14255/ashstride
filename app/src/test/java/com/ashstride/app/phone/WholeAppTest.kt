@@ -95,6 +95,24 @@ class WholeAppTest {
         start().use(::walkThrough)
     }
 
+    /** The way from a tap on Home to the star on Home, with a history that has earned the flawless form of its newest star. */
+    @Test fun `the flawless form is put on and taken off with a tap`() {
+        kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWelcomed(); app.model.uiPrefs.setIndicator(-1) }
+        app.seedFarAlong(days = 800)
+        rule.mainClock.autoAdvance = false
+        ActivityScenario.launch(MainActivity::class.java).use {
+            settle(6_000)
+            clearCelebrations()
+            fun flawless(want: Boolean) { for (i in 0 until 40) { if (app.model.flame.value?.pure == want) return; settle(300) }; throw AssertionError("flawless is not $want") }
+            flawless(false)
+            rule.runOnUiThread { rule.onAllNodes(hasClickAction()).fetchSemanticsNodes().first { n -> n.config.getOrNull(SemanticsActions.OnClick)?.label == "Look at the star" }.config[SemanticsActions.OnClick].action!!.invoke() }
+            settle()
+            tap("Flawless"); flawless(true); sees("You wear it now")
+            assertTrue("still always the newest", app.model.indicator.value == -1)
+            tap("Mended"); flawless(false)
+        }
+    }
+
     @Test @Config(sdk = [29]) fun `on Android 10`() { start().use(::walkThrough) }
 
     @Test fun `with the phone turned on its side`() {

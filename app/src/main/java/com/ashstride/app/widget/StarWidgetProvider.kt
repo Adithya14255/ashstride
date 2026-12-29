@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.ashstride.app.R
 import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.STAR_NAMES
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
@@ -66,7 +67,7 @@ class StarWidgetProvider : SkyWidget() {
 
     private fun DrawScope.drawWave(light: Color) {
         val r = size.minDimension * 0.44f
-        drawCircle(Brush.radialGradient(0f to Color.Transparent, 0.72f to light.copy(alpha = 0.04f), 0.96f to light.copy(alpha = 0.34f), 1f to Color.Transparent, center = center, radius = r), r)
+        drawCircle(Glow.radial(0f to Color.Transparent, 0.72f to light.copy(alpha = 0.04f), 0.96f to light.copy(alpha = 0.34f), 1f to Color.Transparent, center = center, radius = r), r)
         drawCircle(light.copy(alpha = 0.55f), r * 0.955f, style = Stroke(size.minDimension * 0.006f))
     }
 

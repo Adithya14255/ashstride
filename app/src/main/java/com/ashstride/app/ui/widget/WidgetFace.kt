@@ -4,7 +4,6 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.drawNight
@@ -76,14 +76,14 @@ fun DrawScope.drawWidgetStarPlain(f: WidgetFacts, filled: Float = f.fraction) {
     }
 }
 
-/** The star and the ring of today's steps on the whole screen, in the upper middle, where apps leave the most room. */
-fun DrawScope.drawWallpaper(facts: WidgetFacts, star: ShaderPaint?, ring: RingShaders?, seconds: Float, filled: Float) {
+/** The star and the ring of today's steps on the whole screen, with the middle at [place]. */
+fun DrawScope.drawWallpaper(facts: WidgetFacts, star: ShaderPaint?, ring: RingShaders?, seconds: Float, filled: Float, place: Float) {
     drawNight((seconds / 9f) % 1f)
     val w = minOf(size.width, size.height * 0.62f)
     val h = w * 236f / 330f
-    val top = size.height * 0.40f - h / 2f
+    val top = size.height * place - h / 2f
     val middle = Offset(size.width / 2f, top + h / 2f)
-    drawCircle(Brush.radialGradient(listOf(starPalette(facts.flame.star).base.copy(alpha = 0.16f), Color.Transparent), middle, w * 0.75f), w * 0.75f, middle)
+    drawCircle(Glow.radial(listOf(starPalette(facts.flame.star).base.copy(alpha = 0.16f), Color.Transparent), middle, w * 0.75f), w * 0.75f, middle)
     inset((size.width - w) / 2f, top, (size.width - w) / 2f, size.height - top - h) {
         if (star != null && ring != null) drawWidgetStar(star, ring, facts, seconds, filled) else drawWidgetStarPlain(facts, filled)
     }
@@ -95,7 +95,7 @@ fun DrawScope.drawWidgetFace(f: WidgetFacts, display: Typeface?, label: Typeface
     val glow = starPalette(f.flame.star).base
     val c = if (plan.wide) Offset(plan.artW / 2f, size.height / 2f) else Offset(size.width / 2f, plan.artH / 2f)
     val r = plan.artW * 0.62f
-    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.16f), Color.Transparent), c, r), r, c)
+    drawCircle(Glow.radial(listOf(glow.copy(alpha = 0.16f), Color.Transparent), c, r), r, c)
     translate(c.x - plan.artW / 2f, c.y - plan.artH / 2f) {
         val all = drawContext.size
         drawContext.size = Size(plan.artW, plan.artH)
