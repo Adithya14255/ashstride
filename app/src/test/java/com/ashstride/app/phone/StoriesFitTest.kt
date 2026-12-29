@@ -7,6 +7,9 @@ import com.ashstride.app.data.db.XpEvent
 import com.ashstride.app.domain.DustGrant
 import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.WarmEgg
+import com.ashstride.app.domain.Brought
+import androidx.compose.ui.semantics.SemanticsProperties
+import org.junit.Assert.assertTrue
 import com.ashstride.app.domain.WorldBook
 import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.domain.WorldTier
@@ -17,6 +20,11 @@ import com.ashstride.app.ui.Tab
 import com.ashstride.app.ui.streak.DayPage
 import com.ashstride.app.ui.welcome.WelcomeScreen
 import com.ashstride.app.ui.world.BreakThroughFilm
+import com.ashstride.app.ui.guide.GuidePage
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.world.BeastDialog
+import com.ashstride.app.ui.world.GiftFilm
+import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.world.HatchFilm
 import com.ashstride.app.ui.world.WorldBirthFilm
 import com.ashstride.app.ui.year.YearStory
@@ -64,14 +72,66 @@ class StoriesFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
         for (r in listOf(
             row(SkyBook.SEED, showerNow()),
             row(SkyBook.BORN, today.minusDays(40).toString()),
-            row(WorldBook.DUST, WorldBook.dust(DustGrant("gift", 3_000, "The road behind you", today.minusDays(40)))),
+            row(WorldBook.DUST, WorldBook.dust(DustGrant("gift", 300, "The road behind you", today.minusDays(40)))),
             row(WorldBook.FED, "1500"), row(WorldBook.BREAK, WorldTier.SMALL.name), row(WorldBook.BREAK, WorldTier.MIDDLE.name),
             row(WorldBook.HATCH, WorldRules.BEASTS[0].beast.key, 300), row(WorldBook.HATCH, WorldRules.BEASTS[1].beast.key, 600),
+            row(WorldBook.COMPANION, "wolf|${today.minusDays(9)}"),
             row(WorldBook.EGG, WorldBook.egg(WarmEgg(WorldRules.BEASTS[2].beast.key, today.minusDays(3), 0))),
         )) app.db.xpDao().insert(r)
     }
 
-    @Test fun guide() = page(SubScreen.GUIDE)
+    @Test fun guide() { page(SubScreen.GUIDE); for (t in GuideTopic.entries) assertTrue(t.title, nodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t.title } == true }) }
+
+    @Test fun `every star of the guide`() {
+        show { androidx.compose.runtime.key(every.value) { GuidePage(app, GuideTopic.entries[every.value], {}) {} } }
+        for (t in GuideTopic.entries) { rule.runOnUiThread { every.value = t.ordinal }; settle(4_500); check("Guide, ${t.title}") }
+        waitFor("the whole map") { app.model.guideRead.value?.containsAll(GuideTopic.entries.map { it.key }) == true }
+    }
+
+    @Test fun `a beast to walk with`() {
+        waitFor("the world") { app.model.world.value?.hatched?.size == 2 }
+        page(SubScreen.WORLD)
+        tap("Whale"); tap("Walk with it")
+        waitFor("the change") { app.model.world.value?.companion(LocalDate.now().plusDays(1))?.beast?.key == "whale" }
+        tap("Open the gift it found"); settle(8_000)
+        waitFor("the gift") { app.model.world.value?.brought?.any { it.gift } == true }
+        assertEquals("one gift only", 1, app.model.world.value!!.brought.count { it.gift })
+    }
+
+    @Test fun `what each beast can do`() {
+        waitFor("the world") { app.model.world.value?.hatched?.size == 2 }
+        val w = app.model.world.value!!
+        val all = w.copy(hatched = WorldRules.BEASTS.map { it.beast.key })
+        show { androidx.compose.runtime.key(every.value) { BeastDialog(WorldRules.BEASTS[every.value / 2], if (every.value % 2 == 0) w else all, LocalDate.now(), {}) {} } }
+        for (i in 0 until 24) { rule.runOnUiThread { every.value = i }; settle(700); check("${WorldRules.BEASTS[i / 2].beast.name} ${i % 2}") }
+    }
+
+    @Test fun `one layer at a time`() {
+        waitFor("the world") { (app.model.world.value?.layersWithin ?: 0) > 1 }
+        page(SubScreen.WORLD)
+        val w = app.model.world.value!!
+        tap("Grow to layer ${w.layer + 1} · ${Fmt.n(w.toLayer)} dust")
+        waitFor("the next layer") { app.model.world.value!!.layer > w.layer }
+        val next = app.model.world.value!!
+        assertEquals(w.layer + 1, next.layer)
+        assertEquals(w.fed + w.toLayer, next.fed)
+    }
+
+    /** The small stars beside things: there until they are tapped, and then for good only in the guide. */
+    @Test fun `a small star explains once and is gone`() {
+        fun tips() = nodes().filter { it.config.getOrNull(SemanticsActions.OnClick)?.label?.startsWith("What is this?") == true }
+        waitFor("the guide") { app.model.guideRead.value != null }
+        show { AppRoot(app, Tab.STREAK, quiet = true) }
+        val before = tips().map { it.config[SemanticsActions.OnClick].label!! }.toSet()
+        assertTrue("$before", before == setOf("What is this? Streak", "What is this? Menders"))
+        rule.runOnUiThread { tips().first { it.config[SemanticsActions.OnClick].label!!.endsWith("Menders") }.config[SemanticsActions.OnClick].action!!.invoke() }
+        settle(3_000)
+        assertTrue(nodes().any { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == GuideTopic.MENDERS.hook } == true })
+        waitFor("Menders are read") { app.model.guideRead.value == setOf("menders") }
+        rule.runOnUiThread { nodes().last { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Back" }.config[SemanticsActions.OnClick].action!!.invoke() }
+        settle(3_000)
+        assertEquals(setOf("What is this? Streak"), tips().map { it.config[SemanticsActions.OnClick].label!! }.toSet())
+    }
 
     @Test fun world() {
         waitFor("the world") { app.model.world.value?.hatched?.size == 2 }
@@ -115,6 +175,7 @@ class StoriesFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
         films += { WorldBirthFilm(284) {} }
         for (t in WorldTier.entries.dropLast(1)) films += { BreakThroughFilm(t, t.next!!) {} }
         for (b in WorldRules.BEASTS) films += { HatchFilm(b) {} }
+        for (b in listOf(Brought(LocalDate.now(), "wolf", 1_230, 1_045, 104, true), Brought(LocalDate.now(), "bear", 0, 20, 0, true))) films += { GiftFilm(WorldRules.beast(b.key)!!, b) {} }
         show { androidx.compose.runtime.key(every.value) { films[every.value]() } }
         for (i in films.indices) { rule.runOnUiThread { every.value = i }; settle(9_000); wholeScene("World film $i") }
     }

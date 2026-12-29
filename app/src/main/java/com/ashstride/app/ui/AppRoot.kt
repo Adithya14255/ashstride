@@ -1,7 +1,12 @@
 package com.ashstride.app.ui
 
 import com.ashstride.app.ui.components.MeteorSky
-import com.ashstride.app.ui.welcome.GuideScreen
+import com.ashstride.app.ui.components.FullScreenLayer
+import com.ashstride.app.ui.guide.GuideDoor
+import com.ashstride.app.ui.guide.GuidePage
+import com.ashstride.app.ui.guide.GuideScreen
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.guide.LocalGuide
 import com.ashstride.app.ui.welcome.WelcomeScreen
 import com.ashstride.app.ui.world.WorldScreen
 import com.ashstride.app.ui.shrine.VigilsPage
@@ -95,6 +100,9 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     // Null until it is read: nothing may be celebrated before it is known that the introduction is over.
     val met by app.model.uiPrefs.welcomedFlow.collectAsStateWithLifecycle(null)
     val welcomed = met != false
+    // A star of the guide opens over whatever page asked for it.
+    var topic by rememberSaveable { mutableStateOf<GuideTopic?>(null) }
+    val guideRead by app.model.guideRead.collectAsStateWithLifecycle()
     var place by remember { mutableStateOf<OpenPlace?>(null) }
     var celebrated by remember { mutableIntStateOf(0) }
     val openGoal = { showGoal = true }
@@ -112,7 +120,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     Box(Modifier.fillMaxSize()) {
         StarfieldBackground(Modifier.fillMaxSize().then(seen))
         if (meteor != null) MeteorSky(Modifier.fillMaxSize().then(seen))
-        CompositionLocalProvider(LocalFullScreenLayers provides layers) {
+        CompositionLocalProvider(LocalFullScreenLayers provides layers, LocalGuide provides GuideDoor(guideRead) { topic = it }) {
             Scaffold(
                 // Screen readers must not read the page that is hidden under a full-screen one.
                 modifier = if (covered) seen.clearAndSetSemantics { } else seen,
@@ -131,7 +139,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     SubScreen.HONOR -> HonorPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.VIGILS -> VigilsPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.WORLD -> WorldScreen(app, inner) { sub = SubScreen.NONE }
-                    SubScreen.GUIDE -> GuideScreen(app, inner, onRanks = { openTierMap(1) }) { sub = SubScreen.NONE }
+                    SubScreen.GUIDE -> GuideScreen(app, inner) { sub = SubScreen.NONE }
                     SubScreen.NONE -> when (tab) {
                         Tab.HOME -> HomeScreen(app, inner, openGoal, go, openTierMap) { sub = SubScreen.WORLD }
                         Tab.STREAK -> StreakScreen(app, inner)
@@ -141,6 +149,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     }
                 }
             }
+            topic?.let { t -> FullScreenLayer({ topic = null }) { GuidePage(app, t, { topic = it }) { topic = null } } }
         }
         StatusBarShade()
         place?.let { PlaceScene(it) { place = null } }

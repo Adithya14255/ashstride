@@ -44,14 +44,14 @@ class WorldRulesTest {
         assertEquals(WorldTier.SMALL, next.tier)
         assertEquals(1, next.layer)
         assertEquals(250, next.dust)
-        assertEquals(550, next.room)
+        assertEquals(650, next.room)
         // A tier nobody broke through to does not count.
         assertEquals(WorldTier.DUST, WorldBook.read(listOf(gift(400), broke(WorldTier.GREAT)), 100, emptyList()).tier)
     }
 
     @Test
     fun theLastTierHasNoEnd() {
-        val rows = WorldTier.entries.drop(1).map(::broke) + gift(90_000) + fed(12_600)
+        val rows = WorldTier.entries.drop(1).map(::broke) + gift(90_000) + fed(19_200)
         val s = WorldBook.read(rows, 100, emptyList())
         assertEquals(WorldTier.ETERNAL, s.tier)
         assertNull(s.room)
@@ -71,7 +71,11 @@ class WorldRulesTest {
     @Test
     fun dustIsPaidForWhatWasDoneSinceTheWorldWasBorn() {
         val led = (-10..-1).map { day(it, 25_000) } + (0..6).map { day(it, if (it == 2) 16_000 else if (it == 3) 20_000 else 11_000) }
-        val g = WorldRules.earned(born, led, emptyList(), emptyList(), listOf("Here" to 0.0, "There" to 90.0, "Far" to 9_000.0), emptyList())
+        val all = WorldRules.earned(born, led, emptyList(), emptyList(), listOf("Here" to 0.0, "There" to 90.0, "Far" to 9_000.0), emptyList())
+        assertEquals(341, all.single { it.key == "steps" }.amount) // every thousand steps, from the first day on
+        assertEquals(10 * WorldRules.DOUBLE_DAY, all.single { it.key == "past:day" }.amount)
+        assertEquals(WorldRules.PERFECT_WEEK, all.single { it.key == "past:week" }.amount)
+        val g = all.filter { !it.key.startsWith("past:") && it.key != "steps" }
         assertEquals(setOf("day:2026-12-30", "day:2026-12-31", "place:1", "week:2027-01-03"), g.map { it.key }.toSet())
         assertEquals(WorldRules.GREAT_DAY + WorldRules.DOUBLE_DAY + WorldRules.PLACE + WorldRules.PERFECT_WEEK, g.sumOf { it.amount })
         // Six goals are not seven, and a mended day is not a goal met.
@@ -124,6 +128,37 @@ class WorldRulesTest {
         val from = led.first().date
         val g = WorldRules.earned(from, led, emptyList(), FeatEngine.evaluate(led).records, emptyList(), emptyList()).sumOf { it.amount }
         val perMonth = g * 30 / led.size
-        assertTrue("$perMonth a month", perMonth in 80..600)
+        assertTrue("$perMonth a month", perMonth in 400..1_000)
+        // A year and a half of a strong walker reaches the universe and stands before the last size, not beyond it.
+        assertTrue("$g in all", g in WorldTier.UNIVERSE.fromDust..WorldTier.ETERNAL.fromDust)
+    }
+
+    /** The same walking is worth the same dust, whether the world was there already or not. */
+    @Test
+    fun whatWasWalkedBeforeTheWorldCountsAsMuch() {
+        val led = TestData.seed()
+        val feats = FeatEngine.evaluate(led).records
+        fun all(born: LocalDate) = WorldRules.earned(born, led, emptyList(), feats, listOf("Here" to 0.0, "There" to 900.0), emptyList())
+        val early = all(led.first().date)
+        val late = all(led.last().date.plusDays(1))
+        assertEquals(early.sumOf { it.amount }, late.sumOf { it.amount })
+        assertTrue(late.size <= 6)
+        fun by(g: List<DustGrant>) = g.groupBy { it.source }.mapValues { e -> e.value.sumOf { it.amount } }
+        assertEquals(by(early), by(late))
+    }
+
+    @Test
+    fun everyLayerHasItsPriceAndTheyAddUpToTheTier() {
+        for (t in WorldTier.entries) for (l in 1..WorldRules.LAYERS) {
+            val end = WorldRules.layerEnd(t, l)
+            assertTrue(end > WorldRules.layerEnd(t, l - 1))
+            assertEquals(l, WorldRules.layer(t, end - 1))
+            if (l < WorldRules.LAYERS || t.next == null) assertEquals(l + 1, WorldRules.layer(t, end))
+        }
+        for (t in WorldTier.entries.dropLast(1)) assertEquals(t.next!!.fromDust, WorldRules.layerEnd(t, WorldRules.LAYERS))
+        val s = WorldBook.read(listOf(gift(60)), 5, emptyList())
+        assertEquals(17, s.toLayer)
+        assertEquals(3, s.layersWithin)
+        assertEquals(50, s.costOf(3))
     }
 }

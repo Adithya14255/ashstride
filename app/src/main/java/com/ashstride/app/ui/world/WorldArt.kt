@@ -102,16 +102,16 @@ internal fun DrawScope.drawBeast(art: ImageBitmap?, at: Offset, side: Float, alp
 }
 
 /** World dust: a small heap of light that never lies quite still. */
-internal fun DrawScope.drawDustMark(seconds: Float) {
+internal fun DrawScope.drawDustMark(seconds: Float, alpha: Float = 1f) {
     val c = center
     val r = size.minDimension / 2f
-    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFDC9A).copy(alpha = 0.55f), Color.Transparent), c, r), r, c)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFDC9A).copy(alpha = 0.55f * alpha), Color.Transparent), c, r), r, c)
     for (i in 0 until 7) {
         val a = i * 2.4f + seconds * 0.35f
         val d = r * (0.18f + 0.10f * i)
         val p = Offset(c.x + d * kotlin.math.cos(a), c.y + d * sin(a))
-        drawCircle(if (i % 2 == 0) Color.White else Color(0xFFFFDC9A), r * (0.05f + 0.02f * (i % 3)), p)
+        drawCircle((if (i % 2 == 0) Color.White else Color(0xFFFFDC9A)).copy(alpha = alpha), r * (0.05f + 0.02f * (i % 3)), p)
     }
-    drawPath(sparklePath(c.x, c.y, r * 0.46f, r * 0.14f), Color.White)
+    drawPath(sparklePath(c.x, c.y, r * 0.46f, r * 0.14f), Color.White.copy(alpha = alpha))
 }
 

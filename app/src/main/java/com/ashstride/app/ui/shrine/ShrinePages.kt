@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.shrine
 
+import com.ashstride.app.ui.guide.GuideTopic
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,9 +65,9 @@ private fun PageFigure(value: String, label: String) {
 fun MendersPage(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val inventory by app.model.inventory.collectAsStateWithLifecycle()
     Page(contentPadding) {
-        BackHeader("Menders", onBack)
+        BackHeader("Menders", onBack, tip = GuideTopic.MENDERS)
         PageFigure(Fmt.n(inventory.menders), if (inventory.menders == 1) "Mender ready to use" else "Menders ready to use")
-        Section("Next Mender", note = "${inventory.shards} of ${MenderRules.SHARDS_PER_MENDER} shards") { ShardStars(inventory.shards) }
+        Section("Next Mender", note = "${inventory.shards} of ${MenderRules.SHARDS_PER_MENDER} shards", tip = GuideTopic.SHARDS) { ShardStars(inventory.shards) }
         Section("What it does") {
             SkyBody("A Mender repairs one missed day, so your streak goes on as if you had met your goal. Open the day on the Streak page to use one. You can take it back off that day later and use it somewhere else.")
         }
@@ -87,7 +88,7 @@ fun HonorPage(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Un
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     Page(contentPadding) {
-        BackHeader("Honor", onBack)
+        BackHeader("Honor", onBack, tip = GuideTopic.HONOR)
         PageFigure(Fmt.n(honor.balance), "honor to spend")
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HairBar(honor.balance.coerceAtMost(HonorRules.SHARD_COST) / HonorRules.SHARD_COST.toFloat(), color = Ui.Gold)

@@ -1,5 +1,9 @@
 package com.ashstride.app.ui.world
 
+import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.domain.Brought
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -134,6 +138,40 @@ fun HatchFilm(b: WorldBeast, onDone: () -> Unit) {
                 val x = stage.part(beat, beat + 1100f)
                 drawBeast(art, center + Offset(0f, 4.dp.toPx() * sin(seconds.value * 0.9f)), size.minDimension * (0.35f + 0.65f * easeBack(x)), minOf(1f, x * 3f), 1.6f)
             }
+        }
+    }
+}
+
+/** Your companion comes with a light that it found, and it opens. */
+@Composable
+fun GiftFilm(b: WorldBeast, found: Brought, onDone: () -> Unit) {
+    val beat = 1500f
+    val art = rememberArt(NewArt.beast(b.beast.key), BEAST_LARGE)
+    Film(
+        "gift-${found.atMs}-${found.date}", Lines("A gift from ${b.beast.name.replaceFirst("The ", "the ")}", bounty(found.xp, found.dust, found.honor), "Found while it walked with you.", null, null),
+        Ui.Gold, beat, 3800f, onDone, wide = 0.84f,
+        behind = { s ->
+            drawGathering(s.at, s.reach, s.light, s.stage.part(100f, beat))
+            val lit = easeOut(s.stage.part(beat - 60f, beat + 700f))
+            drawRays(s.at, s.reach * 0.75f, s.light, lit * 0.6f, s.seconds.value)
+            drawEmbers(size, s.light, lit, s.seconds.value)
+        },
+        before = { s ->
+            // The light it carries grows until it opens.
+            val x = s.stage.part(0f, beat)
+            if (x < 1f) {
+                val r = (6f + 20f * easeIn(x)).dp.toPx()
+                drawCircle(Brush.radialGradient(listOf(s.light.copy(alpha = 0.7f * x), Color.Transparent), s.at, r * 2.6f), r * 2.6f, s.at)
+                drawPath(sparklePath(s.at.x, s.at.y, r * 1.3f, r * 0.38f), Color.White)
+            }
+            drawShock(s.at, size.height * 0.42f, s.light, s.stage.part(beat, beat + 1200f))
+            drawSparks(s.at, s.reach * 0.75f, s.light, s.stage.now - beat, 70)
+        },
+    ) { stage, seconds, _ ->
+        Canvas(Modifier.fillMaxSize()) {
+            val come = stage.part(0f, 900f)
+            val awake = stage.part(beat, beat + 700f)
+            drawBeast(art, center + Offset(0f, 4.dp.toPx() * sin(seconds.value * 0.9f)), size.minDimension * (0.80f + 0.15f * easeOut(awake)), 0.25f * easeOut(come) + 0.75f * awake, 0.4f + 1.2f * awake)
         }
     }
 }

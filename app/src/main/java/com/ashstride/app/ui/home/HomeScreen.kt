@@ -153,7 +153,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 Text(DateTimeFormatter.ofPattern("EEE, d MMMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
                 SyncLine(app, syncedAt, nowMs)
                 }
-                world?.let { WorldOrb(it, onClick = onOpenWorld) }
+                world?.let { WorldOrb(it, calls = it.calls || it.giftReady(today, nowMs), onClick = onOpenWorld) }
             }
 
             val s = snap

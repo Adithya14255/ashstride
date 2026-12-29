@@ -193,7 +193,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (Sub
                 LinkRow("Star gallery and ranks", "Every star you have lit, and which one you wear") { onOpen(SubScreen.TIERS) }
                 LinkRow("Badges", "${badges.size} earned") { onOpen(SubScreen.BADGES) }
                 LinkRow("Stats", "Averages, months and records") { onOpen(SubScreen.STATS) }
-                LinkRow("How it works", "Stars, levels, ranks and everything else") { onOpen(SubScreen.GUIDE) }
+                LinkRow("Guide", "What everything here is, as a map of stars") { onOpen(SubScreen.GUIDE) }
                 LinkRow("Settings", "Alerts, backup and syncing") { onOpen(SubScreen.SETTINGS) }
             }
         }

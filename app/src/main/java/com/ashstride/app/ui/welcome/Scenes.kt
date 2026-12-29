@@ -97,11 +97,11 @@ internal fun rememberSceneClock(on: Boolean, end: Float): State<Float> {
     return t
 }
 
-private fun part(t: Float, from: Float, to: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f)
+internal fun part(t: Float, from: Float, to: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f)
 
 /** A picture above and one or two lines that count along with it. The words of the page say the same, so screen readers skip all of this. */
 @Composable
-private fun Scene(picture: @Composable () -> Unit, words: @Composable ColumnScope.() -> Unit) {
+internal fun Scene(picture: @Composable () -> Unit, words: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { picture() }
         words()
@@ -282,23 +282,24 @@ private const val WON = 0.5f + 7 * DAY_BEAT + 0.2f
 private const val SHARDS = WON + 1.6f
 private const val FORGED = SHARDS + 1.7f
 
-private fun DrawScope.drawForging(s: Float) {
-    if (s < SHARDS) return
-    val come = easeOut(part(s, SHARDS, SHARDS + 0.6f))
-    val join = part(s, SHARDS + 0.9f, FORGED).let { it * it }
+/** Three shards appear at [from] and are one Mender at [whole]. */
+internal fun DrawScope.drawForging(s: Float, from: Float = SHARDS, whole: Float = FORGED) {
+    if (s < from) return
+    val come = easeOut(part(s, from, from + 0.6f))
+    val join = part(s, from + 0.9f, whole).let { it * it }
     val far = size.minDimension * 0.24f * (1f - join)
-    if (s < FORGED) for (i in 0 until 3) {
+    if (s < whole) for (i in 0 until 3) {
         val a = (-PI / 2 + 2 * PI * i / 3 + join * 2.4).toFloat()
         val at = Offset(center.x + far * cos(a), center.y + far * sin(a))
         drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.35f * come), Color.Transparent), at, 26.dp.toPx()), 26.dp.toPx(), at)
         drawPath(sparklePath(at.x, at.y, 15.dp.toPx() * come, 5.dp.toPx() * come), Sky.Dust)
     } else {
-        val x = part(s, FORGED, FORGED + 0.5f)
+        val x = part(s, whole, whole + 0.5f)
         val r = size.minDimension * 0.30f
         drawCircle(Brush.radialGradient(listOf(Sky.Dust.copy(alpha = 0.40f), Color.Transparent), center, r), r)
         drawPath(sparklePath(center.x, center.y, size.minDimension * (0.10f + 0.07f * easeOut(x)), size.minDimension * 0.045f), Sky.Dust)
         drawPath(sparklePath(center.x, center.y, size.minDimension * 0.085f, size.minDimension * 0.026f), Color.White)
-        part(s, FORGED, FORGED + 1.3f).let { if (it < 1f) { drawShock(center, size.minDimension * 0.6f, Sky.Dust, it); drawSparks(center, size.minDimension * 0.66f, Sky.Dust, it * 1300f, 22) } }
+        part(s, whole, whole + 1.3f).let { if (it < 1f) { drawShock(center, size.minDimension * 0.6f, Sky.Dust, it); drawSparks(center, size.minDimension * 0.66f, Sky.Dust, it * 1300f, 22) } }
     }
 }
 

@@ -33,14 +33,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.Constellations
-import com.ashstride.app.domain.SkyDays
 import com.ashstride.app.domain.StarChart
-import com.ashstride.app.domain.StreakEngine
 import com.ashstride.app.domain.Words
 import com.ashstride.app.domain.YearRecapEngine
-import com.ashstride.app.ui.components.AshButton
-import com.ashstride.app.ui.year.YearStory
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.Chevron
 import com.ashstride.app.ui.components.Choice
 import com.ashstride.app.ui.components.Figure
@@ -52,8 +49,11 @@ import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.guide.GuideTip
+import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.year.YearStory
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -65,8 +65,6 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     val ledger by model.ledger.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val today by model.today.collectAsStateWithLifecycle()
-    val skyDays by model.skyDays.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
     val inventory by model.inventory.collectAsStateWithLifecycle()
 
     var month by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
@@ -81,7 +79,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     val lastMend = remember(ledger) { ledger.filter { it.mended }.maxByOrNull { it.date }?.date }
 
     Page(contentPadding, gap = 18.dp) {
-        ScreenHeader("Streak")
+        ScreenHeader("Streak", tip = GuideTopic.STREAK)
 
         val s = snap
         if (s != null) {
@@ -92,11 +90,14 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
                 FigureLine()
                 Figure(Fmt.n(s.streak.bestTotal), "best", Modifier.weight(1f))
             }
-            SmallLabel(
-                "${Words.count(inventory.menders, "Mender")} ready" +
-                    (if (lastMend == null) "" else " · last mended day " + DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()).format(lastMend)),
-                Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                SmallLabel(
+                    "${Words.count(inventory.menders, "Mender")} ready" +
+                        (if (lastMend == null) "" else " · last mended day " + DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()).format(lastMend)),
+                    Modifier.weight(1f, fill = false), textAlign = TextAlign.Center,
+                )
+                GuideTip(GuideTopic.MENDERS)
+            }
         }
 
         Choice(listOf("Sky", "Calendar", "Year"), mode, onSelect = { mode = it; if (it != 2) monthMode = it })
@@ -118,10 +119,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
             }
 
             if (mode == 1) {
-                val mendable = remember(month, ledger, today) {
-                    (1..month.lengthOfMonth()).map { month.atDay(it) }.filter { !it.isAfter(today) && byDate[it]?.counts == false && StreakEngine.previewMend(ledger, it, today).allowed }.toSet()
-                }
-                MonthCalendar(month, skyDays, today, goal, mendable, Modifier.fillMaxWidth(), onDay = { selected = it })
+                MonthCalendar(month, ledger, byDate, today, Modifier.fillMaxWidth(), onDay = { selected = it })
             } else {
                 BeastChart(
                     month = month,
@@ -134,7 +132,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
 
             val stars = remember(month, byDate, today) { StarChart.stars(month, byDate, today) }
             Text(
-                if (mode == 1) SkyDays.line(month, skyDays)
+                if (mode == 1) "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} days kept"
                 else "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} stars lit",
                 color = Ui.Text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -143,7 +141,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
             )
             if (mode != 1) Legend()
             Text(
-                if (mode == 1) "Each day is the star your streak had. Tap one to open it."
+                if (mode == 1) "Tap a day to open it, mend it, or take a Mender back off it."
                 else "Tap a star to see the day or mend it. Bigger stars mean more steps.",
                 color = Ui.Text3,
                 style = MaterialTheme.typography.bodySmall,

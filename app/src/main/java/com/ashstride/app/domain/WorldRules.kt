@@ -10,10 +10,10 @@ import java.time.LocalDate
 enum class WorldTier(val title: String, val line: String, val fromDust: Int, val level: Int) {
     DUST("Dust World", "A whole world inside a speck of dust.", 0, 1),
     SMALL("Small Thousand World", "The dust has settled. There is land, and there is sea.", 150, 10),
-    MIDDLE("Middle Thousand World", "Rings, moons and islands gather round it.", 700, 25),
-    GREAT("Great Thousand World", "It has a sun of its own, and worlds that follow it.", 2_200, 45),
-    UNIVERSE("Universe", "A whole galaxy turns, and it is yours.", 5_000, 70),
-    ETERNAL("Eternal Universe", "Galaxies like grains of sand. It will not end.", 10_000, 100),
+    MIDDLE("Middle Thousand World", "Rings, moons and islands gather round it.", 800, 25),
+    GREAT("Great Thousand World", "It has a sun of its own, and worlds that follow it.", 2_500, 45),
+    UNIVERSE("Universe", "A whole galaxy turns, and it is yours.", 6_000, 70),
+    ETERNAL("Eternal Universe", "Galaxies like grains of sand. It will not end.", 14_000, 100),
     ;
 
     val next: WorldTier? get() = entries.getOrNull(ordinal + 1)
@@ -37,7 +37,24 @@ class WorldBeast(val beast: Beast, val index: Int, val deed: HatchDeed) {
 }
 
 /** One amount of world dust that was earned. [key] is its place in the book: whatever it is for can only ever be paid once. */
-data class DustGrant(val key: String, val amount: Int, val label: String, val date: LocalDate)
+data class DustGrant(val key: String, val amount: Int, val label: String, val date: LocalDate) {
+    val source: DustSource get() = DustSource.entries.first { it.key == key.removePrefix(WorldRules.PAST).substringBefore(":") || it == DustSource.OTHER }
+}
+
+/** What world dust is found with: its [title], and [how] it pays. */
+enum class DustSource(val key: String, val title: String, val how: String) {
+    STEPS("steps", "Steps", "${WorldRules.PER_THOUSAND} for every 1,000 steps"),
+    DAY("day", "Great days", "${WorldRules.GREAT_DAY} for one and a half times your goal, ${WorldRules.DOUBLE_DAY} for twice"),
+    WEEK("week", "Full weeks", "${WorldRules.PERFECT_WEEK} for a goal met every day, Monday to Sunday"),
+    VIGIL("vigil", "Vigils", "${WorldRules.vigilDust(ChallengeTier.EASY)} to ${WorldRules.vigilDust(ChallengeTier.LEGENDARY)}, the harder the more"),
+    PLACE("place", "Places", "${WorldRules.PLACE} for each new one on the journey"),
+    STAR("star", "New stars", "${WorldRules.starDust(1)} to ${WorldRules.starDust(FlameEngine.STAR_COUNT - 1)}, the later the more"),
+    FEAT("feat", "Great feats", "10 to 150, once for each"),
+    SHOWER("shower", "Meteor showers", "${WorldRules.showerDust(0)}, and 1 more for every 100 steps in it"),
+    BEAST("beast", "Your companions", "From their traits and their gifts"),
+    GUIDE("guide", "The guide", "${WorldRules.GUIDE_STAR} for each star you read"),
+    OTHER("gift", "A gift", "So that nobody begins with nothing"),
+}
 
 /** The egg being warmed: when that began and how many steps the day already had. */
 data class WarmEgg(val key: String, val since: LocalDate, val stepsBefore: Int)
@@ -67,6 +84,12 @@ data class WorldState(
     val progress: HatchProgress?,
     /** Every grant, newest first. */
     val grants: List<DustGrant>,
+    /** Who walks with you, one row for every change, oldest first. */
+    val company: List<CompanionRow> = emptyList(),
+    /** The moment the first companion came along. */
+    val sinceMs: Long = 0L,
+    /** What the companions brought: by their traits, and as gifts. */
+    val brought: List<Brought> = emptyList(),
 ) {
     /** 1..9 inside a tier; the Eternal Universe has no last layer. */
     val layer: Int get() = WorldRules.layer(tier, fed)
@@ -77,6 +100,26 @@ data class WorldState(
     /** Dust the world can still take before it has to break through, or null when there is no end to it. */
     val room: Int? get() = tier.next?.let { (it.fromDust - fed).coerceAtLeast(0) }
     val full: Boolean get() = room == 0
+
+    /** Dust until the next layer (or, on the ninth, until the tier is full). */
+    val toLayer: Int get() = costOf(1)
+
+    /** All dust ever found, by what it was found with. */
+    val found: Map<DustSource, Int>
+        get() = (grants.map { it.source to it.amount } + (DustSource.BEAST to brought.sumOf { it.dust })).groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
+
+    /** So many whole layers of this size can be grown with the dust there is. */
+    val layersWithin: Int get() { val most = if (tier.next == null) Int.MAX_VALUE else WorldRules.LAYERS + 1 - layer; var n = 0; while (n < most && !full && costOf(n + 1) <= dust) n++; return n }
+
+    /** What the next [layers] layers cost. */
+    fun costOf(layers: Int): Int = (WorldRules.layerEnd(tier, layer - 1 + layers) - fed).coerceAtLeast(0)
+
+    fun companion(day: LocalDate): WorldBeast? = Companions.on(company, day)
+
+    /** When the next gift can be opened, or null while nobody walks with you. */
+    fun giftAt(day: LocalDate): Long? = Companions.giftAt(company, sinceMs, brought.filter { it.gift }.maxOfOrNull { it.atMs } ?: 0L, day)
+
+    fun giftReady(day: LocalDate, nowMs: Long): Boolean = giftAt(day)?.let { nowMs >= it } ?: false
     val canBreakThrough: Boolean get() = full && level >= (tier.next?.level ?: Int.MAX_VALUE)
 
     /** The beast whose egg comes next, or null when all twelve have hatched. */
@@ -87,12 +130,15 @@ data class WorldState(
     val canHatch: Boolean get() = progress?.done == true
 
     /** There is something to do in your world right now. */
-    val calls: Boolean get() = canBreakThrough || canHatch || (eggFound && egg == null) || (dust > 0 && !full)
+    val calls: Boolean get() = canBreakThrough || canHatch || (eggFound && egg == null) || (!full && dust >= toLayer) || (hatched.isNotEmpty() && company.isEmpty())
 }
 
 object WorldRules {
     const val LAYERS = 9
-    private const val ETERNAL_LAYER = 500
+
+    /** Before the key of a sum that stands for everything of one kind from before the world was born. */
+    const val PAST = "past:"
+    private const val ETERNAL_LAYER = 1_000
 
     /** January to December; the dragon is the last. */
     val BEASTS: List<WorldBeast> = listOf(
@@ -117,6 +163,12 @@ object WorldRules {
         return (1 + (fed - tier.fromDust).coerceAtLeast(0) * LAYERS / (next.fromDust - tier.fromDust)).coerceAtMost(LAYERS)
     }
 
+    /** All the dust it takes to fill layer [layer] of [tier]; layer 0 is where the tier begins. */
+    fun layerEnd(tier: WorldTier, layer: Int): Int {
+        val next = tier.next ?: return tier.fromDust + layer * ETERNAL_LAYER
+        return tier.fromDust + (layer * (next.fromDust - tier.fromDust) + LAYERS - 1) / LAYERS
+    }
+
     fun growth(tier: WorldTier, fed: Int): Float {
         val next = tier.next ?: return ((fed - tier.fromDust) % ETERNAL_LAYER / ETERNAL_LAYER.toFloat()).coerceIn(0f, 1f)
         return ((fed - tier.fromDust) / (next.fromDust - tier.fromDust).toFloat()).coerceIn(0f, 1f)
@@ -125,8 +177,15 @@ object WorldRules {
     fun isFound(b: WorldBeast, tier: WorldTier, layer: Int): Boolean =
         tier.ordinal > b.tier.ordinal || tier == b.tier && layer >= b.layer
 
-    /** What your walking so far is worth on the day your world is born. */
-    fun birthGift(level: Int): Int = 100 + 2 * level.coerceIn(1, 100)
+    /** So that nobody begins with nothing. */
+    const val BIRTH_GIFT = 60
+
+    /** For every thousand steps ever walked. */
+    const val PER_THOUSAND = 1
+
+    /** For reading one star of the guide, and for the last of them. */
+    const val GUIDE_STAR = 15
+    const val GUIDE_ALL = 150
 
     fun showerDust(steps: Int): Int = 30 + steps / 100
 
@@ -152,8 +211,9 @@ object WorldRules {
     }
 
     /**
-     * Everything since [born] that dust is paid for. Always worked out from the whole history, so that a day read late still pays; the
-     * keys keep anything from paying twice.
+     * Everything that dust is paid for, from the first day on record. What was done before the world was [born] is one sum for each kind,
+     * because the walking of all the days before counts like any other. Always worked out from the whole history, so that a day read late
+     * still pays; the keys keep anything from paying twice.
      */
     fun earned(
         born: LocalDate,
@@ -169,21 +229,23 @@ object WorldRules {
         for (s in StreakEngine.timeline(ledger)) {
             val d = s.day
             val after = before + d.distanceKm
-            if (!d.date.isBefore(born)) {
-                if (d.met && d.steps >= 2 * d.goal) out += DustGrant("day:${d.date}", DOUBLE_DAY, "Twice your goal", d.date)
-                else if (d.met && d.steps * 2 >= d.goal * 3) out += DustGrant("day:${d.date}", GREAT_DAY, "A great day", d.date)
-                for (i in 1 until FlameEngine.STAR_COUNT) if (s.total == FlameEngine.starUnlockDay(i)) out += DustGrant("star:$i:${d.date}", starDust(i), "A new star", d.date)
-                places.forEachIndexed { i, (name, km) -> if (km > before && km <= after) out += DustGrant("place:$i", PLACE, name, d.date) }
-                if (d.date.dayOfWeek == DayOfWeek.SUNDAY && (0L..6L).all { byDate[d.date.minusDays(it)]?.met == true }) {
-                    out += DustGrant("week:${d.date}", PERFECT_WEEK, "Seven goals in a week", d.date)
-                }
+            if (d.met && d.steps >= 2 * d.goal) out += DustGrant("day:${d.date}", DOUBLE_DAY, "Twice your goal", d.date)
+            else if (d.met && d.steps * 2 >= d.goal * 3) out += DustGrant("day:${d.date}", GREAT_DAY, "A great day", d.date)
+            for (i in 1 until FlameEngine.STAR_COUNT) if (s.total == FlameEngine.starUnlockDay(i)) out += DustGrant("star:$i:${d.date}", starDust(i), "A new star", d.date)
+            places.forEachIndexed { i, (name, km) -> if (km > before && km <= after) out += DustGrant("place:$i", PLACE, name, d.date) }
+            if (d.date.dayOfWeek == DayOfWeek.SUNDAY && (0L..6L).all { byDate[d.date.minusDays(it)]?.met == true }) {
+                out += DustGrant("week:${d.date}", PERFECT_WEEK, "Seven goals in a week", d.date)
             }
             before = after
         }
-        for (v in vigils) if (!v.date.isBefore(born)) out += DustGrant("vigil:${v.challenge.id}", vigilDust(v.challenge.tier), "Vigil kept", v.date)
-        for (f in feats) if (!f.firstDate.isBefore(born)) out += DustGrant("feat:${f.def.id}", featDust(f.def.rim), f.def.title, f.firstDate)
-        for ((shower, steps) in showers) if (steps > 0 && !shower.date.isBefore(born)) out += DustGrant("shower:${shower.ref}", showerDust(steps), "Meteor shower", shower.date)
-        return out
+        for (v in vigils) out += DustGrant("vigil:${v.challenge.id}", vigilDust(v.challenge.tier), "Vigil kept", v.date)
+        for (f in feats) out += DustGrant("feat:${f.def.id}", featDust(f.def.rim), f.def.title, f.firstDate)
+        for ((shower, steps) in showers) if (steps > 0) out += DustGrant("shower:${shower.ref}", showerDust(steps), "Meteor shower", shower.date)
+        val (past, since) = out.partition { it.date.isBefore(born) }
+        val sums = past.groupBy { it.source }.map { (kind, all) -> DustGrant(PAST + kind.key, all.sumOf { it.amount }, "Before your world began", born) }
+        val steps = (ledger.sumOf { it.steps.toLong() } / 1_000 * PER_THOUSAND).toInt()
+        val walked = if (steps > 0) listOf(DustGrant(DustSource.STEPS.key, steps, "Your steps", ledger.last().date)) else emptyList()
+        return walked + sums + since
     }
 
     fun hatchProgress(egg: WarmEgg, ledger: List<LedgerDay>): HatchProgress {
@@ -209,11 +271,18 @@ object WorldBook {
     const val BREAK = "WORLD_BREAK"
     const val EGG = "WORLD_EGG"
 
-    /** The one kind of row that also carries XP. */
+    /** Carries the XP of the beast. */
     const val HATCH = "WORLD_HATCH"
-    val TYPES = listOf(DUST, FED, BREAK, EGG, HATCH)
 
-    data class Row(val type: String, val ref: String)
+    /** Who walks with you from a day on. */
+    const val COMPANION = "WORLD_COMPANION"
+
+    /** What a companion's trait brought on one day, and a gift it brought. Both may carry XP. */
+    const val TRAIT = "WORLD_TRAIT"
+    const val GIFT = "WORLD_GIFT"
+    val TYPES = listOf(DUST, FED, BREAK, EGG, HATCH, COMPANION, TRAIT, GIFT)
+
+    data class Row(val type: String, val ref: String, val xp: Int = 0, val atMs: Long = 0)
 
     fun dust(g: DustGrant): String = listOf(g.key, g.amount, g.date, g.label).joinToString("|")
 
@@ -231,6 +300,22 @@ object WorldBook {
         return WarmEgg(p[0], runCatching { LocalDate.parse(p[1]) }.getOrNull() ?: return null, p[2].toIntOrNull() ?: return null)
     }
 
+    fun companion(c: CompanionRow): String = "${c.key}|${c.from}"
+
+    fun companionOf(ref: String): CompanionRow? {
+        val p = ref.split("|")
+        if (p.size < 2 || WorldRules.BEASTS.none { it.beast.key == p[0] }) return null
+        return CompanionRow(p[0], runCatching { LocalDate.parse(p[1]) }.getOrNull() ?: return null)
+    }
+
+    fun brought(b: Brought): String = "${b.date}|${b.key}|${b.dust}|${b.honor}"
+
+    fun broughtOf(row: Row): Brought? {
+        val p = row.ref.split("|")
+        if (p.size < 4) return null
+        return Brought(runCatching { LocalDate.parse(p[0]) }.getOrNull() ?: return null, p[1], row.xp, p[2].toIntOrNull() ?: return null, p[3].toIntOrNull() ?: return null, row.type == GIFT, row.atMs)
+    }
+
     fun read(rows: List<Row>, level: Int, ledger: List<LedgerDay>): WorldState {
         val grants = rows.filter { it.type == DUST }.mapNotNull { grant(it.ref) }.distinctBy { it.key }
         val fed = rows.filter { it.type == FED }.sumOf { it.ref.toIntOrNull() ?: 0 }
@@ -240,16 +325,21 @@ object WorldBook {
         val done = rows.filter { it.type == HATCH }.map { it.ref }.toSet()
         val hatched = WorldRules.BEASTS.map { it.beast.key }.takeWhile { it in done }
         val next = WorldRules.BEASTS.getOrNull(hatched.size)
+        val company = rows.filter { it.type == COMPANION }.mapNotNull { companionOf(it.ref) }.sortedBy { it.from }
+        val brought = rows.filter { it.type == TRAIT || it.type == GIFT }.mapNotNull(::broughtOf)
         val egg = rows.filter { it.type == EGG }.mapNotNull { eggOf(it.ref) }.firstOrNull { it.key == next?.beast?.key }
         return WorldState(
             tier = tier,
             fed = fed,
-            dust = (grants.sumOf { it.amount } - fed).coerceAtLeast(0),
+            dust = (grants.sumOf { it.amount } + brought.sumOf { it.dust } - fed).coerceAtLeast(0),
             level = level,
             hatched = hatched,
             egg = egg,
             progress = egg?.let { WorldRules.hatchProgress(it, ledger) },
             grants = grants.sortedByDescending { it.date },
+            company = company,
+            sinceMs = rows.filter { it.type == COMPANION }.minOfOrNull { it.atMs } ?: 0L,
+            brought = brought,
         )
     }
 }

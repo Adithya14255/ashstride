@@ -1,5 +1,7 @@
 package com.ashstride.app.ui.components
 
+import com.ashstride.app.ui.guide.GuideTip
+import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,16 +71,17 @@ fun Page(contentPadding: PaddingValues, gap: Dp = 22.dp, content: @Composable Co
 
 /** The title of a tab, with an optional line under it. */
 @Composable
-fun ScreenHeader(title: String, subtitle: String? = null) {
+fun ScreenHeader(title: String, subtitle: String? = null, tip: GuideTopic? = null) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TitleLettering(title)
+        if (tip == null) TitleLettering(title)
+        else Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { TitleLettering(title) }; GuideTip(tip) }
         if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ui.Text2)
     }
 }
 
 /** The title of a page opened from Profile, with the way back in front of it. */
 @Composable
-fun BackHeader(title: String, onBack: () -> Unit) {
+fun BackHeader(title: String, onBack: () -> Unit, tip: GuideTopic? = null) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.offset(x = (-14).dp).size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack),
@@ -86,17 +89,21 @@ fun BackHeader(title: String, onBack: () -> Unit) {
         ) {
             Chevron(Ui.Text, left = true, modifier = Modifier.size(18.dp))
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium, color = Ui.Text, modifier = Modifier.offset(x = (-8).dp).semantics { heading() })
+        Text(title, style = MaterialTheme.typography.headlineMedium, color = Ui.Text, modifier = Modifier.weight(1f).offset(x = (-8).dp).semantics { heading() })
+        if (tip != null) GuideTip(tip)
     }
 }
 
 /** One part of a page: a hairline, its name and what belongs to it. */
 @Composable
-fun Section(title: String, modifier: Modifier = Modifier, note: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Section(title: String, modifier: Modifier = Modifier, note: String? = null, tip: GuideTopic? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SkyHair()
         Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, color = Ui.Text, modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleLarge, color = Ui.Text, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
+                if (tip != null) GuideTip(tip)
+            }
             if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Ui.Text3)
         }
         content()

@@ -56,12 +56,4 @@ object SkyDays {
         for (s in own) out[java.time.Instant.ofEpochMilli(s.epochMs).atZone(zone).hour] += s.steps
         return out.toList()
     }
-
-    /** The month as the person looking at it says it in one line. */
-    fun line(month: YearMonth, all: Map<LocalDate, SkyDay>): String {
-        val days = (1..month.lengthOfMonth()).mapNotNull { all[month.atDay(it)] }
-        if (days.isEmpty()) return "No days stored"
-        val kept = days.count { it.state == StarState.MET || it.state == StarState.MENDED }
-        return "${Words.count(kept, "goal")} met · " + String.format(java.util.Locale.US, "%.0f km", days.sumOf { it.km })
-    }
 }

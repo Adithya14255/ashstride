@@ -3,6 +3,10 @@ package com.ashstride.app.phone
 import androidx.test.core.app.ApplicationProvider
 import com.ashstride.app.data.BackupRepository
 import com.ashstride.app.data.SkyBook
+import com.ashstride.app.data.toBookRows
+
+import com.ashstride.app.domain.DustSource
+import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.data.db.StepBucket
 import com.ashstride.app.data.db.XpEvent
 import com.ashstride.app.domain.BackupCodec
@@ -38,8 +42,8 @@ class SkyBookTest {
 
     private suspend fun ledger() = app.db.dayDao().getAll().toLedger()
     private suspend fun rows(type: String) = app.db.xpDao().getByType(type)
-    private suspend fun world(): WorldState = WorldBook.read(app.db.xpDao().getByTypes(WorldBook.TYPES).map { WorldBook.Row(it.type, it.ref!!) }, level, ledger())
-    private suspend fun earn() = book.settleWorld(level, ledger(), emptyList(), emptyList(), emptyList(), emptyList())
+    private suspend fun world(): WorldState = WorldBook.read(app.db.xpDao().getByTypes(WorldBook.TYPES).toBookRows(), level, ledger())
+    private suspend fun earn() = book.settleWorld(ledger(), emptyList(), emptyList(), emptyList(), emptyList())
 
     /** A book in which a shower ended some hours ago, on a day before today. */
     private suspend fun pastShower(): MeteorShower {
@@ -116,8 +120,91 @@ class SkyBookTest {
         assertTrue(rows(WorldBook.HATCH).single().amount > 0)
     }
 
+    /** As it was in 0.16.0: the world was born days ago with a small gift, and nothing from before counted. */
+    @Test fun `a world from before gets the dust of the whole history and loses nothing`() = runBlocking {
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = SkyBook.BORN, amount = 0, ref = today.minusDays(2).toString()))
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = WorldBook.DUST, amount = 0, ref = "gift|284|${today.minusDays(2)}|The road behind you"))
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = WorldBook.FED, amount = 0, ref = "284"))
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = WorldBook.BREAK, amount = 0, ref = WorldTier.SMALL.name))
+        earn(); earn()
+        val w = world()
+        val steps = ledger().sumOf { it.steps.toLong() }
+        assertEquals((steps / 1_000).toInt(), w.found[DustSource.STEPS])
+        assertEquals(284, w.found[DustSource.OTHER])
+        assertTrue(w.found.getValue(DustSource.WEEK) >= 30 * 40)
+        assertTrue("${w.dust} dust for $steps steps", w.dust > steps / 1_000)
+        assertEquals(WorldTier.SMALL, w.tier)
+        assertEquals(284, w.fed)
+    }
+
+    @Test fun `a layer costs what its button says`() = runBlocking {
+        earn()
+        for (i in 0 until 60) {
+            val w = world()
+            if (w.canBreakThrough) { assertTrue(book.breakThrough(level)); assertEquals(1, world().layer); continue }
+            if (w.layersWithin == 0) { assertTrue(w.toLayer > w.dust); return@runBlocking }
+            assertEquals(w.toLayer, book.feed(level, w.toLayer))
+            val next = world()
+            if (next.full) assertEquals(9, w.layer) else assertEquals(w.layer + 1, next.layer)
+        }
+    }
+
+    private suspend fun hatched(vararg keys: String) { for (k in keys) app.db.xpDao().insert(XpEvent(epochMs = 1L, type = WorldBook.HATCH, amount = 0, ref = k)) }
+
+    @Test fun `the companion begins today, and another one tomorrow`() = runBlocking {
+        earn(); hatched("wolf", "whale")
+        assertEquals(null, book.walkWith(level, "dragon", today))
+        assertEquals(today, book.walkWith(level, "wolf", today))
+        assertEquals("wolf", world().companion(today)?.beast?.key)
+        assertEquals(today.plusDays(1), book.walkWith(level, "whale", today))
+        assertEquals("wolf", world().companion(today)?.beast?.key)
+        assertEquals("whale", world().companion(today.plusDays(1))?.beast?.key)
+        // Back to the first before the day is over: nothing changes tomorrow.
+        book.walkWith(level, "wolf", today)
+        assertEquals("wolf", world().companion(today.plusDays(1))?.beast?.key)
+        assertEquals(2, rows(WorldBook.COMPANION).size)
+    }
+
+    @Test fun `a trait pays once a day and touches nothing that was walked`() = runBlocking {
+        earn(); hatched("wolf", "whale")
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = WorldBook.COMPANION, amount = 0, ref = "wolf|${today.minusDays(5)}"))
+        val before = ledger()
+        for (i in 0 until 3) earn()
+        val paid = rows(WorldBook.TRAIT)
+        assertTrue(paid.size in 4..6)
+        assertTrue(paid.all { it.amount > 0 })
+        assertEquals(paid.size, paid.map { it.ref!!.substringBefore('|') }.toSet().size)
+        assertEquals(before, ledger())
+        assertEquals(paid.sumOf { it.amount }, world().brought.sumOf { it.xp })
+    }
+
+    @Test fun `a gift waits its days, is opened once, and the next one waits again`() = runBlocking {
+        earn(); hatched("wolf")
+        assertEquals(null, book.openGift(level, today))
+        book.walkWith(level, "wolf", today)
+        assertEquals("not yet", null, book.openGift(level, today))
+        val row = rows(WorldBook.COMPANION).single()
+        app.db.xpDao().update(row.copy(ref = "wolf|${today.minusDays(4)}", epochMs = System.currentTimeMillis() - 4 * 86_400_000L))
+        assertTrue(world().giftReady(today, System.currentTimeMillis()))
+        val got = book.openGift(level, today)!!
+        assertTrue(got.xp + got.dust + got.honor > 0)
+        assertEquals("only one", null, book.openGift(level, today))
+        assertFalse(world().giftReady(today, System.currentTimeMillis()))
+        assertEquals(listOf(got.xp), rows(WorldBook.GIFT).map { it.amount })
+        assertEquals(got.honor, book.honorBrought())
+    }
+
+    @Test fun `each star of the guide pays once, and the last one for the whole map`() = runBlocking {
+        val all = listOf("a", "b", "c")
+        assertEquals(WorldRules.GUIDE_STAR, book.readGuide("a", all))
+        assertEquals(0, book.readGuide("a", all))
+        assertEquals(WorldRules.GUIDE_STAR, book.readGuide("c", all))
+        assertEquals(WorldRules.GUIDE_STAR + WorldRules.GUIDE_ALL, book.readGuide("b", all))
+        assertEquals(0, book.readGuide("b", all))
+    }
+
     @Test fun `a backup brings back the world and the showers`() = runBlocking {
-        pastShower(); earn(); book.feed(level, 40)
+        pastShower(); earn(); book.feed(level, 40); hatched("wolf"); book.walkWith(level, "wolf", today); earn(); book.readGuide("steps", listOf("steps", "x"))
         val before = world()
         val showers = book.showers(today, zone)
         val repo = BackupRepository(app)

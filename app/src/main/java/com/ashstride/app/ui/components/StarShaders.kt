@@ -106,12 +106,12 @@ uniform float3 uHot; uniform float3 uMid; uniform float3 uDeep;
 uniform float uBeam;
 uniform float uSharp;
 uniform float uArcs;    // 1: the gas has gathered into separate arms instead of one sheet
-// Seven arms, no two alike: each has its own place, width, reach and light, and all of them wind thin on the way in.
+// Seven arms, no two alike in place, width, reach and light. Each is one clean curve with its light along the middle; nothing bends it.
 float arms(float2 h, float r, float t) {
-  float an = atan(h.y, h.x) + 3.1 * log(r) - t * .22; float w = n3(float3(h * .8, t * .05)) - .5; float s = .04;
-  for (int i = 0; i < 7; i++) { float k = float(i); float a = h11(k * 3.7 + 1.); float b = h11(k * 5.3 + 8.); float at = (k + .55 * (a - .5)) * TAU / 7.; float d = (fract((an - at) / TAU + .5) - .5) * TAU + w * .22;
-    float wide = mix(.20, .66, b); float far = uOut * mix(.60, 1.04, h11(k * 2.9 + 4.)); float u = 1. - abs(d) / wide; float on = 1. - smoothstep(far * .62, far, r);
-    s = max(s, on * mix(.55, 1., a) * (smoothstep(0., .60, u) * .58 + .62 * exp(-sq((d - wide * .42) / (wide * .20 + .02))))); }
+  float an = atan(h.y, h.x) + 3.1 * log(r) - t * .22; float s = .03;
+  for (int i = 0; i < 7; i++) { float k = float(i); float a = h11(k * 3.7 + 1.); float b = h11(k * 5.3 + 8.); float at = (k + .55 * (a - .5)) * TAU / 7.; float d = (fract((an - at) / TAU + .5) - .5) * TAU;
+    float wide = mix(.20, .50, b); float far = uOut * mix(.68, 1.04, h11(k * 2.9 + 4.)); float on = 1. - smoothstep(far * .45, far, r);
+    s = max(s, on * mix(.55, 1., a) * (exp(-sq(d / (wide * .55))) * .60 + .50 * exp(-sq(d / (wide * .16 + .015))))); }
   return s;
 }
 // Three octaves of noise along the radius, each left out where it is finer than a pixel ([fp] is what one pixel covers), so nothing flickers.

@@ -1,7 +1,8 @@
-package com.ashstride.app.ui.welcome
+package com.ashstride.app.ui.guide
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -9,20 +10,24 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -32,15 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -49,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
-import com.ashstride.app.domain.ChallengeTier
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.LevelCurve
 import com.ashstride.app.domain.LevelInfo
@@ -58,105 +62,147 @@ import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.Tier
 import com.ashstride.app.domain.Words
-import com.ashstride.app.domain.WorldTier
-import com.ashstride.app.domain.XpEngine
-import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.celebrate.Celebration
+import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.celebrate.MeteorBeginScene
+import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.AshGhostButton
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.FullScreenLayer
 import com.ashstride.app.ui.components.HairBar
-import com.ashstride.app.ui.components.LinkRow
 import com.ashstride.app.ui.components.NewArt
-import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.STAR_NAMES
-import com.ashstride.app.ui.components.Section
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyBody
+import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.SkyLore
 import com.ashstride.app.ui.components.SmallLabel
-import com.ashstride.app.ui.components.StatRow
+import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.components.TierEmblem
-import com.ashstride.app.ui.components.WorldView
-import com.ashstride.app.ui.components.drawComet
+import com.ashstride.app.ui.components.fadeWhereMore
 import com.ashstride.app.ui.components.rememberArt
-import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.components.starPreviewInfo
 import com.ashstride.app.ui.components.tierColor
-import com.ashstride.app.ui.journey.PlacePicture
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
-import com.ashstride.app.ui.world.drawBeast
+import com.ashstride.app.ui.welcome.RoadScene
+import com.ashstride.app.ui.welcome.StepsScene
+import com.ashstride.app.ui.welcome.VigilScene
+import com.ashstride.app.ui.welcome.WorldScene
+import java.time.LocalDate
 
 /**
- * How everything hangs together, on one page: the star and its streak, where XP comes from, the ranks, and a line or two on each of the
- * other things. With the reader's own numbers wherever there are any.
+ * One star of the guide: a picture that moves, what the thing is and what it is good for, and how much of it you have. Reading it for the
+ * first time lights the star. The button leads on to the next one that is still dark.
  */
 @Composable
-fun GuideScreen(app: AshstrideApp, contentPadding: PaddingValues, onRanks: () -> Unit, onBack: () -> Unit) {
+fun GuidePage(app: AshstrideApp, topic: GuideTopic, onTopic: (GuideTopic) -> Unit, onBack: () -> Unit) {
     val model = app.model
-    val snap by model.snapshot.collectAsStateWithLifecycle()
     val goal by model.goal.collectAsStateWithLifecycle()
-    var film by rememberSaveable { mutableStateOf(false) }
-    var shower by rememberSaveable { mutableStateOf(false) }
-    val streak = snap?.streak?.total ?: 0
-    Page(contentPadding) {
-        BackHeader("How it works", onBack)
-        Section("Your star", note = "Each day you meet your goal adds one to your streak. The streak decides which star you have.") { StarSlider(streak) }
-        Section("Your level", note = "Everything you do pays XP, and XP raises your level.") {
-            StatRow("${XpEngine.STEPS_PER_XP} steps", xp(XpEngine.goalMultiplier(goal)))
-            StatRow("Meeting your goal", "${XpEngine.scaled(XpEngine.STREAK_BONUS_BASE, goal)} to ${XpEngine.scaled(XpEngine.STREAK_BONUS_MAX, goal)} XP", "More the longer your streak")
-            StatRow("Winning a vigil", "${Fmt.n(XpEngine.scaled(ChallengeTier.EASY.baseXp, goal))} to ${Fmt.n(XpEngine.scaled(ChallengeTier.LEGENDARY.baseXp, goal))} XP", "Once a week")
-            StatRow("A new badge", "XP once", "More for the rarer ones")
-            StatRow("Steps in a meteor shower", "× ${MeteorRules.TIMES}", "Two hours, very rare")
-            SkyBody("Worked out for your goal of ${Fmt.n(goal)} steps. A higher goal pays more for each step, a lower one less.", color = Ui.Text3)
-        }
-        Section("Your rank", note = "Levels carry you from one rank to the next.") {
-            snap?.let { Ladder(it.level) }
-            LinkRow("All ranks", "What each one asks for", onRanks)
-        }
-        Section("And the rest") {
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Item("Vigils", "Each Monday three challenges wait in the Observatory. Pick one; it runs until Sunday.") {
-                    val art = rememberArt(NewArt.beast("bull"), 160)
-                    Canvas(Modifier.fillMaxSize()) { drawBeast(art, center, size.minDimension, 1f, 0.8f) }
+    val read by model.guideRead.collectAsStateWithLifecycle()
+    var paid by remember(topic) { mutableIntStateOf(0) }
+    LaunchedEffect(topic) { paid = model.readGuide(topic) }
+    val facts = remember(topic, goal) { topic.facts(GuideFacts(goal, model.story.waypoints.size, model.story.waypoints.last().km)) }
+    Box(Modifier.fillMaxSize().background(Sky.Zenith)) {
+        StarfieldBackground(Modifier.fillMaxSize())
+        key(topic) {
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).fadeWhereMore(scroll).verticalScroll(scroll)
+                    .padding(start = Ui.ScreenPad, end = Ui.ScreenPad, top = 14.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                BackHeader(topic.title, onBack)
+                Picture(app, topic, goal)
+                SkyLore(topic.hook, Modifier.fillMaxWidth(), color = topic.color, textAlign = TextAlign.Center)
+                if (paid > 0) SmallLabel("Star lit: +$paid world dust", Modifier.fillMaxWidth(), color = Ui.Gold, textAlign = TextAlign.Center)
+                for (f in facts) Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(f.title, style = MaterialTheme.typography.titleMedium, color = Ui.Text, modifier = Modifier.semantics { heading() })
+                    SkyBody(f.text)
                 }
-                Item("Menders", "A Mender repairs a missed day, so your streak goes on. ${Words.count(MenderRules.SHARDS_PER_MENDER, "shard")} make one; Hard and Legendary vigils pay them.") {
-                    Canvas(Modifier.fillMaxSize()) { drawGlint(Sky.Dust) }
-                }
-                Item("Flawless", "A streak that never needed a Mender is flawless and lights a rarer form of each star.") {
-                    FlameView(starPreviewInfo(5).copy(pure = true), Modifier.fillMaxSize(), halo = false)
-                }
-                Item("Honor", "Single great days and weeks pay honor. It can be traded for shards in the Observatory.") {
-                    Canvas(Modifier.fillMaxSize()) { drawGlint(Color(0xFFC9B2FF)) }
-                }
-                Item("Badges", "For streaks, lifetime steps, vigils and great feats. Pin your three favourites to your profile.") {
-                    rememberArt(NewArt.badge("streak_gold"), 160)?.let { Image(it, null, Modifier.fillMaxSize()) }
-                }
-                Item("The journey", "Your kilometres add up to one long road through twenty-four places.") {
-                    PlacePicture(4, "", Modifier.fillMaxSize().padding(2.dp).clip(CircleShape))
-                }
-                Item("Your universe", "Great days, badges, places and showers leave world dust. Feed it to your world to grow it and to find its twelve beasts.") {
-                    WorldView(WorldTier.MIDDLE, Modifier.fillMaxSize(), growth = { 0.8f })
-                }
-                Item("Meteor showers", "Now and then a comet brings a shower for two hours. Every step in them pays ${MeteorRules.TIMES} times the XP. You get an alert when one begins.") {
-                    Canvas(Modifier.fillMaxSize()) { drawComet(Offset(size.width * 0.1f, size.height * 0.1f), Offset(size.width * 0.70f, size.height * 0.66f), 1f, 1f, 0.5f) }
-                }
+                Yours(app, topic)
+                val next = GuideTopic.after(topic, read.orEmpty())
+                AshButton("Next: ${next.title}", onClick = { onTopic(next) }, modifier = Modifier.fillMaxWidth())
             }
-            AshGhostButton("See what a shower looks like", onClick = { shower = true }, modifier = Modifier.fillMaxWidth())
-            AshGhostButton("Play the introduction", onClick = { film = true }, modifier = Modifier.fillMaxWidth())
         }
-    }
-    if (film) FullScreenLayer({ film = false }) { WelcomeScreen(app) { film = false } }
-    if (shower) FullScreenLayer({ shower = false }) {
-        val now = remember { System.currentTimeMillis() }
-        MeteorBeginScene(Celebration.MeteorBegins(remember { MeteorShower(now, now + MeteorRules.MINUTES * 60_000L, java.time.LocalDate.now()) })) { shower = false }
     }
 }
 
-private fun xp(v: Double): String = (if (v % 1.0 == 0.0) "%.0f" else if (v * 10 % 1.0 == 0.0) "%.1f" else "%.2f").format(java.util.Locale.US, v) + " XP"
+/** What you have of it right now. */
+@Composable
+private fun Yours(app: AshstrideApp, topic: GuideTopic) {
+    val model = app.model
+    val snap by model.snapshot.collectAsStateWithLifecycle()
+    val inventory by model.inventory.collectAsStateWithLifecycle()
+    val honor by model.honor.collectAsStateWithLifecycle()
+    val wins by model.wins.collectAsStateWithLifecycle()
+    val badges by model.badgeEntries.collectAsStateWithLifecycle()
+    val journey by model.journey.collectAsStateWithLifecycle()
+    val world by model.world.collectAsStateWithLifecycle()
+    val s = snap ?: return
+    val line = when (topic) {
+        GuideTopic.FLAWLESS -> "${Words.count(s.streak.pure, "flawless day")} right now, ${Fmt.n(s.streak.bestPure)} at best."
+        GuideTopic.MENDERS -> "${Words.count(inventory.menders, "Mender")} ready to use."
+        GuideTopic.SHARDS -> "${inventory.shards} of ${MenderRules.SHARDS_PER_MENDER} shards for the next Mender."
+        GuideTopic.VIGILS -> "${Words.count(wins.size, "vigil")} won so far."
+        GuideTopic.HONOR -> "${Fmt.n(honor.balance)} honor to spend."
+        GuideTopic.BADGES -> "${Words.count(badges.size, "badge")} earned."
+        GuideTopic.JOURNEY -> journey?.let { "${Fmt.km(it.km)} walked." }
+        GuideTopic.DUST -> world?.let { "${Fmt.n(it.found.values.sum())} found, ${Fmt.n(it.dust)} still to use." }
+        GuideTopic.WORLD -> world?.let { "${it.tier.title}, layer ${Fmt.n(it.layer)}." }
+        GuideTopic.BEASTS -> world?.let { "${it.hatched.size} of 12 hatched." }
+        GuideTopic.STEPS, GuideTopic.LEVELS, GuideTopic.STREAK, GuideTopic.SHOWERS -> null
+    } ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SkyHair()
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(28.dp)) { drawGuideStar(center, size.minDimension / 2f, topic.color, 1f) }
+            Text("You: $line", style = MaterialTheme.typography.titleSmall, color = Ui.Text, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Picture(app: AshstrideApp, topic: GuideTopic, goal: Int) {
+    val model = app.model
+    val snap by model.snapshot.collectAsStateWithLifecycle()
+    var shower by rememberSaveable { mutableStateOf(false) }
+    val stage = Modifier.fillMaxWidth().height(250.dp)
+    when (topic) {
+        GuideTopic.STEPS -> Box(stage) { StepsScene(true, goal) }
+        GuideTopic.LEVELS -> snap?.let { Ladder(it.level) }
+        GuideTopic.STREAK -> StarSlider(snap?.streak?.total ?: 0)
+        GuideTopic.FLAWLESS -> Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+            for (pure in listOf(false, true)) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                FlameView(remember { starPreviewInfo(FLAWLESS_SAMPLE).copy(pure = pure) }, Modifier.size(140.dp), halo = pure)
+                SmallLabel(if (pure) Words.FLAWLESS else "Ordinary", color = if (pure) Ui.Text else Ui.Text3)
+            }
+        }
+        GuideTopic.MENDERS -> Box(stage) { MendScene() }
+        GuideTopic.SHARDS -> Box(stage) { ShardScene() }
+        GuideTopic.VIGILS -> Box(stage) { VigilScene(true) }
+        GuideTopic.HONOR -> Box(stage) { HonorScene() }
+        GuideTopic.BADGES -> Row(Modifier.fillMaxWidth().height(130.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (b in listOf("steps_gold", "streak_gold", "vigil_gold")) Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) { rememberArt(NewArt.badge(b), 320)?.let { Image(it, null, Modifier.fillMaxSize()) } }
+        }
+        GuideTopic.JOURNEY -> Box(stage) { RoadScene(true, model.story.waypoints.map { it.name }, model.story.waypoints.map { it.km }) }
+        GuideTopic.SHOWERS -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ShowerScene(Modifier.fillMaxWidth().height(190.dp))
+            AshGhostButton("See what a shower looks like", onClick = { shower = true }, modifier = Modifier.fillMaxWidth())
+        }
+        GuideTopic.DUST -> Box(stage) { DustScene() }
+        GuideTopic.WORLD -> Box(stage) { WorldScene(true) }
+        GuideTopic.BEASTS -> Box(stage) { EggScene() }
+    }
+    if (shower) FullScreenLayer({ shower = false }) {
+        val now = remember { System.currentTimeMillis() }
+        MeteorBeginScene(Celebration.MeteorBegins(remember { MeteorShower(now, now + MeteorRules.MINUTES * 60_000L, LocalDate.now()) })) { shower = false }
+    }
+}
+
+private const val FLAWLESS_SAMPLE = 5
 
 /** Drag through the days and see which star each of them has. */
 @Composable
@@ -232,22 +278,4 @@ private fun Ladder(level: LevelInfo) {
         SkyBody("Level ${level.level}: ${Fmt.n(level.xpIntoLevel)} of ${Fmt.n(level.xpForLevel)} XP to level ${level.level + 1}.")
         HairBar(level.fractionIntoLevel, color = tierColor(level.tier))
     }
-}
-
-@Composable
-private fun Item(title: String, text: String, picture: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { picture() }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = Ui.Text)
-            SkyBody(text)
-        }
-    }
-}
-
-private fun DrawScope.drawGlint(color: Color) {
-    val r = size.minDimension / 2f
-    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.35f), Color.Transparent), center, r), r)
-    drawPath(sparklePath(center.x, center.y, r * 0.78f, r * 0.24f), color)
-    drawPath(sparklePath(center.x, center.y, r * 0.42f, r * 0.13f), Color.White)
 }

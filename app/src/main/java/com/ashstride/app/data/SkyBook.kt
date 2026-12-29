@@ -3,6 +3,9 @@ package com.ashstride.app.data
 import androidx.room.withTransaction
 import com.ashstride.app.data.db.AshDatabase
 import com.ashstride.app.data.db.XpEvent
+import com.ashstride.app.domain.Brought
+import com.ashstride.app.domain.CompanionRow
+import com.ashstride.app.domain.Companions
 import com.ashstride.app.domain.DustGrant
 import com.ashstride.app.domain.FeatRecord
 import com.ashstride.app.domain.LedgerDay
@@ -53,26 +56,84 @@ class SkyBook(private val db: AshDatabase) {
         }
     }
 
-    /** The day the own world was born; the first time, that is today, with a gift for the way walked before. */
-    private suspend fun born(level: Int): LocalDate {
+    /** The day the own world was born; the first time, that is today, with a small gift. What was walked before is paid by [WorldRules.earned]. */
+    private suspend fun born(): LocalDate {
         rows(BORN).firstOrNull()?.ref?.let { r -> runCatching { LocalDate.parse(r) }.getOrNull()?.let { return it } }
         val today = LocalDate.now()
         write(BORN, today.toString())
-        write(WorldBook.DUST, WorldBook.dust(DustGrant("gift", WorldRules.birthGift(level), "The road behind you", today)))
+        write(WorldBook.DUST, WorldBook.dust(DustGrant("gift", WorldRules.BIRTH_GIFT, "A gift to begin with", today)))
         return today
     }
 
     /** Writes down all world dust that was earned since and is not in the book yet. */
     suspend fun settleWorld(
-        level: Int, ledger: List<LedgerDay>, vigils: List<WonChallenge>, feats: List<FeatRecord>, places: List<Pair<String, Double>>, showers: List<Pair<MeteorShower, Int>>,
+        ledger: List<LedgerDay>, vigils: List<WonChallenge>, feats: List<FeatRecord>, places: List<Pair<String, Double>>, showers: List<Pair<MeteorShower, Int>>,
     ) = db.withTransaction {
-        val earned = WorldRules.earned(born(level), ledger, vigils, feats, places, showers)
+        val earned = WorldRules.earned(born(), ledger, vigils, feats, places, showers)
         val stored = rows(WorldBook.DUST).mapNotNull { r -> r.ref?.let(WorldBook::grant)?.let { it.key to (it to r) } }.toMap()
         for (g in earned) {
             val old = stored[g.key]
             if (old == null) write(WorldBook.DUST, WorldBook.dust(g))
             else if (g.amount > old.first.amount) db.xpDao().update(old.second.copy(ref = WorldBook.dust(g)))
         }
+        settleTraits(ledger, vigils)
+    }
+
+    private suspend fun company(): List<CompanionRow> = rows(WorldBook.COMPANION).mapNotNull { r -> r.ref?.let(WorldBook::companionOf) }.sortedBy { it.from }
+
+    /** One row for every day a trait paid. Like the dust, it can still grow while the day goes on, and never shrinks. */
+    private suspend fun settleTraits(ledger: List<LedgerDay>, vigils: List<WonChallenge>) {
+        val paid = Companions.traits(company(), ledger, vigils)
+        if (paid.isEmpty()) return
+        val stored = rows(WorldBook.TRAIT).mapNotNull { r -> WorldBook.broughtOf(WorldBook.Row(r.type, r.ref ?: "", r.amount))?.let { it.date to (it to r) } }.toMap()
+        for (b in paid) {
+            val old = stored[b.date]
+            if (old == null) { write(WorldBook.TRAIT, WorldBook.brought(b), b.xp); continue }
+            val (was, row) = old
+            val now = was.copy(xp = maxOf(was.xp, b.xp), dust = maxOf(was.dust, b.dust), honor = maxOf(was.honor, b.honor))
+            if (now != was) db.xpDao().update(row.copy(ref = WorldBook.brought(now), amount = now.xp))
+        }
+    }
+
+    /** The beast [key] walks with you: at once if nobody does yet, otherwise from tomorrow. Returns the first day, or null when it cannot. */
+    suspend fun walkWith(level: Int, key: String, today: LocalDate): LocalDate? = db.withTransaction {
+        if (key !in state(level).hatched) return@withTransaction null
+        val company = company()
+        val from = Companions.startOf(company, today)
+        val later = rows(WorldBook.COMPANION).filter { r -> r.ref?.let(WorldBook::companionOf)?.from == from }
+        val same = Companions.on(company.filter { it.from.isBefore(from) }, from)?.beast?.key == key
+        // Choosing today's companion again takes back a change that was meant for tomorrow.
+        if (later.isNotEmpty()) db.xpDao().update(later.first().copy(ref = WorldBook.companion(CompanionRow(key, from))))
+        else if (!same) write(WorldBook.COMPANION, WorldBook.companion(CompanionRow(key, from)))
+        from
+    }
+
+    /** Opens the gift that is there. What is in it was settled before, so trying again cannot change it. */
+    suspend fun openGift(level: Int, today: LocalDate): Brought? = db.withTransaction {
+        val w = state(level)
+        val at = w.giftAt(today) ?: return@withTransaction null
+        if (System.currentTimeMillis() < at) return@withTransaction null
+        val key = w.companion(today)?.beast?.key ?: return@withTransaction null
+        val b = Companions.gift(at, w.hatched.size)
+        val got = Brought(today, key, b.xp, b.dust, b.honor, gift = true)
+        write(WorldBook.GIFT, WorldBook.brought(got), got.xp)
+        got
+    }
+
+    /** All honor that traits and gifts brought. */
+    suspend fun honorBrought(): Int = db.xpDao().getByTypes(listOf(WorldBook.TRAIT, WorldBook.GIFT)).toBookRows().mapNotNull(WorldBook::broughtOf).sumOf { it.honor }
+
+    /** World dust for the star [key] of the guide, and for the whole of it with the last of [all] its stars; each pays once. Returns what this one paid. */
+    suspend fun readGuide(key: String, all: List<String>): Int = db.withTransaction {
+        val stored = rows(WorldBook.DUST).mapNotNull { r -> r.ref?.let(WorldBook::grant)?.key }.toSet()
+        val today = LocalDate.now()
+        var paid = 0
+        val whole = all.all { it == key || "guide:$it" in stored }
+        for ((k, n) in listOfNotNull("guide:$key" to WorldRules.GUIDE_STAR, if (whole) "guide:all" to WorldRules.GUIDE_ALL else null)) if (k !in stored) {
+            write(WorldBook.DUST, WorldBook.dust(DustGrant(k, n, "Read in the guide", today)))
+            paid += n
+        }
+        paid
     }
 
     private suspend fun state(level: Int): WorldState =
@@ -129,4 +190,4 @@ class SkyBook(private val db: AshDatabase) {
     }
 }
 
-fun List<XpEvent>.toBookRows(): List<WorldBook.Row> = mapNotNull { e -> e.ref?.let { WorldBook.Row(e.type, it) } }
+fun List<XpEvent>.toBookRows(): List<WorldBook.Row> = mapNotNull { e -> e.ref?.let { WorldBook.Row(e.type, it, e.amount, e.epochMs) } }

@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.tiers
 
+import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,7 @@ fun TierMapScreen(app: AshstrideApp, contentPadding: PaddingValues, initialTab: 
             .padding(start = Ui.ScreenPad, end = Ui.ScreenPad, top = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        BackHeader("Stars and ranks", onBack)
+        BackHeader("Stars and ranks", onBack, tip = GuideTopic.LEVELS)
         Choice(listOf("Stars", "Ranks"), tab, onSelect = { tab = it })
         val s = snap
         if (s == null) {

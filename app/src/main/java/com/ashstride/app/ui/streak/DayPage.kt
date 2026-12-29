@@ -68,6 +68,8 @@ import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.theme.LabelSans
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.ui.components.starPreviewInfo
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -76,6 +78,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.launch
+
+/** The star of a day as it is drawn: mended days carry the seam, flawless ones their own form. */
+private fun SkyDay.look(): FlameInfo = starPreviewInfo(star).copy(pure = pure && state != StarState.MENDED, hasMendSeam = state == StarState.MENDED)
 
 /**
  * One day, over the whole screen: its star, its ring, and round it a clock of twenty-four hours that shows when the steps were walked.

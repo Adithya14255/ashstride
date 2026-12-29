@@ -2,6 +2,7 @@
 
 package com.ashstride.app.ui.shrine
 
+import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
@@ -89,6 +90,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (SubS
                 sh.status == WeekStatus.WON -> "This week's vigil is won. New ones come on $nextWeek."
                 else -> "Your vigil for this week, ${Words.count(sh.daysLeft, "day")} left. New ones come on $nextWeek."
             },
+            tip = GuideTopic.VIGILS,
         )
 
         val vigils = if (picked != null) listOf(picked) else sh?.offers.orEmpty()

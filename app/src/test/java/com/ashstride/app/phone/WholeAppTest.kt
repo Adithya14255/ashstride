@@ -73,11 +73,11 @@ class WholeAppTest {
         sees("day streak")
         tap("goal 10,000"); sees("Daily goal"); tap("12,500 steps"); tap("Done")
         assertTrue(app.model.goal.value == 12_500)
-        tap("Streak"); tap("Calendar"); sees("goals met"); tap("Year"); sees("Play your"); tap("Sky"); sees("stars lit")
+        tap("Streak"); tap("Calendar"); sees("days kept"); tap("Year"); sees("Play your"); tap("Sky"); sees("stars lit")
         tap("Observatory")
         tap("Journey"); sees("Your route")
         rule.onAllNodes(isRoot()).fetchSemanticsNodes()
-        for (page in listOf("Star gallery and ranks", "Badges", "Stats", "How it works", "Settings")) {
+        for (page in listOf("Star gallery and ranks", "Badges", "Stats", "Guide", "Settings")) {
             tap("Profile"); tap(page); settle()
             phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             settle()

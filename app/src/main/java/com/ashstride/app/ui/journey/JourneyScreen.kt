@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.journey
 
+import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -83,7 +84,7 @@ fun JourneyScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpenPlace:
     val story = model.story
 
     Page(contentPadding) {
-        ScreenHeader("Journey", story.title)
+        ScreenHeader("Journey", story.title, tip = GuideTopic.JOURNEY)
         val j = journey
         if (j == null) {
             Text("Loading your journey...", color = Sky.Muted)

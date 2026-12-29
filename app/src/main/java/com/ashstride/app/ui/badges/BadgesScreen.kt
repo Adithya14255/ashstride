@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.badges
 
+import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,7 +111,7 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () ->
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { BackHeader("Badges", onBack) }
+        item { BackHeader("Badges", onBack, tip = GuideTopic.BADGES) }
         if (s == null) item { Text("Loading your history...", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(rows) { r ->
             when (r) {

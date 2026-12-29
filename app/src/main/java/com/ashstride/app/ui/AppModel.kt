@@ -1,5 +1,6 @@
 package com.ashstride.app.ui
 
+import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.notify.MeteorAlarm
 import com.ashstride.app.domain.WalkPace
 import com.ashstride.app.domain.SkyDays
@@ -25,6 +26,7 @@ import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
 import com.ashstride.app.domain.BadgeVariant
 import com.ashstride.app.domain.CareerStats
+import com.ashstride.app.domain.Brought
 import com.ashstride.app.domain.Challenge
 import com.ashstride.app.domain.ChallengeCodec
 import com.ashstride.app.domain.ChallengeGenerator
@@ -228,6 +230,22 @@ class AppModel(private val app: AshstrideApp) {
     suspend fun breakThrough(): Boolean = withContext(Dispatchers.IO) { book.breakThrough(levelNow()) }
     suspend fun warmEgg(): Boolean = withContext(Dispatchers.IO) { book.warmEgg(levelNow()) }
     suspend fun hatch(): Boolean = withContext(Dispatchers.IO) { book.hatch(levelNow()) }
+    suspend fun walkWith(key: String): LocalDate? = withContext(Dispatchers.IO) { book.walkWith(levelNow(), key, _today.value) }.also { settleSky() }
+    suspend fun openGift(): Brought? = withContext(Dispatchers.IO) { book.openGift(levelNow(), _today.value) }
+
+    /** The stars of the guide that were read, or null until that is known. They are kept with the dust they paid. */
+    val guideRead: StateFlow<Set<String>?> =
+        db.xpDao().observeByType(WorldBook.DUST).map { rows ->
+            rows.mapNotNull { r -> r.ref?.let(WorldBook::grant)?.key }.filter { it.startsWith("guide:") }.map { it.removePrefix("guide:") }.toSet()
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Lights a star of the guide. Returns the world dust it paid: nothing when it was lit already. */
+    suspend fun readGuide(topic: GuideTopic): Int = withContext(Dispatchers.IO) {
+        book.readGuide(topic.key, GuideTopic.entries.map { it.key })
+    }
+
+    /** The minute it is, for everything that waits for a time of the day. */
+    val now: StateFlow<Long> get() = minute
 
     private fun levelNow(): Int = snapshot.value?.level?.level ?: 1
 
@@ -240,7 +258,7 @@ class AppModel(private val app: AshstrideApp) {
             val zone = ZoneId.systemDefault()
             val paid = book.settleShowers(l, prefs.goal(), zone)
             val found = FeatEngine.evaluate(l, keptFeats(db.badgeDao().getAll())).records
-            book.settleWorld(level, l, wins.value, found, story.waypoints.map { it.name to it.km }, paid)
+            book.settleWorld(l, wins.value, found, story.waypoints.map { it.name to it.km }, paid)
             MeteorAlarm.set(app)
 
             val now = System.currentTimeMillis()
@@ -271,7 +289,7 @@ class AppModel(private val app: AshstrideApp) {
 
     /** Honor earned by feats minus honor already spent at the shrine (spends live in xp_event, so backups carry them). */
     val honor: StateFlow<HonorState> =
-        combine(feats, db.xpDao().observeByType(XP_TYPE_HONOR), _today) { f, events, t ->
+        combine(feats, db.xpDao().observeByType(XP_TYPE_HONOR), _today, world) { f, events, t, w ->
             val weekStartMs = ChallengeGenerator.weekStartFor(t).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
             var spent = 0
             var thisWeek = 0
@@ -279,7 +297,8 @@ class AppModel(private val app: AshstrideApp) {
                 spent += e.ref?.toIntOrNull() ?: 0
                 if (e.epochMs >= weekStartMs) thisWeek += 1
             }
-            HonorState(f.honorEarned, spent, HonorRules.balance(f.honorEarned, spent), thisWeek)
+            val earned = f.honorEarned + (w?.brought?.sumOf { it.honor } ?: 0)
+            HonorState(earned, spent, HonorRules.balance(earned, spent), thisWeek)
         }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, HonorState(0, 0, 0, 0))
 
     val badgeEntries: StateFlow<List<BadgeEntry>> =
@@ -632,7 +651,7 @@ class AppModel(private val app: AshstrideApp) {
     suspend fun redeemHonor(): Boolean = withContext(Dispatchers.IO) {
         db.withTransaction {
             db.inventoryDao().insertIfAbsent(Inventory())
-            val earned = FeatEngine.evaluate(db.dayDao().getAll().toLedger(), keptFeats(db.badgeDao().getAll())).honorEarned
+            val earned = FeatEngine.evaluate(db.dayDao().getAll().toLedger(), keptFeats(db.badgeDao().getAll())).honorEarned + book.honorBrought()
             val events = db.xpDao().getByType(XP_TYPE_HONOR)
             val spent = events.sumOf { it.ref?.toIntOrNull() ?: 0 }
             val weekStartMs = ChallengeGenerator.weekStartFor(LocalDate.now()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
