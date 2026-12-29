@@ -21,6 +21,7 @@ data class NotifySettings(
 /** Pure rules for when an alert may fire. The caller supplies the clock and the data; nothing here touches Android. */
 object NotificationRules {
     private const val EARLIEST_NUDGE = 15 * 60
+    private const val COMET_FROM = 11 * 60
 
     const val DAY_MINUTES = 24 * 60
 
@@ -88,6 +89,10 @@ object NotificationRules {
         if (weekStatus != null && weekStatus != WeekStatus.OPEN) return false
         return sentForWeek != ChallengeGenerator.weekStartFor(today).toString()
     }
+
+    /** That a comet has arrived is said once a week, later in the morning than the cards of the observatory. */
+    fun shouldAlertComet(s: NotifySettings, minuteOfDay: Int, comet: Comet?, sent: String?): Boolean =
+        s.meteorsEnabled && comet != null && minuteOfDay >= COMET_FROM && !inQuietHours(s, minuteOfDay) && sent != comet.alert
 
     fun clockText(minutes: Int): String {
         val m = ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES

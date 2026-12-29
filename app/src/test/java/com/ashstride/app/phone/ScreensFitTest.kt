@@ -83,6 +83,7 @@ class ScreensFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
         ChallengeGenerator.offersFor(ChallengeGenerator.weekStartFor(app.model.today.value), app.model.ledger.value, 10_000).forEach { all += Celebration.ChallengeWon(it) }
         val shower = MeteorShower(0L, 7_200_000L, java.time.LocalDate.now())
         all += Celebration.MeteorBegins(shower)
+        all += Celebration.MeteorBegins(com.ashstride.app.domain.MeteorRules.gentle(java.time.LocalDate.of(2027, 1, 4), java.time.ZoneId.systemDefault()))
         all += Celebration.MeteorBrought(shower, 11_840, 11_721, 148)
         all += Celebration.MeteorBrought(shower, 0, 0, 30)
         all += Celebration.ShardsEarned(ShardReward("x", 2, "365-day streak", "A whole year without a break."))

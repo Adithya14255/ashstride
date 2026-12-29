@@ -50,7 +50,7 @@ enum class DustSource(val key: String, val title: String, val how: String) {
     PLACE("place", "Places", "${WorldRules.PLACE} for each new one on the journey"),
     STAR("star", "New stars", "${WorldRules.starDust(1)} to ${WorldRules.starDust(FlameEngine.STAR_COUNT - 1)}, the later the more"),
     FEAT("feat", "Great feats", "10 to 150, once for each"),
-    SHOWER("shower", "Meteor showers", "${WorldRules.showerDust(0)}, and 1 more for every 100 steps in it"),
+    SHOWER("shower", "Meteor showers", "${WorldRules.SHOWER}, and 1 more for every 100 steps in it. Less from a gentle one"),
     BEAST("beast", "Your companions", "From their traits and their gifts"),
     GUIDE("guide", "The guide", "${WorldRules.GUIDE_STAR} for each star you read"),
     OTHER("gift", "A gift", "So that nobody begins with nothing"),
@@ -187,7 +187,8 @@ object WorldRules {
     const val GUIDE_STAR = 15
     const val GUIDE_ALL = 150
 
-    fun showerDust(steps: Int): Int = 30 + steps / 100
+    const val SHOWER = 30
+    fun showerDust(shower: MeteorShower, steps: Int): Int = if (shower.gentle) 10 + steps / 1_000 else SHOWER + steps / 100
 
     fun vigilDust(tier: ChallengeTier): Int = when (tier) {
         ChallengeTier.EASY -> 20
@@ -240,7 +241,7 @@ object WorldRules {
         }
         for (v in vigils) out += DustGrant("vigil:${v.challenge.id}", vigilDust(v.challenge.tier), "Vigil kept", v.date)
         for (f in feats) out += DustGrant("feat:${f.def.id}", featDust(f.def.rim), f.def.title, f.firstDate)
-        for ((shower, steps) in showers) if (steps > 0) out += DustGrant("shower:${shower.ref}", showerDust(steps), "Meteor shower", shower.date)
+        for ((shower, steps) in showers) if (steps > 0) out += DustGrant("shower:${shower.ref}", showerDust(shower, steps), if (shower.gentle) "Gentle shower" else "Meteor shower", shower.date)
         val (past, since) = out.partition { it.date.isBefore(born) }
         val sums = past.groupBy { it.source }.map { (kind, all) -> DustGrant(PAST + kind.key, all.sumOf { it.amount }, "Before your world began", born) }
         val steps = (ledger.sumOf { it.steps.toLong() } / 1_000 * PER_THOUSAND).toInt()

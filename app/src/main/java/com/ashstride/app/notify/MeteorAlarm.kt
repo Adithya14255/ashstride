@@ -14,7 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Wakes the app when a meteor shower begins, so the alert is there at its start and not a quarter of an hour into it. */
+/** Wakes the app when a meteor shower begins by itself, so the alert is there at its start and not a quarter of an hour into it. */
 class MeteorReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as AshstrideApp

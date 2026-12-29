@@ -130,7 +130,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val seen = Modifier.drawWithContent { if (!layers.hiding && welcomed) drawContent() }
     Box(Modifier.fillMaxSize()) {
         StarfieldBackground(Modifier.fillMaxSize().then(seen))
-        if (meteor != null) MeteorSky(Modifier.fillMaxSize().then(seen))
+        meteor?.let { MeteorSky(Modifier.fillMaxSize().then(seen), it.shower.gentle) }
         CompositionLocalProvider(LocalFullScreenLayers provides layers, LocalGuide provides door) {
             Scaffold(
                 // Screen readers must not read the page that is hidden under a full-screen one.

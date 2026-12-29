@@ -10,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -37,11 +39,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -68,7 +72,9 @@ import com.ashstride.app.ui.LocalCurtain
 import com.ashstride.app.ui.ShrineState
 import com.ashstride.app.ui.SubScreen
 import com.ashstride.app.ui.Tab
+import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.DISK_TILT_DEG
+import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.Figure
 import com.ashstride.app.ui.components.FigureLine
 import com.ashstride.app.ui.components.FigureRow
@@ -132,6 +138,8 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
 
     val world by model.world.collectAsStateWithLifecycle()
     val meteor by model.meteor.collectAsStateWithLifecycle()
+    val comet by model.comet.collectAsStateWithLifecycle()
+    var showComet by rememberSaveable { mutableStateOf(false) }
     val pace by model.pace.collectAsStateWithLifecycle()
 
     val todayRow = remember(ledger, today) { ledger.lastOrNull { it.date == today } }
@@ -145,7 +153,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
         val words = remember { mutableStateMapOf<Int, Int>() }
         fun Modifier.counted(part: Int) = onSizeChanged { words[part] = it.height }
         val rest = with(LocalDensity.current) { words.values.sum().toDp() }
-        val heroHeight = (room - 28.dp - rest).coerceIn(HERO_LEAST, HERO_MOST)
+        val heroHeight = (room - 28.dp - rest).coerceIn(if (comet != null) HERO_BESIDE_COMET else HERO_LEAST, HERO_MOST)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room).padding(horizontal = 24.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -188,12 +196,13 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                         }
                         val shower = meteor
                         val line = when {
-                            shower != null -> "Meteor shower · ${MeteorRules.TIMES}× XP · ${MeteorRules.left(shower.shower, nowMs)} left" + if (shower.xp > 0) "\n+${Fmt.n(shower.xp)} XP so far" else ""
-                            left > 0 && s.streak.total > 0 -> "About ${WalkPace.words(WalkPace.minutes(left, pace))} of walking keeps your ${Fmt.n(s.streak.total)}-day streak."
-                            left > 0 -> "About ${WalkPace.words(WalkPace.minutes(left, pace))} of walking to your goal."
+                            shower != null -> "${if (shower.shower.gentle) "Gentle shower" else "Meteor shower"} · ${shower.shower.times}× XP · ${MeteorRules.left(shower.shower, nowMs)} left" + if (shower.xp > 0) "\n+${Fmt.n(shower.xp)} XP so far" else ""
+                            left > 0 && s.streak.total > 0 -> "Walk ${WalkPace.words(WalkPace.minutes(left, pace))} to keep your ${Fmt.n(s.streak.total)}-day streak."
+                            left > 0 -> "Walk ${WalkPace.words(WalkPace.minutes(left, pace))} to reach your goal."
                             else -> null
                         }
                         if (line != null) Text(line, style = MaterialTheme.typography.bodyMedium, color = if (shower != null) METEOR_INK else Ui.Gold, textAlign = TextAlign.Center)
+                        if (comet != null) StartShower { showComet = true }
                     }
                 }
 
@@ -214,6 +223,8 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
         }
     }
 
+    if (showComet && comet != null) CometDialog(gentleNow = meteor != null, onStart = { showComet = false; scope.launch { model.startShower() } }) { showComet = false }
+
     val flameNow = snap
     if (showFlame && flameNow != null) {
         FlameShowcase(
@@ -229,6 +240,56 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
 
 /** The violet light of a meteor shower. */
 private val METEOR_INK = Color(0xFFD9C6FF)
+
+/** The tail of the little comet: how far each thread reaches, and how bright it is. */
+private val TAIL = listOf(Triple(0.62f, 0.50f, 0.9f), Triple(0.56f, 0.32f, 0.5f), Triple(0.40f, 0.60f, 0.5f))
+
+/** This week's comet: a tap asks whether its shower shall begin. */
+@Composable
+private fun StartShower(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(top = 8.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick)
+            .border(1.dp, METEOR_INK.copy(alpha = 0.35f), RoundedCornerShape(50))
+            .heightIn(min = 48.dp)
+            .padding(start = 12.dp, end = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(28.dp)) {
+            val head = Offset(size.width * 0.34f, size.height * 0.66f)
+            for ((x, y, a) in TAIL) {
+                val end = head + Offset(size.width * x, -size.height * y)
+                drawLine(Brush.linearGradient(listOf(METEOR_INK.copy(alpha = a), Color.Transparent), head, end), head, end, 1.6.dp.toPx(), StrokeCap.Round)
+            }
+            val glow = 7.dp.toPx()
+            drawCircle(Glow.radial(0f to METEOR_INK.copy(alpha = 0.7f), 1f to Color.Transparent, center = head, radius = glow), glow, head)
+            drawCircle(Color.White, 2.2.dp.toPx(), head)
+        }
+        Text("Start a meteor shower", style = MaterialTheme.typography.bodyMedium, color = METEOR_INK)
+    }
+}
+
+/** What starting it means, so that nobody uses up the week's comet by a stray tap. */
+@Composable
+private fun CometDialog(gentleNow: Boolean, onStart: () -> Unit, onDismiss: () -> Unit) = AshDialog(
+    title = "Ready to walk?",
+    onDismissRequest = onDismiss,
+    text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SkyBody("For two hours every step is worth ${MeteorRules.TIMES} times its XP. You have one shower a week.", color = Ui.Text)
+            SkyBody(
+                if (gentleNow) "The gentle shower of today then ends."
+                else "If you don't start it, it falls by itself on Sunday: all day, but only ${MeteorRules.GENTLE_TIMES} times the XP.",
+                color = Ui.Text2,
+            )
+        }
+    },
+    confirmButton = { DialogButton("Start now", onClick = onStart) },
+    dismissButton = { DialogButton("Later", onClick = onDismiss, quiet = true) },
+)
 
 /** A small pencil: this can be changed. */
 @Composable
@@ -459,7 +520,7 @@ private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, height: Dp, onClic
         // The waveform is sized from the black hole's own shadow, so it fits at any size.
         val shadow = rippleStrength(star) * starRadius(star, FlameEngine.heatFor(info.total, star), with(LocalDensity.current) { starSize.toPx() } / 2f)
         OrbitRings(fraction, openness, shadow, front = false, modifier = Modifier.fillMaxSize(), phase = phase)
-        FlameView(info, Modifier.size(starSize), halo = true)
+        FlameView(info, Modifier.requiredSize(starSize), halo = true)
         OrbitRings(fraction, openness, shadow, front = true, modifier = Modifier.fillMaxSize(), phase = phase)
     }
 }
@@ -488,7 +549,7 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, h
         contentAlignment = Alignment.Center,
     ) {
         ShaderRing(shaders, info.star, fraction, flash.value, front = false, time = time, modifier = Modifier.fillMaxSize())
-        FlameView(info, Modifier.size(size), halo = true)
+        FlameView(info, Modifier.requiredSize(size), halo = true)
         ShaderRing(shaders, info.star, fraction, flash.value, front = true, time = time, modifier = Modifier.fillMaxSize())
     }
 }
@@ -496,5 +557,8 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, h
 /** The height of the star with its ring: as much as there is, but never less than it needs. */
 private val HERO_MOST = 330.dp
 private val HERO_LEAST = 290.dp
+
+/** With the button of the comet under it the star gives up some of the empty sky around it, never of itself. */
+private val HERO_BESIDE_COMET = 236.dp
 
 private val TON_HERO_SIZE = 300.dp

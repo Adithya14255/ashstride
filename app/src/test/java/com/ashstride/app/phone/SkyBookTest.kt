@@ -3,16 +3,16 @@ package com.ashstride.app.phone
 import androidx.test.core.app.ApplicationProvider
 import com.ashstride.app.data.BackupRepository
 import com.ashstride.app.data.SkyBook
-import com.ashstride.app.data.toBookRows
-
-import com.ashstride.app.domain.DustSource
-import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.data.db.StepBucket
 import com.ashstride.app.data.db.XpEvent
+import com.ashstride.app.data.toBookRows
 import com.ashstride.app.domain.BackupCodec
+import com.ashstride.app.domain.DustSource
+import com.ashstride.app.domain.MeteorLog
 import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.WorldBook
+import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.domain.WorldState
 import com.ashstride.app.domain.WorldTier
 import com.ashstride.app.domain.toLedger
@@ -48,16 +48,38 @@ class SkyBookTest {
     /** A book in which a shower ended some hours ago, on a day before today. */
     private suspend fun pastShower(): MeteorShower {
         val from = today.minusDays(60)
-        val seed = (1L..5_000L).first { s -> MeteorRules.showers(s, from, today, zone).any { it.date == today.minusDays(3) } }
-        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = SkyBook.SEED, amount = 0, ref = "$seed|$from"))
+        val seed = (1L..5_000L).first { s -> MeteorRules.surprises(s, from, today, zone).any { it.date == today.minusDays(3) } }
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = MeteorLog.SEED, amount = 0, ref = "$seed|$from"))
         return book.showers(today, zone).first { it.date == today.minusDays(3) }
     }
 
-    @Test fun `the days of the showers are drawn once`() = runBlocking {
+    @Test fun `there is a comet every week, and one shower to start with it`() = runBlocking {
         val first = book.showers(today.plusDays(400), zone)
-        assertTrue(first.size >= 10)
+        assertTrue(first.size in 56..58)
         assertEquals(first, book.showers(today.plusDays(400), zone))
-        assertEquals(1, rows(SkyBook.SEED).size)
+        assertEquals(1, rows(MeteorLog.WEEKLY).size)
+        val now = today.plusDays(9).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        assertTrue(book.startShower(now, zone))
+        assertFalse(book.startShower(now + 60_000, zone))
+        assertFalse(book.startShower(now + 3 * 3_600_000, zone))
+        assertEquals(1, rows(MeteorLog.STARTED).size)
+        assertTrue(book.startShower(now + 7 * 86_400_000L, zone))
+        assertEquals(2, rows(MeteorLog.STARTED).size)
+    }
+
+    @Test fun `a shower that was started pays for the steps in it, once`() = runBlocking {
+        val from = System.currentTimeMillis() - 5 * 3_600_000L
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = MeteorLog.WEEKLY, amount = 0, ref = "${from - 20 * 86_400_000L}"))
+        val comet = book.meteors().comet(from, zone)
+        // On a Sunday night there is none; the rules' own test covers that hour.
+        org.junit.Assume.assumeTrue(comet != null)
+        assertTrue(book.startShower(from, zone))
+        val own = book.showers(today, zone).first { it.ref == MeteorRules.ownRef(comet!!.week) }
+        app.db.bucketDao().upsertAll(listOf(StepBucket(own.startMs - 900_000, 7_777), StepBucket(own.startMs, 1_000), StepBucket(own.endMs, 9_999)))
+        for (i in 0 until 3) book.settleShowers(ledger(), 10_000, zone)
+        val paid = rows(SkyBook.METEOR).filter { it.ref == own.ref }.map { it.amount }
+        assertEquals(1, paid.size)
+        assertTrue("$paid", paid.single() >= 990)
     }
 
     @Test fun `a shower is paid once, pays more when steps arrive late, and never takes back`() = runBlocking {

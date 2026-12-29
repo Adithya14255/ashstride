@@ -10,6 +10,7 @@ import com.ashstride.app.data.db.Inventory
 import com.ashstride.app.data.db.MendLog
 import com.ashstride.app.data.db.XpEvent
 import com.ashstride.app.data.toBookRows
+import com.ashstride.app.data.toMeteorLog
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
@@ -20,6 +21,7 @@ import com.ashstride.app.domain.Challenge
 import com.ashstride.app.domain.ChallengeCodec
 import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeTier
+import com.ashstride.app.domain.Comet
 import com.ashstride.app.domain.FeatEngine
 import com.ashstride.app.domain.FeatSummary
 import com.ashstride.app.domain.FlameEngine
@@ -31,6 +33,7 @@ import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.MendCheck
 import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.MenderStash
+import com.ashstride.app.domain.MeteorLog
 import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.Progress
@@ -68,6 +71,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -209,17 +213,32 @@ class AppModel(private val app: AshstrideApp) {
     private val book = SkyBook(db)
     private val minute = MutableStateFlow(System.currentTimeMillis())
 
+    private val meteors: StateFlow<MeteorLog> =
+        db.xpDao().observeByTypes(MeteorLog.TYPES).map { it.toMeteorLog() }.distinctUntilChanged().flowOn(Dispatchers.Default).kept(MeteorLog(null, null, emptyList()))
+
     private val showers: StateFlow<List<MeteorShower>> =
-        combine(db.xpDao().observeByType(SkyBook.SEED), _today) { rows, t ->
-            rows.firstOrNull()?.ref?.let { SkyBook.showersOf(it, t.plusDays(1), ZoneId.systemDefault()) } ?: emptyList()
-        }.flowOn(Dispatchers.Default).kept(emptyList())
+        combine(meteors, _today) { log, t -> log.showers(t.plusDays(1), ZoneId.systemDefault()) }.flowOn(Dispatchers.Default).kept(emptyList())
+
+    /** This week's comet while its shower can still be started, or null. */
+    val comet: StateFlow<Comet?> =
+        combine(meteors, minute) { log, now -> log.comet(now, ZoneId.systemDefault()) }.flowOn(Dispatchers.Default).kept(null)
+
+    /** Starts the shower of this week's comet. False when that is no longer possible. */
+    suspend fun startShower(): Boolean = withContext(Dispatchers.IO + NonCancellable) {
+        // To the end in one go, also when the page it was started on is left at that moment.
+        val now = System.currentTimeMillis()
+        val began = book.startShower(now, ZoneId.systemDefault())
+        minute.value = now
+        if (began) settleSky()
+        began
+    }
 
     /** The meteor shower that is on right now, with what it has brought so far, or null. */
     val meteor: StateFlow<MeteorNow?> =
         combine(showers, minute, samples, ledger) { all, now, s, l ->
             MeteorRules.current(all, now)?.let { m ->
                 val steps = MeteorRules.steps(m, s)
-                MeteorNow(m, steps, MeteorRules.bonusXp(steps, l.firstOrNull { it.date == m.date }?.goal ?: goal.value))
+                MeteorNow(m, steps, MeteorRules.bonusXp(m, steps, l.firstOrNull { it.date == m.date }?.goal ?: goal.value))
             }
         }.flowOn(Dispatchers.Default).kept(null)
 
@@ -278,8 +297,8 @@ class AppModel(private val app: AshstrideApp) {
             if (over != null && uiPrefs.showerOver() != over.first.ref) {
                 uiPrefs.setShowerOver(over.first.ref)
                 val (m, steps) = over
-                val xp = MeteorRules.bonusXp(steps, l.firstOrNull { it.date == m.date }?.goal ?: prefs.goal())
-                _celebrations.value = _celebrations.value + Celebration.MeteorBrought(m, steps, xp, WorldRules.showerDust(steps))
+                val xp = MeteorRules.bonusXp(m, steps, l.firstOrNull { it.date == m.date }?.goal ?: prefs.goal())
+                _celebrations.value = _celebrations.value + Celebration.MeteorBrought(m, steps, xp, WorldRules.showerDust(m, steps))
             }
         }
     }

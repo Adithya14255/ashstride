@@ -42,7 +42,6 @@ import com.ashstride.app.data.NotifyPrefs
 import com.ashstride.app.domain.BackupCodec
 import com.ashstride.app.domain.BackupData
 import com.ashstride.app.domain.CsvResult
-import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.NotificationRules
 import com.ashstride.app.domain.NotifySettings
 import com.ashstride.app.notify.NotificationEngine
@@ -162,7 +161,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             if (settings.atRiskEnabled) TimeRow("Send by", settings.atRiskMinutes) { save(settings.copy(atRiskMinutes = it)) }
             ToggleRow("New vigils", "Monday: three new vigils to pick from.", settings.shrineEnabled) { save(settings.copy(shrineEnabled = it)) }
             if (settings.shrineEnabled) TimeRow("Send after", settings.shrineMinutes) { save(settings.copy(shrineMinutes = it)) }
-            ToggleRow("Meteor showers", "Rare. Two hours of ${MeteorRules.TIMES} times the XP.", settings.meteorsEnabled) { save(settings.copy(meteorsEnabled = it)) }
+            ToggleRow("Meteor showers", "When a comet arrives, and when it falls by itself.", settings.meteorsEnabled) { save(settings.copy(meteorsEnabled = it)) }
             ToggleRow("Milestones", "New streak and lifetime-step badges.", settings.milestonesEnabled) { save(settings.copy(milestonesEnabled = it)) }
             ToggleRow("Quiet hours", "No alerts between these times.", settings.quietEnabled) { save(settings.copy(quietEnabled = it)) }
             if (settings.quietEnabled) {

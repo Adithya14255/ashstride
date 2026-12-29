@@ -112,8 +112,9 @@ enum class GuideTopic(
         GuideFact("What you keep", "Every new place leaves ${WorldRules.PLACE} world dust, some also pay shards, and each can be the background of a card you share."),
     ) }),
     SHOWERS("showers", "Showers", "Two hours, and every step counts a hundred times.", Color(0xFF9FD4FF), 0.50f, 0.74f, "steps", { _ -> listOf(
-        GuideFact("What happens", "Now and then a comet brings a meteor shower. For ${MeteorRules.MINUTES / 60} hours each step pays ${MeteorRules.TIMES} times its XP. 1,000 steps are then worth as much as 100,000."),
-        GuideFact("When", "Every ${MeteorRules.GAP.first / 7} to ${MeteorRules.GAP.last / 7} weeks, and nobody knows the day. On working days it comes in the evening, at weekends during the day. You get an alert when it begins, if alerts are on."),
+        GuideFact("What happens", "A comet can fall as a meteor shower. For ${MeteorRules.MINUTES / 60} hours each step then pays ${MeteorRules.TIMES} times its XP: 1,000 steps are worth as much as 100,000."),
+        GuideFact("You choose when", "Every Monday a new comet arrives. Start its shower on Home, on any day, when you have time to walk. There is one a week."),
+        GuideFact("If you don't", "On Sunday it falls by itself, from ${MeteorRules.GENTLE_FROM} in the morning to ${MeteorRules.GENTLE_UNTIL - 12} in the evening. That is longer but gentler: each step pays ${MeteorRules.GENTLE_TIMES} times its XP."),
         GuideFact("Only XP", "Your steps and kilometres stay what they are. The shower changes what they pay, and it leaves world dust behind."),
     ) }),
     DUST("dust", "World dust", "What does a walk leave behind?", Color(0xFFFFDC9A), 0.17f, 0.92f, "journey", { _ -> listOf(

@@ -1,38 +1,38 @@
 package com.ashstride.app.phone
 
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.test.performTouchInput
-import com.ashstride.app.data.WallpaperPlace
-import com.ashstride.app.ui.components.FlameShowcase
-import com.ashstride.app.ui.settings.HomeWidget
-import com.ashstride.app.ui.settings.WallpaperPage
-import com.ashstride.app.ui.settings.WidgetDialog
-import kotlinx.coroutines.flow.first
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.performTouchInput
 import com.ashstride.app.data.SkyBook
+import com.ashstride.app.data.WallpaperPlace
 import com.ashstride.app.data.db.XpEvent
+import com.ashstride.app.domain.Brought
+import com.ashstride.app.domain.Comet
 import com.ashstride.app.domain.DustGrant
+import com.ashstride.app.domain.MeteorLog
 import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.WarmEgg
-import com.ashstride.app.domain.Brought
-import androidx.compose.ui.semantics.SemanticsProperties
-import org.junit.Assert.assertTrue
 import com.ashstride.app.domain.WorldBook
 import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.domain.WorldTier
 import com.ashstride.app.domain.YearRecapEngine
 import com.ashstride.app.ui.AppRoot
+import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.SubScreen
 import com.ashstride.app.ui.Tab
-import com.ashstride.app.ui.streak.DayPage
-import com.ashstride.app.ui.welcome.WelcomeScreen
-import com.ashstride.app.ui.world.BreakThroughFilm
+import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.guide.GuidePage
 import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.settings.HomeWidget
+import com.ashstride.app.ui.settings.WallpaperPage
+import com.ashstride.app.ui.settings.WidgetDialog
+import com.ashstride.app.ui.streak.DayPage
+import com.ashstride.app.ui.welcome.WelcomeScreen
 import com.ashstride.app.ui.world.BeastDialog
+import com.ashstride.app.ui.world.BreakThroughFilm
 import com.ashstride.app.ui.world.GiftFilm
-import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.world.HatchFilm
 import com.ashstride.app.ui.world.WorldBirthFilm
 import com.ashstride.app.ui.year.YearStory
@@ -42,8 +42,10 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.util.TimeZone
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -66,19 +68,17 @@ class StoriesFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
     init { TimeZone.setDefault(TimeZone.getTimeZone("GMT%+03d:00".format(java.util.Locale.ROOT, 18 - Instant.now().atZone(ZoneOffset.UTC).hour))) }
     @After fun back() = TimeZone.setDefault(home)
 
-    /** A row of the book that makes a shower fall just now. */
+    /** What makes the shower of this week's comet fall just now. */
     private fun showerNow(): String {
         val now = ZonedDateTime.now()
-        val from = now.toLocalDate().minusDays(200)
-        val seed = (1L..20_000L).first { s -> MeteorRules.showers(s, from, now.toLocalDate(), now.zone).any { it.isOn(System.currentTimeMillis() + 60_000) && it.isOn(System.currentTimeMillis()) } }
-        return "$seed|$from"
+        return MeteorLog.started(MeteorRules.start(Comet(MeteorRules.monday(now.toLocalDate()), MeteorRules.gentle(MeteorRules.monday(now.toLocalDate()), now.zone)), now.toInstant().toEpochMilli(), now.zone))
     }
 
     override fun more() = kotlinx.coroutines.runBlocking {
         fun row(type: String, ref: String, amount: Int = 0) = XpEvent(epochMs = 1L, type = type, amount = amount, ref = ref)
         val today = LocalDate.now()
         for (r in listOf(
-            row(SkyBook.SEED, showerNow()),
+            row(MeteorLog.WEEKLY, "${System.currentTimeMillis() - 9 * 86_400_000L}"), row(MeteorLog.STARTED, showerNow()),
             row(SkyBook.BORN, today.minusDays(40).toString()),
             row(WorldBook.DUST, WorldBook.dust(DustGrant("gift", 300, "The road behind you", today.minusDays(40)))),
             row(WorldBook.FED, "1500"), row(WorldBook.BREAK, WorldTier.SMALL.name), row(WorldBook.BREAK, WorldTier.MIDDLE.name),

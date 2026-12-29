@@ -9,6 +9,7 @@ import com.ashstride.app.domain.Companions
 import com.ashstride.app.domain.DustGrant
 import com.ashstride.app.domain.FeatRecord
 import com.ashstride.app.domain.LedgerDay
+import com.ashstride.app.domain.MeteorLog
 import com.ashstride.app.domain.MeteorRules
 import com.ashstride.app.domain.MeteorShower
 import com.ashstride.app.domain.StepSample
@@ -20,7 +21,6 @@ import com.ashstride.app.domain.WorldState
 import com.ashstride.app.domain.toLedger
 import java.time.LocalDate
 import java.time.ZoneId
-import kotlin.random.Random
 
 /**
  * Meteor showers and the own world, as they are written down: rows of the XP book, so every backup has them. Each write looks at what
@@ -31,12 +31,19 @@ class SkyBook(private val db: AshDatabase) {
     private suspend fun write(type: String, ref: String, amount: Int = 0) =
         db.xpDao().insert(XpEvent(epochMs = System.currentTimeMillis(), type = type, amount = amount, ref = ref))
 
-    /** Draws the days of the showers the first time it is asked, and gives the ones up to [until]. */
-    suspend fun showers(until: LocalDate, zone: ZoneId): List<MeteorShower> {
-        val ref = db.withTransaction {
-            rows(SEED).firstOrNull()?.ref ?: "${Random.nextLong()}|${LocalDate.now(zone)}".also { write(SEED, it) }
-        }
-        return showersOf(ref, until, zone)
+    /** What the book says about showers. The first time it is asked, the weekly comets begin. */
+    suspend fun meteors(): MeteorLog = db.withTransaction {
+        if (rows(MeteorLog.WEEKLY).isEmpty()) write(MeteorLog.WEEKLY, System.currentTimeMillis().toString())
+        db.xpDao().getByTypes(MeteorLog.TYPES).toMeteorLog()
+    }
+
+    suspend fun showers(until: LocalDate, zone: ZoneId): List<MeteorShower> = meteors().showers(until, zone)
+
+    /** Lets this week's comet fall now. False when it has fallen already. */
+    suspend fun startShower(nowMs: Long, zone: ZoneId): Boolean = db.withTransaction {
+        val comet = meteors().comet(nowMs, zone) ?: return@withTransaction false
+        write(MeteorLog.STARTED, MeteorLog.started(MeteorRules.start(comet, nowMs, zone)))
+        true
     }
 
     /** Pays the XP of every recent shower for the steps known by now. A reading that comes back smaller takes nothing away. */
@@ -47,7 +54,7 @@ class SkyBook(private val db: AshDatabase) {
         val recent = showers(today, zone).filter { it.startMs <= now && !it.date.isBefore(today.minusDays(RECENT_DAYS)) }
         return recent.map { shower ->
             val steps = MeteorRules.steps(shower, samples)
-            val xp = MeteorRules.bonusXp(steps, ledger.firstOrNull { it.date == shower.date }?.goal ?: goalNow)
+            val xp = MeteorRules.bonusXp(shower, steps, ledger.firstOrNull { it.date == shower.date }?.goal ?: goalNow)
             db.withTransaction {
                 val old = rows(METEOR).firstOrNull { it.ref == shower.ref }
                 if (old == null) { if (xp > 0) write(METEOR, shower.ref, xp) } else if (xp > old.amount) db.xpDao().update(old.copy(amount = xp))
@@ -174,20 +181,14 @@ class SkyBook(private val db: AshDatabase) {
     }
 
     companion object {
-        const val SEED = "METEOR_SEED"
         const val METEOR = "METEOR"
         const val BORN = "WORLD_BORN"
 
         /** The quarter-hour steps a shower is paid from are kept for at least this long. */
         private const val RECENT_DAYS = 14L
-
-        fun showersOf(ref: String, until: LocalDate, zone: ZoneId): List<MeteorShower> {
-            val p = ref.split("|")
-            val seed = p.getOrNull(0)?.toLongOrNull() ?: return emptyList()
-            val anchor = p.getOrNull(1)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return emptyList()
-            return MeteorRules.showers(seed, anchor, until, zone)
-        }
     }
 }
+
+fun List<XpEvent>.toMeteorLog(): MeteorLog = MeteorLog.read(mapNotNull { e -> e.ref?.let { e.type to it } })
 
 fun List<XpEvent>.toBookRows(): List<WorldBook.Row> = mapNotNull { e -> e.ref?.let { WorldBook.Row(e.type, it, e.amount, e.epochMs) } }

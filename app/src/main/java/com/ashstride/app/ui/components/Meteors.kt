@@ -70,10 +70,10 @@ fun DrawScope.drawComet(from: Offset, to: Offset, x: Float, strength: Float, gro
 
 /** The sky behind a page while a shower is on. */
 @Composable
-fun MeteorSky(modifier: Modifier = Modifier) {
+fun MeteorSky(modifier: Modifier = Modifier, gentle: Boolean = false) {
     val time = rememberShaderTime(everyFrame = false)
     Canvas(modifier) {
         drawRect(Brush.verticalGradient(0f to Color(0xFF7A5BD0).copy(alpha = 0.20f), 0.45f to Sky.Mid.copy(alpha = 0f)))
-        drawMeteors(time.value, 7, 0.85f, floor = 0.52f)
+        drawMeteors(time.value, if (gentle) 3 else 7, if (gentle) 0.7f else 0.85f, floor = 0.52f)
     }
 }

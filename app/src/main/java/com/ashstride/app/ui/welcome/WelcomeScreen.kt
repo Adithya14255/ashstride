@@ -69,7 +69,7 @@ private val LEAVES = listOf(
     Leaf("Steps make you stronger", "${XpEngine.STEPS_PER_XP} steps are 1 XP. XP raises your level, and levels raise your rank, from Wanderer to Immortal."),
     Leaf("You are on a long road", "Every kilometre you walk takes you further along it, past twenty-four places, to the first star."),
     Leaf("One vigil a week", "On Monday you choose a challenge and have until Sunday. Hard ones pay shards, and three shards make a Mender."),
-    Leaf("A universe of your own", "Great days leave world dust. Feed it to your world and it grows, until twelve beasts hatch in it. And watch for meteor showers: two hours of ${MeteorRules.TIMES} times the XP."),
+    Leaf("A universe of your own", "Great days leave world dust. Feed it to your world and it grows, until twelve beasts hatch in it. And once a week you can start a meteor shower: two hours of ${MeteorRules.TIMES} times the XP."),
     Leaf("How far each day?", "Choose what you can reach on most days. You can change it whenever you like."),
 )
 

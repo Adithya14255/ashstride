@@ -69,22 +69,33 @@ object NotificationEngine {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_METEOR, "Meteor showers", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Rare: two hours in which steps are worth ${MeteorRules.TIMES} times their XP."
+                description = "Each week: a comet has arrived, and when it falls by itself."
             },
         )
     }
 
-    /** Says that a meteor shower is on, once for each, with the time until which it lasts. */
+    /** Says once that this week's comet has arrived, and once that a shower came by itself, with the time until which it lasts. */
     suspend fun meteor(app: AshstrideApp) {
         val prefs = NotifyPrefs(app)
-        if (!prefs.settings().meteorsEnabled) return
+        val s = prefs.settings()
+        if (!s.meteorsEnabled) return
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
-        val shower = MeteorRules.current(SkyBook(app.db).showers(LocalDate.now(zone), zone), now) ?: return
-        if (prefs.sentMeteor() == shower.ref) return
+        val log = SkyBook(app.db).meteors()
+        val shower = MeteorRules.current(log.showers(LocalDate.now(zone), zone), now)
         ensureChannels(app)
+        if (shower == null) {
+            val comet = log.comet(now, zone)
+            val t = LocalDateTime.now(zone)
+            if (comet != null && NotificationRules.shouldAlertComet(s, t.hour * 60 + t.minute, comet, prefs.sentMeteor()) &&
+                post(app, CH_METEOR, ID_METEOR, "A comet has arrived", "Start its meteor shower when you have two hours to walk. Until Sunday.")
+            ) prefs.setSentMeteor(comet.alert)
+            return
+        }
+        // Whoever started it knows.
+        if (shower.ref.startsWith("own:") || prefs.sentMeteor() == shower.ref) return
         val until = android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(shower.endMs))
-        if (post(app, CH_METEOR, ID_METEOR, "Meteor shower!", "Until $until every step is worth ${MeteorRules.TIMES} times its XP. Go for a walk.", until = shower.endMs)) prefs.setSentMeteor(shower.ref)
+        if (post(app, CH_METEOR, ID_METEOR, "Meteor shower!", "Until $until every step is worth ${shower.times} times its XP. Go for a walk.", until = shower.endMs)) prefs.setSentMeteor(shower.ref)
     }
 
     fun canPost(context: Context): Boolean {

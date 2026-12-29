@@ -17,6 +17,8 @@ import com.ashstride.app.AshstrideApp
 import com.ashstride.app.data.SkyBook
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.WallpaperPlace
+import com.ashstride.app.data.toMeteorLog
+import com.ashstride.app.domain.MeteorLog
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
@@ -85,8 +87,8 @@ class StarWallpaper : WallpaperService() {
             try {
                 withContext(Dispatchers.IO) { SkyNow.read(applicationContext) }?.let { take(it.facts) }
                 shower = withContext(Dispatchers.IO) {
-                    val seed = (applicationContext as AshstrideApp).db.xpDao().getByType(SkyBook.SEED).firstOrNull()?.ref
-                    seed != null && SkyBook.showersOf(seed, LocalDate.now().plusDays(1), ZoneId.systemDefault()).any { it.isOn(System.currentTimeMillis()) }
+                    (applicationContext as AshstrideApp).db.xpDao().getByTypes(MeteorLog.TYPES).toMeteorLog()
+                        .showers(LocalDate.now(), ZoneId.systemDefault()).any { it.isOn(System.currentTimeMillis()) }
                 }
             } catch (e: Exception) {
                 // What is on the screen stays there.
