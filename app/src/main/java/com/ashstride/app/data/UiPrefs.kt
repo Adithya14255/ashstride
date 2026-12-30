@@ -53,6 +53,7 @@ class UiPrefs(private val context: Context) {
     private val worldMetKey = booleanPreferencesKey("world_met")
     private val wallpaperPlaceKey = floatPreferencesKey("wallpaper_place")
     private val askedNotesKey = booleanPreferencesKey("asked_notes")
+    private val askedReadingKey = booleanPreferencesKey("asked_reading")
     private val cardStarKey = intPreferencesKey("card_star")
     private val cardStarPureKey = booleanPreferencesKey("card_star_pure")
     private val cardPlaceKey = intPreferencesKey("card_place")
@@ -118,6 +119,10 @@ class UiPrefs(private val context: Context) {
     /** True once the phone's question about notifications has been put. */
     suspend fun askedNotes(): Boolean = context.uiStore.data.first()[askedNotesKey] ?: false
     suspend fun setAskedNotes() { context.uiStore.edit { it[askedNotesKey] = true } }
+
+    /** True once the person was told that the steps can also be read while the app is closed. */
+    suspend fun askedReading(): Boolean = context.uiStore.data.first()[askedReadingKey] ?: false
+    suspend fun setAskedReading() { context.uiStore.edit { it[askedReadingKey] = true } }
 
     /** What was last chosen for a card to share: background (-1: the night) and star (-1: the one that is worn). */
     val cardLookFlow: Flow<CardLook> = context.uiStore.data.map { CardLook(it[cardPlaceKey], it[cardStarKey] ?: AUTO_STAR, it[cardStarPureKey] ?: false) }

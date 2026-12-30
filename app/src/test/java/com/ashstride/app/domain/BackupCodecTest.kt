@@ -1,7 +1,6 @@
 package com.ashstride.app.domain
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -48,34 +47,20 @@ class BackupCodecTest {
     }
 
     @Test
-    fun csvRoundTrip() {
-        val csv = BackupCodec.toCsv(sample.days)
-        assertTrue(csv.startsWith(BackupCodec.CSV_HEADER))
-        val back = BackupCodec.parseCsv(csv, 10_000)
-        assertEquals(0, back.skipped)
-        assertEquals(listOf("2026-11-19", "2026-11-20"), back.days.map { it.date })
-        assertEquals(true, back.days[0].mended)
-        assertEquals("HEALTH_CONNECT", back.days[0].source)
-        assertEquals(9.2, back.days[1].km, 0.0001)
+    fun csvListsEveryDayInOrder() {
+        val lines = BackupCodec.toCsv(sample.days).trim().lines()
+        assertEquals(BackupCodec.CSV_HEADER, lines[0])
+        assertEquals(sample.days.map { it.date }.sorted(), lines.drop(1).map { it.substringBefore(',') })
+        assertTrue(lines.last(), lines.last().startsWith("2026-11-20,12000,9.200,10000,"))
     }
 
     @Test
-    fun csvNeedsOnlyDateAndStepsAndSkipsBadRows() {
-        val r = BackupCodec.parseCsv("Date,Steps\n2026-01-01,5000\nnonsense\n2026-01-02,abc\n2026-01-03,7000\n", 8_000)
-        assertEquals(2, r.days.size)
-        assertEquals(2, r.skipped)
-        assertEquals(8_000, r.days[0].goal)
-        assertEquals("IMPORTED", r.days[0].source)
-        assertNull(r.days[0].mendedAt)
-    }
-
-    @Test
-    fun csvWithoutRequiredColumnsFails() {
+    fun aListOfStepsIsNoBackup() {
         try {
-            BackupCodec.parseCsv("a,b\n1,2\n", 10_000)
+            BackupCodec.decode("date,steps\n2026-01-01,5000\n")
             fail("accepted")
         } catch (e: IllegalArgumentException) {
-            // expected
+            assertEquals("Not a backup file", e.message)
         }
     }
 }

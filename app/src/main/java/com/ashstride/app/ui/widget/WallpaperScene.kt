@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.ui.components.Glow
@@ -41,6 +40,9 @@ class WallpaperLife {
         private set
     private var speed = 1f
 
+    /** How much of the hurry of a touch is left, 1 to 0. */
+    val hurry: Float get() = ((speed - EVEN) / (HURRY - EVEN)).coerceIn(0f, 1f)
+
     /** Something quick is going on, so every frame counts. */
     var busy = false
         private set
@@ -68,7 +70,7 @@ class WallpaperLife {
         filled = near(filled, goal, t / 0.45f)
         shift = near(shift, aside.coerceIn(-1f, 1f), t / 0.12f)
         ripples = ripples.map { Ripple(it.x, it.y, it.age + t) }.filter { it.age < RIPPLE_S }
-        busy = speed > 1.12f || filled != goal || shift != aside.coerceIn(-1f, 1f) || ripples.isNotEmpty()
+        busy = speed > EVEN || filled != goal || shift != aside.coerceIn(-1f, 1f) || ripples.isNotEmpty()
     }
 
     /** Where everything comes to rest, for those who have switched animations off. */
@@ -78,12 +80,12 @@ class WallpaperLife {
 
     private fun near(from: Float, to: Float, x: Float): Float = (from + (to - from) * (1f - exp(-x))).let { if (abs(it - to) < 0.0015f) to else it }
 
-    private companion object { const val HURRY = 3.4f }
+    private companion object { const val HURRY = 3.4f; const val EVEN = 1.12f }
 }
 
-private const val RIPPLE_S = 1.3f
+internal const val RIPPLE_S = 1.3f
 
-private fun lot(i: Int, salt: Int): Float { val v = sin(i * 91.7f + salt * 47.3f) * 24634.63f; return v - floor(v) }
+internal fun lot(i: Int, salt: Int): Float { val v = sin(i * 91.7f + salt * 47.3f) * 24634.63f; return v - floor(v) }
 
 /**
  * The star and the ring of today's steps on the whole screen, with the middle at [place], [seconds] into its life. [filled] is how far the
@@ -111,18 +113,12 @@ fun DrawScope.drawWallpaper(
         if (star != null && ring != null) drawWidgetStar(star, ring, facts, seconds, filled) else drawWidgetStarPlain(facts, filled)
     }
     drawOrbits(facts.flame.star, seconds, middle, w, front = true)
-    for (r in ripples) {
-        val x = (r.age / RIPPLE_S).coerceIn(0f, 1f)
-        val fade = (1f - x) * (1f - x)
-        val at = Offset(r.x, r.y)
-        val far = size.width * 0.55f * (1f - (1f - x) * (1f - x))
-        drawCircle(Glow.radial(listOf(tones.light.copy(alpha = 0.30f * fade), Color.Transparent), at, far), far, at)
-        drawCircle(tones.light.copy(alpha = 0.70f * fade), far, at, style = Stroke((2.4f * (1f - 0.6f * x)).dp.toPx()))
-    }
+    drawRipples(ripples, facts.flame.star, size.width * 0.55f)
 }
 
 /** Sparks on their way round the star, each on a path of its own: the closer, the faster. The half behind the star is drawn before it. */
-private fun DrawScope.drawOrbits(star: Int, seconds: Float, middle: Offset, w: Float, front: Boolean) {
+internal fun DrawScope.drawOrbits(star: Int, seconds: Float, middle: Offset, w: Float, front: Boolean, bright: Float = 1f) {
+    if (bright <= 0f) return
     val (flat, lean) = ringPlane(star)
     val tones = starPalette(star)
     val c = cos(lean)
@@ -138,7 +134,7 @@ private fun DrawScope.drawOrbits(star: Int, seconds: Float, middle: Offset, w: F
             return Offset(middle.x + x * c - y * s, middle.y + x * s + y * c)
         }
         // It comes out from behind the star and goes back there without a jump, and those that are nearer to us are brighter.
-        val light = (0.45f + 0.45f * lot(i, 9)) * (0.60f + 0.40f * sin(from))
+        val light = bright * (0.45f + 0.45f * lot(i, 9)) * (0.60f + 0.40f * sin(from))
         val color = if (i % 3 == 0) Color.White else tones.light
         val thick = (0.9f + 0.9f * lot(i, 10)).dp.toPx()
         for (k in 0 until TAIL) drawLine(color.copy(alpha = light * 0.55f * (1f - k / TAIL.toFloat())), at(from - k * 0.05f), at(from - (k + 1) * 0.05f), thick * (1f - 0.7f * k / TAIL), StrokeCap.Round)

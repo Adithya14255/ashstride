@@ -2,6 +2,8 @@ package com.ashstride.app.sync
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.records.DistanceRecord
@@ -17,9 +19,6 @@ import androidx.room.withTransaction
 import com.ashstride.app.data.db.AshDatabase
 import com.ashstride.app.data.db.StepBucket
 import com.ashstride.app.domain.ChallengeGenerator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -27,6 +26,9 @@ import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 private const val SOURCE_LOOKBACK_DAYS = 14L
 
@@ -64,11 +66,17 @@ class HealthSync(
 
     private val syncLock = kotlinx.coroutines.sync.Mutex()
 
-    /** Only one sync runs at a time (app, 15-minute job and 30-minute job may all ask). */
-    suspend fun sync(background: Boolean = false): SyncResult =
-        syncLock.withLock { syncInner(background) }
+    /** Today's steps as they stood in Health Connect before the last whole reading. */
+    private var lastSeen: Pair<LocalDate, Long>? = null
 
-    private suspend fun syncInner(background: Boolean): SyncResult = withContext(Dispatchers.IO) {
+    /**
+     * Only one sync runs at a time (the app, the service and the two jobs may all ask). With [onlyNews] it first looks at today's sum
+     * alone, and goes no further when that is what it was: this is asked every minute.
+     */
+    suspend fun sync(background: Boolean = false, onlyNews: Boolean = false): SyncResult =
+        syncLock.withLock { syncInner(background, onlyNews) }
+
+    private suspend fun syncInner(background: Boolean, onlyNews: Boolean): SyncResult = withContext(Dispatchers.IO) {
         try {
             db.withTransaction { ConfirmedDays.apply(db.dayDao()) }
             if (prefs.primarySource() == SourceRules.RECORDER) return@withContext syncRecorder()
@@ -81,10 +89,13 @@ class HealthSync(
             val client = health.open(context)
             val granted = client.permissionController.getGrantedPermissions()
             if (!granted.containsAll(HealthPermissions.required)) return@withContext SyncResult.NeedsPermission
-            if (background && HealthPermissions.READ_BACKGROUND !in granted) return@withContext SyncResult.Skipped
-
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
+            val seen = if (background) today to stepsInSight(client, today) else null
+            // Without leave to read in the background, some phones still let the app read while its notification is up, and others answer
+            // as if nobody had walked. Only what can be seen may be taken for the truth.
+            if (seen != null && HealthPermissions.READ_BACKGROUND !in granted && seen.second <= 0L) return@withContext SyncResult.Skipped
+            if (onlyNews && seen != null && seen.second > 0L && seen == lastSeen) return@withContext SyncResult.Skipped
             // Read before the source itself: a source picked while this sync runs is then left for the next one.
             val replace = prefs.replaceDays()
             // Only the primary source counts: other apps writing the same walk are ignored, not added.
@@ -158,6 +169,7 @@ class HealthSync(
 
             val now = System.currentTimeMillis()
             prefs.saveSync(newToken, today.toString(), now)
+            lastSeen = seen
             SyncResult.Synced(daysChecked = days.size, daysWritten = written, atEpochMs = now, noSource = origins.isEmpty())
         } catch (e: Exception) {
             SyncResult.Failed(e.message ?: e.javaClass.simpleName)
@@ -341,6 +353,45 @@ class HealthSync(
             if (net > 0) rows.add(StepBucket(start, net))
         }
         return rows
+    }
+
+    /** Today's sum of the source that counts, or 0 when it cannot be seen just now. */
+    private suspend fun stepsInSight(client: HealthConnectClient, today: LocalDate): Long = try {
+        val source = prefs.primarySource() ?: prefs.autoSource()?.let(SourceRules::family)
+        if (source == null) 0L
+        else client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                timeRangeSlicer = Period.ofDays(1),
+                dataOriginFilter = originsOf(source),
+            ),
+        ).sumOf { it.result[StepsRecord.COUNT_TOTAL] ?: 0L }
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        0L
+    }
+
+    /**
+     * Whether the steps may be read while the app is closed. Null when there is nothing to allow: the phone counts by itself, has no such
+     * question, or the steps may not be read at all yet.
+     */
+    @OptIn(ExperimentalFeatureAvailabilityApi::class)
+    suspend fun readsWhenClosed(): Boolean? = withContext(Dispatchers.IO) {
+        try {
+            if (prefs.primarySource() == SourceRules.RECORDER || health.status(context) != HealthConnectClient.SDK_AVAILABLE) return@withContext null
+            val client = health.open(context)
+            val granted = client.permissionController.getGrantedPermissions()
+            when {
+                HealthPermissions.READ_BACKGROUND in granted -> true
+                !granted.containsAll(HealthPermissions.required) -> null
+                client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) != HealthConnectFeatures.FEATURE_STATUS_AVAILABLE -> null
+                else -> false
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
     }
 
     /**

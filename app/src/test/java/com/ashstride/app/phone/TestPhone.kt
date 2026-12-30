@@ -2,6 +2,8 @@ package com.ashstride.app.phone
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.StepsRecord
@@ -43,9 +45,16 @@ class TestApp : AshstrideApp(), Configuration.Provider {
 data class Walk(val by: String, val from: Instant, val steps: Long)
 
 /** A Health Connect that adds up what it is given, for the sources it is asked for, as the real one does. */
+@OptIn(ExperimentalFeatureAvailabilityApi::class)
 class FakeHealth : HealthDoor {
     var status = HealthConnectClient.SDK_AVAILABLE
     var granted: Set<String> = HealthPermissions.all
+
+    /** As some phones do without the leave to read in the background: no refusal, but nothing to see either. */
+    var blind = false
+
+    /** Every question for data there was. */
+    val asked = java.util.Collections.synchronizedList(ArrayList<String>())
     val walks = ArrayList<Walk>()
     val zone: ZoneId = ZoneId.systemDefault()
 
@@ -58,7 +67,9 @@ class FakeHealth : HealthDoor {
     override fun status(context: Context): Int = status
 
     override fun open(context: Context): HealthConnectClient = proxy { name, args ->
+        asked += name
         when (name) {
+            "getFeatures" -> proxy<HealthConnectFeatures> { _, _ -> HealthConnectFeatures.FEATURE_STATUS_AVAILABLE }
             "getPermissionController" -> proxy<PermissionController> { _, _ -> granted }
             "getChangesToken" -> "token"
             "getChanges" -> new("response.ChangesResponse", emptyList<Any>(), "token", false, false)
@@ -87,7 +98,7 @@ class FakeHealth : HealthDoor {
         }
     }
 
-    private fun within(from: Instant, to: Instant, by: Collection<String>) = walks.filter { it.from >= from && it.from < to && (by.isEmpty() || it.by in by) }
+    private fun within(from: Instant, to: Instant, by: Collection<String>) = if (blind) emptyList() else walks.filter { it.from >= from && it.from < to && (by.isEmpty() || it.by in by) }
     private fun days(a: Instant, b: Instant): List<LocalDate> = generateSequence(a.atZone(zone).toLocalDate()) { it.plusDays(1) }.takeWhile { it.atStartOfDay(zone).toInstant() < b }.toList()
     private fun total(steps: Long) = new("aggregate.AggregationResult", mapOf(StepsRecord.COUNT_TOTAL.metricKey() to steps), emptyMap<String, Double>(), emptySet<Any>())
 

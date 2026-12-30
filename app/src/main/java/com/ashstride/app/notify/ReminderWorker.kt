@@ -19,6 +19,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             app.healthSync.sync(background = true)
             NotificationEngine.run(app)
             Widgets.refresh(app)
+            TodayNote.begin(app, fromAfar = true)
         } catch (e: Exception) {
             return Result.retry()
         }

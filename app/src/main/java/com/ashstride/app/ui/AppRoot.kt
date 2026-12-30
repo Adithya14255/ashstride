@@ -37,6 +37,8 @@ import com.ashstride.app.AshstrideApp
 import com.ashstride.app.notify.TodayNote
 import com.ashstride.app.ui.badges.BadgesScreen
 import com.ashstride.app.ui.celebrate.CelebrationOverlay
+import com.ashstride.app.ui.components.AshDialog
+import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.FullScreenHost
 import com.ashstride.app.ui.components.FullScreenLayer
 import com.ashstride.app.ui.components.FullScreenLayers
@@ -44,12 +46,14 @@ import com.ashstride.app.ui.components.GoalDialog
 import com.ashstride.app.ui.components.LocalFullScreenLayers
 import com.ashstride.app.ui.components.MeteorSky
 import com.ashstride.app.ui.components.NavGlyph
+import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.guide.GuideDoor
 import com.ashstride.app.ui.guide.GuidePage
 import com.ashstride.app.ui.guide.GuideScreen
 import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.ui.guide.LocalGuide
+import com.ashstride.app.ui.health.rememberReadingWhenClosed
 import com.ashstride.app.ui.home.HomeScreen
 import com.ashstride.app.ui.journey.JourneyScreen
 import com.ashstride.app.ui.journey.OpenPlace
@@ -173,7 +177,9 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
         }
     }
 
-    AskForNotes(app, ready = !quiet && met == true && !covered && !showGoal)
+    val calm = !quiet && met == true && !covered && !showGoal
+    AskForNotes(app, ready = calm)
+    AskForReading(app, ready = calm)
 
     if (showGoal) {
         GoalDialog(
@@ -199,4 +205,36 @@ private fun AskForNotes(app: AshstrideApp, ready: Boolean) {
         app.model.uiPrefs.setAskedNotes()
         if (ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.open(app, Manifest.permission.POST_NOTIFICATIONS)
     }
+}
+
+/**
+ * The steps in the notifications, on the widgets and on the wallpaper stay as they were while the app is closed, unless Health Connect lets it
+ * read then as well. This is said once, on a later visit than the question about notifications; the page of the notification offers it again.
+ */
+@Composable
+private fun AskForReading(app: AshstrideApp, ready: Boolean) {
+    val scope = rememberSafeScope()
+    var show by remember { mutableStateOf(false) }
+    val prefs = app.model.uiPrefs
+    // Known from the start: a question that is answered during this visit is not followed by the next one.
+    var may by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { may = (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || prefs.askedNotes()) && !prefs.askedReading() }
+    LaunchedEffect(ready, may) {
+        if (!ready || !may) return@LaunchedEffect
+        delay(1_500)
+        if (app.healthSync.readsWhenClosed() == false) show = true
+    }
+    val ask = rememberReadingWhenClosed(app) { }
+    fun done() {
+        show = false
+        may = false
+        scope.launch { prefs.setAskedReading() }
+    }
+    if (show) AshDialog(
+        onDismissRequest = ::done,
+        title = "Steps up to date, always",
+        text = { SkyBody("Astride may only read your steps while it is open. Allow it in the background, and your notification, widgets and wallpaper follow every step by themselves.") },
+        confirmButton = { DialogButton("Allow", onClick = { done(); ask() }) },
+        dismissButton = { DialogButton("Not now", onClick = ::done, quiet = true) },
+    )
 }

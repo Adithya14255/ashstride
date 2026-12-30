@@ -129,7 +129,6 @@ fun FlameGallery(s: ProgressSnapshot, chosen: Int, chosenPure: Boolean, onPick: 
     if (picked != null) {
         FlameShowcase(
             if (picked.star == wearing) picked.info.copy(pure = wearingPure) else picked.info,
-            onOpenTierMap = { showcase = null },
             onDismiss = { showcase = null },
             onUse = { star, pure -> onPick(star, pure); showcase = null },
             wearing = wearing to wearingPure,

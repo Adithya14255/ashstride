@@ -15,7 +15,6 @@ import com.ashstride.app.domain.BackupDay
 import com.ashstride.app.domain.BackupMend
 import com.ashstride.app.domain.BackupWeek
 import com.ashstride.app.domain.BackupXp
-import com.ashstride.app.domain.CsvResult
 import com.ashstride.app.sync.SyncPrefs
 import java.io.File
 
@@ -71,12 +70,5 @@ class BackupRepository(private val app: AshstrideApp) {
         }
         syncPrefs.setGoal(b.goal)
         return b.days.size
-    }
-
-    /** Merges step rows from a CSV: rows with a date already stored replace that day. Returns days written. */
-    suspend fun importCsv(r: CsvResult): Int {
-        safetyCopy()
-        db.dayDao().upsertAll(r.days.map { DayEntry(it.date, it.steps, it.km, it.source, it.goal, it.mended, it.mendedAt) })
-        return r.days.size
     }
 }

@@ -106,9 +106,9 @@ private fun WatchHoleSpeed(detail: Float) {
     }
 }
 
-/** The star drawn by [shader]. */
+/** The star drawn by [shader], [ahead] seconds before its time. */
 @Composable
-fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifier) {
+fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifier, ahead: State<Float>? = null) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val side = minOf(maxWidth, maxHeight)
         val time = rememberShaderTime(everyFrame = side >= 160.dp)
@@ -124,7 +124,7 @@ fun ShaderStar(shader: ShaderPaint, info: FlameInfo, modifier: Modifier = Modifi
                     if (scale < 1f) compositingStrategy = CompositingStrategy.Offscreen
                 },
         ) {
-            drawShaderStar(shader, info, time.value)
+            drawShaderStar(shader, info, time.value + (ahead?.value ?: 0f))
         }
     }
 }
@@ -167,11 +167,11 @@ class RingShaders private constructor(internal val ring: ShaderPaint, internal v
  * [fraction] is today's steps over the goal and [goalFlash] runs 0 to 1 once when the goal is met.
  */
 @Composable
-fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, time: State<Float>, modifier: Modifier = Modifier) {
+fun ShaderRing(shaders: RingShaders, star: Int, fraction: Float, goalFlash: Float, front: Boolean, time: State<Float>, modifier: Modifier = Modifier, ahead: State<Float>? = null) {
     // Wider than the box it stands in, right to the edges of the screen, so its glow is never cut off.
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.requiredSize(maxWidth + Ui.ScreenPad * 2, maxHeight)) {
-            drawShaderRing(shaders, star, fraction, goalFlash, front, time.value, minOf(size.width / 2f - 30.dp.toPx(), 176.dp.toPx()))
+            drawShaderRing(shaders, star, fraction, goalFlash, front, time.value + (ahead?.value ?: 0f), minOf(size.width / 2f - 30.dp.toPx(), 176.dp.toPx()))
         }
     }
 }

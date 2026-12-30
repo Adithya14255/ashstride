@@ -1,7 +1,5 @@
 package com.ashstride.app.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,8 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,9 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,8 +39,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -55,8 +49,12 @@ import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.widget.drawOrbits
+import com.ashstride.app.ui.widget.drawSurge
+import com.ashstride.app.ui.widget.drawSurgeLight
+import com.ashstride.app.ui.widget.rememberStarTouch
+import com.ashstride.app.ui.widget.touches
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
@@ -64,14 +62,13 @@ private const val TAU = 6.2831855f
 private class Mote(val x: Float, val cycles: Int, val offset: Float, val size: Float, val sway: Float)
 
 /**
- * Full-screen showcase of one star: a slow drift of dust, rings of light spreading from it, and a burst when it is tapped.
+ * Full-screen showcase of one star: a slow drift of dust, sparks on their way round it, and a surge of light when it is touched.
  * Tinted by the star's own palette. [onUse] (gallery only) wears the star as your indicator; [inUse] says whether it
  * already is. On the last tier the five black hole forms are listed under the star.
  */
 @Composable
 fun FlameShowcase(
     info: FlameInfo,
-    onOpenTierMap: () -> Unit,
     onDismiss: () -> Unit,
     onUse: ((star: Int, pure: Boolean) -> Unit)? = null,
     /** The star and form the player wears now (gallery only). */
@@ -99,18 +96,13 @@ fun FlameShowcase(
 
     val inf = rememberInfiniteTransition(label = "showcase")
     val t by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "t")
-    var burstCount by remember { mutableIntStateOf(0) }
-    val burst = remember { Animatable(1f) }
+    val touch = rememberStarTouch()
+    val time = rememberShaderTime()
+    var middle by remember { mutableStateOf(Offset.Zero) }
     fun form(pure: Boolean) {
-        if (pure != shownPure) burstCount += 1
+        if (pure != shownPure) touch.touch(middle)
         shownPure = pure
         if (worn && (pureOwned || !pure)) onForm?.invoke(pure)
-    }
-    LaunchedEffect(burstCount) {
-        if (burstCount > 0) {
-            burst.snapTo(0f)
-            burst.animateTo(1f, tween(1200, easing = FastOutSlowInEasing))
-        }
     }
     val motes = remember {
         List(44) { i ->
@@ -136,35 +128,12 @@ fun FlameShowcase(
                     Glow.radial(listOf(tint.copy(alpha = 0.26f), Color.Transparent), Offset(cx, cy), md * 0.8f),
                     radius = md * 0.8f, center = Offset(cx, cy),
                 )
-                for (k in 0 until 3) {
-                    val ph = (t * 3f + k / 3f) % 1f
-                    drawCircle(
-                        color = pal.rim.copy(alpha = (1f - ph) * 0.30f),
-                        radius = md * 0.14f + ph * md * 0.62f,
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.5.dp.toPx()),
-                    )
-                }
                 for (m in motes) {
                     val p = (t * m.cycles + m.offset) % 1f
                     val x = cx + m.x * size.width + sin(p * TAU * 2f) * m.sway.dp.toPx()
                     val y = size.height * 0.86f - p * size.height * 0.80f
                     val a = sin(p * PI.toFloat()).coerceIn(0f, 1f)
                     drawCircle(lerp(tint, pal.hot, 0.5f).copy(alpha = a * 0.75f), m.size.dp.toPx(), Offset(x, y))
-                }
-                val b = burst.value
-                if (burstCount > 0 && b < 1f) {
-                    val fade = 1f - b
-                    drawCircle(pal.hot.copy(alpha = fade * 0.5f), md * 0.10f + b * md * 0.55f, Offset(cx, cy), style = Stroke(3.dp.toPx()))
-                    for (i in 0 until 36) {
-                        val a = Math.toRadians(i * 10.0 + (i % 3) * 4.0)
-                        val d = md * (0.12f + b * (0.30f + 0.35f * ((i * 5) % 7) / 6f))
-                        drawCircle(
-                            color = (if (i % 2 == 0) pal.hot else tint).copy(alpha = fade),
-                            radius = (if (i % 3 == 0) 4f else 2.5f).dp.toPx() * (1f - b * 0.5f),
-                            center = Offset(cx + d * cos(a).toFloat(), cy + d * sin(a).toFloat()),
-                        )
-                    }
                 }
             }
 
@@ -177,15 +146,21 @@ fun FlameShowcase(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
-                    FlameView(
-                        drawn,
-                        Modifier
-                            .fillMaxWidth(0.86f)
-                            .aspectRatio(1f)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { burstCount += 1 },
-                        halo = true,
-                    )
+                Box(
+                    Modifier.fillMaxWidth().height(320.dp).onSizeChanged { middle = Offset(it.width / 2f, it.height / 2f) }.touches(touch),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Sparks circle the star, faster after a touch, and then it flings some of its light out.
+                    val wide = 330.dp
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawSurgeLight(info.star, touch.age, center, wide.toPx())
+                        drawOrbits(info.star, time.value + touch.ahead.value, center, wide.toPx(), front = false, bright = 0.55f + 0.45f * touch.sparks)
+                    }
+                    FlameView(drawn, Modifier.fillMaxWidth(0.86f).aspectRatio(1f), halo = true, ahead = touch.ahead)
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawOrbits(info.star, time.value + touch.ahead.value, center, wide.toPx(), front = true, bright = 0.55f + 0.45f * touch.sparks)
+                        drawSurge(info.star, touch.age, center, wide.toPx())
+                    }
                 }
                 SmallLabel(flameTierLabel(info) + if (shownPure) " · ${Words.FLAWLESS}" else "", color = if (shownPure) Color.White else Ui.Gold, textAlign = TextAlign.Center)
                 Text(
@@ -256,11 +231,8 @@ fun FlameShowcase(
                     if (inUse) Text(if (shownPure) "This is your star, ${Words.FLAWLESS.lowercase()}" else "This is your star", style = MaterialTheme.typography.titleSmall, color = tint)
                     else AshButton(if (shownPure) "Wear the ${Words.FLAWLESS.lowercase()} form" else "Wear this star", onClick = { onUse(info.star, shownPure) }, color = tint)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AshGhostButton("Star gallery", onOpenTierMap)
-                    AshGhostButton("Close", onDismiss)
-                }
-                Text("Tap the star for a burst of light", style = MaterialTheme.typography.bodySmall, color = pal.light)
+                AshGhostButton("Back to all stars", onDismiss)
+                Text("Touch the star", style = MaterialTheme.typography.bodySmall, color = pal.light)
                 Spacer(Modifier.height(24.dp))
             }
         }

@@ -53,8 +53,12 @@ class WidgetPlan(w: Float, h: Float, dp: Float) {
     }
 }
 
-/** Today's star with the steps ring round it, exactly as on the Home page, as it looks after [seconds]; [filled] is how far the ring has come. */
-fun DrawScope.drawWidgetStar(shader: ShaderPaint, ring: RingShaders, f: WidgetFacts, seconds: Float = 7f, filled: Float = f.fraction) {
+/**
+ * Today's star with the steps ring round it, exactly as on the Home page, as it looks after [seconds]; [filled] is how far the ring has
+ * come. Without a [ring] there is only the star, as large as fits.
+ */
+fun DrawScope.drawWidgetStar(shader: ShaderPaint, ring: RingShaders?, f: WidgetFacts, seconds: Float = 7f, filled: Float = f.fraction) {
+    if (ring == null) { drawShaderStar(shader, f.flame, seconds); return }
     val u = minOf(size.width / 330f, size.height / 236f)
     val star = f.flame.star
     val side = u * (if (star == FlameEngine.STAR_COUNT - 1) 300f else 244f)
@@ -65,13 +69,13 @@ fun DrawScope.drawWidgetStar(shader: ShaderPaint, ring: RingShaders, f: WidgetFa
 }
 
 /** The same for phones that cannot run the star programs: the drawn star inside a plain ring. */
-fun DrawScope.drawWidgetStarPlain(f: WidgetFacts, filled: Float = f.fraction) {
+fun DrawScope.drawWidgetStarPlain(f: WidgetFacts, filled: Float = f.fraction, ringed: Boolean = true) {
     val side = size.minDimension * 0.92f
     val w = side * 0.028f
     inset((size.width - side) / 2f, (size.height - side) / 2f) {
-        drawArc(Color.White.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(w * 0.6f))
-        drawArc(starPalette(f.flame.star).light, -90f, 360f * filled.coerceAtMost(1f), false, style = Stroke(w, cap = StrokeCap.Round))
-        inset(side * 0.14f) { drawStar(f.flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false) }
+        if (ringed) drawArc(Color.White.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(w * 0.6f))
+        if (ringed) drawArc(starPalette(f.flame.star).light, -90f, 360f * filled.coerceAtMost(1f), false, style = Stroke(w, cap = StrokeCap.Round))
+        inset(if (ringed) side * 0.14f else 0f) { drawStar(f.flame, 0.5f, 0.4f, 0.8f, 0.3f, 0.2f, false) }
     }
 }
 
@@ -104,6 +108,15 @@ fun DrawScope.drawWidgetFace(f: WidgetFacts, display: Typeface?, label: Typeface
         text(Fmt.n(f.steps), x, y, plan.number, Sky.Bright, display, 0, Paint.Align.CENTER, size.width * 0.86f)
         text("$goal  \u00B7  $days", x, y + plan.number * 0.66f, (plan.number * 0.42f).coerceIn(10.dp.toPx(), 15.dp.toPx()), Sky.Silver, label, 400, Paint.Align.CENTER, size.width * 0.86f)
     }
+}
+
+/** How wide [s] will be when [text] sets it. */
+internal fun wide(s: String, px: Float, face: Typeface?, weight: Int): Float {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.typeface = face
+    if (weight > 0) p.weigh(weight)
+    p.textSize = px
+    return p.measureText(s)
 }
 
 internal fun DrawScope.text(s: String, x: Float, y: Float, px: Float, color: Color, face: Typeface?, weight: Int, align: Paint.Align, room: Float) = drawIntoCanvas { c ->

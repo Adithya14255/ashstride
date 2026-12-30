@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -52,10 +52,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -78,7 +81,6 @@ import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.Figure
 import com.ashstride.app.ui.components.FigureLine
 import com.ashstride.app.ui.components.FigureRow
-import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.RingShaders
@@ -87,12 +89,16 @@ import com.ashstride.app.ui.components.RisingNumber
 import com.ashstride.app.ui.components.ShaderRing
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SkyHair
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.diskOpenness
+import com.ashstride.app.ui.components.flameName
 import com.ashstride.app.ui.components.flameStyle
 import com.ashstride.app.ui.components.glintPath
 import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.components.ringPlane
 import com.ashstride.app.ui.components.rippleStrength
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.components.starRadius
 import com.ashstride.app.ui.guide.GuideStars
 import com.ashstride.app.ui.health.SyncLine
@@ -100,6 +106,10 @@ import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.widget.drawOrbits
+import com.ashstride.app.ui.widget.drawRipples
+import com.ashstride.app.ui.widget.rememberStarTouch
+import com.ashstride.app.ui.widget.touches
 import com.ashstride.app.ui.world.WorldOrb
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -119,7 +129,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onNavigate: (Tab) -> Unit, onOpenTierMap: (Int) -> Unit, onOpen: (SubScreen) -> Unit) {
     val model = app.model
-    var showFlame by remember { mutableStateOf(false) }
     val ledger by model.ledger.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val scope = rememberSafeScope()
@@ -163,6 +172,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 Text(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()).format(today), style = MaterialTheme.typography.headlineSmall, color = Ui.Text)
                 SyncLine(app, syncedAt, nowMs)
                 }
+                (chosenFlame ?: snap?.flame)?.let { StarsLink(it.star) { onOpenTierMap(0) } }
                 GuideStars { onOpen(SubScreen.GUIDE) }
                 world?.let { WorldOrb(it, calls = it.calls || it.giftReady(today, nowMs), onClick = { onOpen(SubScreen.WORLD) }) }
             }
@@ -177,7 +187,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                 val shownSteps by animateIntAsState(if (curtain) 0 else steps, tween(1100, easing = FastOutSlowInEasing), label = "steps")
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    OrbitHero(worn, steps, todayGoal, heroHeight, onClick = { showFlame = true })
+                    OrbitHero(worn, steps, todayGoal, heroHeight)
                     Column(Modifier.counted(1), horizontalAlignment = Alignment.CenterHorizontally) {
                         RisingNumber(Fmt.n(shownSteps), if (todayGoal <= 0) 0f else steps / todayGoal.toFloat(), 60.sp)
                         Row(
@@ -224,18 +234,6 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
     }
 
     if (showComet && comet != null) CometDialog(gentleNow = meteor != null, onStart = { showComet = false; scope.launch { model.startShower() } }) { showComet = false }
-
-    val flameNow = snap
-    if (showFlame && flameNow != null) {
-        FlameShowcase(
-            info = chosenFlame ?: flameNow.flame,
-            onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
-            onDismiss = { showFlame = false },
-            bestPure = flameNow.streak.bestPure,
-            onForm = { pure -> scope.launch { model.wearForm(pure) } },
-            mended = flameNow.streak.runHasMend,
-        )
-    }
 }
 
 /** The violet light of a meteor shower. */
@@ -290,6 +288,31 @@ private fun CometDialog(gentleNow: Boolean, onStart: () -> Unit, onDismiss: () -
     confirmButton = { DialogButton("Start now", onClick = onStart) },
     dismissButton = { DialogButton("Later", onClick = onDismiss, quiet = true) },
 )
+
+/** The way to all the stars: yours in small, with its ring. */
+@Composable
+private fun StarsLink(star: Int, onClick: () -> Unit) {
+    val tones = starPalette(star)
+    Column(
+        Modifier.clip(RoundedCornerShape(Ui.RadiusSmall)).clickable(role = Role.Button, onClickLabel = "Open the star gallery", onClick = onClick).padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.size(46.dp)) {
+            val r = 7.5.dp.toPx()
+            val (flat, lean) = ringPlane(star)
+            val hole = star >= FlameEngine.FIRST_FORM
+            val ring = Size(38.dp.toPx(), 38.dp.toPx() * flat)
+            val corner = Offset(center.x - ring.width / 2f, center.y - ring.height / 2f)
+            fun half(from: Float) = rotate(Math.toDegrees(lean.toDouble()).toFloat()) { drawArc(tones.light.copy(alpha = 0.85f), from, 180f, false, corner, ring, style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round)) }
+            drawCircle(Glow.radial(listOf(tones.base.copy(alpha = 0.60f), Color.Transparent), center, r * 2.5f), r * 2.5f)
+            half(180f)
+            drawCircle(if (hole) Sky.Zenith else tones.light, r)
+            if (hole) drawCircle(tones.light, r, style = Stroke(1.8.dp.toPx())) else drawCircle(Glow.radial(listOf(Color.White, tones.light, tones.base), center - Offset(r * 0.25f, r * 0.25f), r * 1.3f), r)
+            half(0f)
+        }
+        SmallLabel("Stars\u00A0›", maxLines = 1)
+    }
+}
 
 /** A small pencil: this can be changed. */
 @Composable
@@ -497,38 +520,46 @@ private fun OrbitRings(fraction: Float, openness: Float, shadow: Float, front: B
 }
 
 @Composable
-private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, height: Dp, onClick: () -> Unit) {
+private fun OrbitHero(info: FlameInfo, steps: Int, goal: Int, height: Dp) {
     val target = if (goal <= 0) 0f else (steps.toFloat() / goal.toFloat()).coerceIn(0f, 10f)
     val fraction by animateFloatAsState(target, tween(1100, easing = FastOutSlowInEasing), label = "orbit")
     val phase by rememberInfiniteTransition(label = "moons").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "moons")
     val star = flameStyle(info).star
     // TON 618 has room to spread: the hero is wider than the star's usual box, so the king is drawn larger here.
     val starSize = if (rippleStrength(star) > 0f) TON_HERO_SIZE else 224.dp
+    val touch = rememberStarTouch()
     val shaders = remember { RingShaders.compile() }
     if (shaders != null) {
-        ShaderHero(shaders, info, fraction, height, onClick)
+        ShaderHero(shaders, info, fraction, height)
         return
     }
     Box(
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Look at the star", onClick = onClick),
+            .semantics { contentDescription = "Your star, ${flameName(info)}" }
+            .touches(touch),
         contentAlignment = Alignment.Center,
     ) {
+        Canvas(Modifier.fillMaxSize()) { drawOrbits(info.star, touch.seconds, center, SPARKS.toPx(), front = false, bright = touch.sparks) }
         val openness = diskOpenness(star)
         // The waveform is sized from the black hole's own shadow, so it fits at any size.
         val shadow = rippleStrength(star) * starRadius(star, FlameEngine.heatFor(info.total, star), with(LocalDensity.current) { starSize.toPx() } / 2f)
         OrbitRings(fraction, openness, shadow, front = false, modifier = Modifier.fillMaxSize(), phase = phase)
-        FlameView(info, Modifier.requiredSize(starSize), halo = true)
+        FlameView(info, Modifier.requiredSize(starSize), halo = true, ahead = touch.ahead)
         OrbitRings(fraction, openness, shadow, front = true, modifier = Modifier.fillMaxSize(), phase = phase)
+        Canvas(Modifier.fillMaxSize()) {
+            drawOrbits(info.star, touch.seconds, center, SPARKS.toPx(), front = true, bright = touch.sparks)
+            drawRipples(touch.ripples, info.star, this.size.width * 0.62f)
+        }
     }
 }
 
 /** The star inside its ring, both drawn by shaders. */
 @Composable
-private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, height: Dp, onClick: () -> Unit) {
+private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, height: Dp) {
     val time = rememberShaderTime()
+    val touch = rememberStarTouch()
     // A flash of light runs once round the ring at the moment the goal is met, and never on a day that opens already met.
     val flash = remember { Animatable(1f) }
     val met = fraction >= 1f
@@ -545,12 +576,18 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, h
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = "Look at the star", onClick = onClick),
+            .semantics { contentDescription = "Your star, ${flameName(info)}" }
+            .touches(touch),
         contentAlignment = Alignment.Center,
     ) {
-        ShaderRing(shaders, info.star, fraction, flash.value, front = false, time = time, modifier = Modifier.fillMaxSize())
-        FlameView(info, Modifier.requiredSize(size), halo = true)
-        ShaderRing(shaders, info.star, fraction, flash.value, front = true, time = time, modifier = Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()) { drawOrbits(info.star, touch.seconds, center, SPARKS.toPx(), front = false, bright = touch.sparks) }
+        ShaderRing(shaders, info.star, fraction, flash.value, front = false, time = time, modifier = Modifier.fillMaxSize(), ahead = touch.ahead)
+        FlameView(info, Modifier.requiredSize(size), halo = true, ahead = touch.ahead)
+        ShaderRing(shaders, info.star, fraction, flash.value, front = true, time = time, modifier = Modifier.fillMaxSize(), ahead = touch.ahead)
+        Canvas(Modifier.fillMaxSize()) {
+            drawOrbits(info.star, touch.seconds, center, SPARKS.toPx(), front = true, bright = touch.sparks)
+            drawRipples(touch.ripples, info.star, this.size.width * 0.62f)
+        }
     }
 }
 
@@ -562,3 +599,6 @@ private val HERO_LEAST = 290.dp
 private val HERO_BESIDE_COMET = 236.dp
 
 private val TON_HERO_SIZE = 300.dp
+
+/** How wide the star with the sparks round it is, as on the wallpaper. */
+private val SPARKS = 330.dp

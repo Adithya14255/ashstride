@@ -152,4 +152,55 @@ class StepSourcesTest {
         assertEquals(SyncResult.NeedsStepPermission, app.healthSync.sync())
         assertFalse(app.healthSync.recorder.allowed())
     }
+
+    private fun closed(onlyNews: Boolean = false): SyncResult = runBlocking { app.healthSync.sync(background = true, onlyNews = onlyNews) }
+
+    @Test fun `without leave to read in the background nothing that is stored is touched when nothing can be seen`() {
+        for (d in 0L..5L) app.health.walk(onePlus, today.minusDays(d), 6_000 + d)
+        sync()
+        app.health.granted = HealthPermissions.required
+        app.health.blind = true
+        val source = runBlocking { prefs.autoSource() }
+        nextDay()
+        assertEquals(SyncResult.Skipped, closed())
+        assertEquals(source, runBlocking { prefs.autoSource() })
+        for (d in 0L..5L) assertEquals((6_000 + d).toInt(), steps(today.minusDays(d)))
+    }
+
+    @Test fun `without that leave the steps are read all the same where the phone shows them`() {
+        for (d in 0L..5L) app.health.walk(onePlus, today.minusDays(d), 6_000)
+        sync()
+        app.health.granted = HealthPermissions.required
+        app.health.walk(onePlus, today, 500)
+        assertTrue(closed() is SyncResult.Synced)
+        assertEquals(6_500, steps(today))
+    }
+
+    @Test fun `the look of every minute reads no more than one sum while nobody walks`() {
+        for (d in 0L..5L) app.health.walk(onePlus, today.minusDays(d), 6_000)
+        sync()
+        assertTrue(closed(onlyNews = true) is SyncResult.Synced)
+        app.health.asked.clear()
+        for (i in 0 until 5) assertEquals(SyncResult.Skipped, closed(onlyNews = true))
+        assertEquals(5, app.health.asked.count { it == "aggregateGroupByPeriod" })
+        assertFalse(app.health.asked.toString(), app.health.asked.any { it == "getChanges" || it == "readRecords" || it == "aggregateGroupByDuration" })
+        app.health.walk(onePlus, today, 40)
+        assertTrue(closed(onlyNews = true) is SyncResult.Synced)
+        assertEquals(6_040, steps(today))
+    }
+
+    @Test fun `it is known whether the steps may be read while the app is closed`() = runBlocking {
+        assertEquals(true, app.healthSync.readsWhenClosed())
+        app.health.granted = HealthPermissions.required
+        assertEquals(false, app.healthSync.readsWhenClosed())
+        // Nothing may be read at all: that comes first.
+        app.health.granted = emptySet()
+        assertEquals(null, app.healthSync.readsWhenClosed())
+        app.health.granted = HealthPermissions.required
+        app.health.status = HealthConnectClient.SDK_UNAVAILABLE
+        assertEquals(null, app.healthSync.readsWhenClosed())
+        app.health.status = HealthConnectClient.SDK_AVAILABLE
+        prefs.setPrimarySource(SourceRules.RECORDER)
+        assertEquals(null, app.healthSync.readsWhenClosed())
+    }
 }

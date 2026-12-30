@@ -126,7 +126,7 @@ enum class GuideTopic(
         GuideFact("Six sizes", "It begins as a ${WorldTier.DUST.title} and can become a ${WorldTier.UNIVERSE.title} and more. Each size looks different and holds more."),
         GuideFact("Layer by layer", "Every size has ${WorldRules.LAYERS} layers. Each costs some dust, and you add them one at a time."),
         GuideFact("Breaking through", "When all ${WorldRules.LAYERS} are full, your world breaks through to the next size. For that you also need a certain level, so your world grows up together with you."),
-        GuideFact("Find it", "Tap Your world at the top of Home. A golden point beside it says that something waits there."),
+        GuideFact("Find it", "Tap World at the top of Home. A golden point beside it says that something waits there."),
     ) }),
     BEASTS("beasts", "Beasts", "Who will walk beside you?", Color(0xFFEDE9FF), 0.83f, 0.92f, "world", { _ -> listOf(
         GuideFact("Twelve eggs", "Growing your world uncovers eggs, one for each animal of the night sky. Your steps keep an egg warm. When you have walked what it asks for, it hatches. The Dragon comes last."),

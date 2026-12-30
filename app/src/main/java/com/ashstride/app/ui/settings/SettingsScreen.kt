@@ -41,7 +41,7 @@ import com.ashstride.app.data.BackupRepository
 import com.ashstride.app.data.NotifyPrefs
 import com.ashstride.app.domain.BackupCodec
 import com.ashstride.app.domain.BackupData
-import com.ashstride.app.domain.CsvResult
+import com.ashstride.app.domain.NoteChoice
 import com.ashstride.app.domain.NotificationRules
 import com.ashstride.app.domain.NotifySettings
 import com.ashstride.app.notify.NotificationEngine
@@ -88,16 +88,17 @@ private fun tryStart(context: Context, intent: Intent) {
 fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberSafeScope()
-    val goal by app.model.goal.collectAsStateWithLifecycle()
     val np = remember { NotifyPrefs(app) }
     val repo = remember { BackupRepository(app) }
     val settings by np.settingsFlow.collectAsStateWithLifecycle(initialValue = NotifySettings())
+    val note by np.noteFlow.collectAsStateWithLifecycle(initialValue = NoteChoice())
     fun save(s: NotifySettings) { scope.launch { np.save(s) } }
 
     var showSources by remember { mutableStateOf(false) }
     var showCare by remember { mutableStateOf(false) }
     var widget by remember { mutableStateOf<HomeWidget?>(null) }
     var placing by rememberSaveable { mutableStateOf(false) }
+    var noting by rememberSaveable { mutableStateOf(false) }
     var sourceList by remember { mutableStateOf<List<StepSource>>(emptyList()) }
 
     var notifOk by remember { mutableStateOf(NotificationEngine.canPost(context)) }
@@ -128,15 +129,13 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
         }
     }
     var restoreJson by remember { mutableStateOf<BackupData?>(null) }
-    var importCsv by remember { mutableStateOf<CsvResult?>(null) }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) scope.launch {
             try {
                 val text = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
                 }
-                if (text.trimStart().startsWith("{")) restoreJson = BackupCodec.decode(text)
-                else importCsv = BackupCodec.parseCsv(text, goal)
+                restoreJson = BackupCodec.decode(text)
             } catch (e: Exception) {
                 say(context, e.message ?: "That file could not be read", long = true)
             }
@@ -177,14 +176,8 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
         }
 
         Section("Outside the app", note = "Everything here follows your star and today's steps.") {
-            ToggleRow("Steps in your notifications", "Always there and silent. Swipe it away and it comes back.", settings.todayEnabled && notifOk) { on ->
-                if (on && !notifOk) allowNotes()
-                scope.launch {
-                    np.save(settings.copy(todayEnabled = on))
-                    if (on) TodayNote.begin(app) else TodayNote.end(context)
-                }
-            }
             Column {
+                LinkRow("Steps notification", noteLine(settings.todayEnabled && notifOk, note)) { noting = true }
                 LinkRow("Live wallpaper", "Your star behind your apps. Its ring fills as you walk.") { placing = true }
                 for (w in HomeWidget.entries) LinkRow(w.title, w.line) { widget = w }
             }
@@ -204,8 +197,8 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
                     saveCsv.open(context, "ashstride-steps-" + LocalDate.now() + ".csv")
                 }
             }, modifier = Modifier.fillMaxWidth())
-            AshGhostButton("Restore or import a file", onClick = { openFile.open(context, arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth())
-            SkyBody("Restoring a backup replaces everything. Importing a CSV only adds or replaces the days it lists. Either way a safety copy is kept inside the app first.")
+            AshGhostButton("Restore a backup file", onClick = { openFile.open(context, arrayOf("*/*")) }, modifier = Modifier.fillMaxWidth())
+            SkyBody("Restoring a backup replaces everything. A safety copy is kept inside the app first.")
         }
 
         Section("Your steps") {
@@ -237,6 +230,7 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
     }
 
     widget?.let { WidgetDialog(it) { widget = null } }
+    if (noting) FullScreenLayer({ noting = false }) { NotePage(app) { noting = false } }
     if (placing) FullScreenLayer({ placing = false }) { WallpaperPage(app) { placing = false } }
     if (showCare) {
         val care = remember { PhoneCare.forPhone(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty()) }
@@ -349,33 +343,10 @@ fun SettingsScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () 
             dismissButton = { DialogButton("Cancel", onClick = { restoreJson = null }, quiet = true) },
         )
     }
-    val ic = importCsv
-    if (ic != null) {
-        AshDialog(
-            onDismissRequest = { importCsv = null },
-            title = "Import steps?",
-            text = {
-                Text(
-                    "${Fmt.n(ic.days.size)} days found" + (if (ic.skipped > 0) ", ${ic.skipped} unreadable rows skipped" else "") +
-                        ". Days already stored with the same date are replaced. A safety copy is saved first.",
-                )
-            },
-            confirmButton = {
-                DialogButton("Import", enabled = ic.days.isNotEmpty(), onClick = {
-                    importCsv = null
-                    scope.launch {
-                        val n = withContext(Dispatchers.IO) { repo.importCsv(ic) }
-                        say(context, "Imported $n days", long = true)
-                    }
-                })
-            },
-            dismissButton = { DialogButton("Cancel", onClick = { importCsv = null }, quiet = true) },
-        )
-    }
 }
 
 @Composable
-private fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = Sky.Silver)

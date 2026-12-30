@@ -3,6 +3,7 @@ package com.ashstride.app.ui.health
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.notify.TodayNote
 import com.ashstride.app.sync.HealthPermissions
 import com.ashstride.app.sync.PhoneRecorder
 import com.ashstride.app.sync.SyncResult
@@ -71,6 +74,28 @@ fun rememberPhoneCounting(app: AshstrideApp, onResult: (SyncResult) -> Unit): ()
         if (ok) begin() else onResult(SyncResult.NeedsStepPermission)
     }
     return { if (app.healthSync.recorder.allowed()) begin() else ask.open(app, PhoneRecorder.PERMISSION) }
+}
+
+/**
+ * Asks Health Connect whether the steps may also be read while the app is closed. Where it does not put that question any more, its own page
+ * opens instead. [onResult] gets whether they may.
+ */
+@Composable
+fun rememberReadingWhenClosed(app: AshstrideApp, onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberSafeScope()
+    var asked by remember { mutableLongStateOf(0L) }
+    val ask = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { got ->
+        val ok = HealthPermissions.READ_BACKGROUND in got
+        onResult(ok)
+        if (ok) scope.launch { TodayNote.begin(app) }
+        // An answer this quick was not given by a person.
+        else if (SystemClock.elapsedRealtime() - asked < 600L) openFirst(context, Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS), appInfo(context))
+    }
+    return {
+        asked = SystemClock.elapsedRealtime()
+        ask.open(context, setOf(HealthPermissions.READ_BACKGROUND))
+    }
 }
 
 /**

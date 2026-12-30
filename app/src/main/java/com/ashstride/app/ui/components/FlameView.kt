@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -103,13 +104,13 @@ fun starTierLabel(star: Int): String =
 
 /**
  * The streak star, drawn in code. Fourteen stars: nine of stellar evolution and the five forms of a black hole. Each moves:
- * spirals turn, rays breathe, jets sweep, particles stream.
+ * spirals turn, rays breathe, jets sweep, particles stream. A star that was hurried is some seconds [ahead] of the others.
  */
 @Composable
-fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true) {
+fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true, ahead: State<Float>? = null) {
     val shader = rememberStarShader(info.star)
     if (shader != null) {
-        ShaderStar(shader, info, modifier)
+        ShaderStar(shader, info, modifier, ahead)
         return
     }
     val transition = rememberInfiniteTransition(label = "star")

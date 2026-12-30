@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performTouchInput
+import com.ashstride.app.data.NotifyPrefs
 import com.ashstride.app.data.SkyBook
 import com.ashstride.app.data.WallpaperPlace
 import com.ashstride.app.data.db.XpEvent
@@ -13,11 +14,16 @@ import com.ashstride.app.domain.Comet
 import com.ashstride.app.domain.DustGrant
 import com.ashstride.app.domain.MeteorLog
 import com.ashstride.app.domain.MeteorRules
+import com.ashstride.app.domain.NoteChoice
+import com.ashstride.app.domain.NoteExtra
+import com.ashstride.app.domain.NoteLook
+import com.ashstride.app.domain.NoteSize
 import com.ashstride.app.domain.WarmEgg
 import com.ashstride.app.domain.WorldBook
 import com.ashstride.app.domain.WorldRules
 import com.ashstride.app.domain.WorldTier
 import com.ashstride.app.domain.YearRecapEngine
+import com.ashstride.app.sync.HealthPermissions
 import com.ashstride.app.ui.AppRoot
 import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.SubScreen
@@ -26,6 +32,7 @@ import com.ashstride.app.ui.components.FlameShowcase
 import com.ashstride.app.ui.guide.GuidePage
 import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.ui.settings.HomeWidget
+import com.ashstride.app.ui.settings.NotePage
 import com.ashstride.app.ui.settings.WallpaperPage
 import com.ashstride.app.ui.settings.WidgetDialog
 import com.ashstride.app.ui.streak.DayPage
@@ -106,7 +113,7 @@ class StoriesFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
     /** Home shows a star whose flawless form is not theirs yet: a tap must show it, say what is missing, and change nothing. */
     @Test fun `a flawless form that is not yours can be looked at`() {
         val s = app.model.snapshot.value!!
-        show { FlameShowcase(app.model.flame.value ?: s.flame, {}, {}, bestPure = s.streak.bestPure, onForm = { throw AssertionError("nothing may be worn") }, mended = true) }
+        show { FlameShowcase(app.model.flame.value ?: s.flame, {}, bestPure = s.streak.bestPure, onForm = { throw AssertionError("nothing may be worn") }, mended = true) }
         check("The star")
         tap("Flawless")
         assertTrue(words().any { it.text.startsWith("Not yours yet. It takes 365 days in a row without a Mender. Your longest such run is 289 days.") })
@@ -131,6 +138,51 @@ class StoriesFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
         rule.runOnUiThread { slider.config[SemanticsActions.SetProgress].action!!.invoke(5f) }
         waitFor("the lowest place") { kotlinx.coroutines.runBlocking { app.model.uiPrefs.wallpaperPlaceFlow.first() } == WallpaperPlace.RANGE.endInclusive }
         kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWallpaperPlace(WallpaperPlace.USUAL) }
+    }
+
+    @Test fun `the notification as it is wanted`() {
+        val prefs = NotifyPrefs(app)
+        fun kept(what: String, c: NoteChoice, on: Boolean = true) = waitFor(what) { kotlinx.coroutines.runBlocking { prefs.note() == c && prefs.settings().todayEnabled == on } }
+        kotlinx.coroutines.runBlocking { prefs.saveNote(true, NoteChoice()) }
+        app.health.granted = HealthPermissions.required
+        show { NotePage(app) {} }
+        check("The notification")
+        assertTrue(words().map { it.text }.toString(), words().any { it.text == "Allow in the background" })
+        fun choose(text: String) {
+            val n = nodes().last { b -> b.config.contains(SemanticsActions.OnClick) && generateSequence(listOf(b)) { l -> l.flatMap { it.children }.ifEmpty { null } }.flatten().any { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == text } == true } }
+            rule.runOnUiThread { n.config[SemanticsActions.OnClick].action!!.invoke() }
+            settle(700)
+        }
+        choose("Always small"); choose("Trail"); choose("Time left")
+        kept("the small one", NoteChoice(NoteSize.SMALL, NoteLook.TRAIL, NoteExtra.TIME))
+        check("The small one")
+        // Two taps right after each other both count.
+        val rows = nodes().filter { it.config.contains(SemanticsActions.OnClick) && it.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Switch }
+        assertEquals(2, rows.size)
+        rule.runOnUiThread { for (r in rows) r.config[SemanticsActions.OnClick].action!!.invoke() }
+        settle(700)
+        kept("both switches", NoteChoice(NoteSize.SMALL, NoteLook.TRAIL, NoteExtra.TIME, goal = false, tinted = true))
+        choose("None")
+        kept("none", NoteChoice(NoteSize.SMALL, NoteLook.TRAIL, NoteExtra.TIME, goal = false, tinted = true), on = false)
+        check("No notification")
+        choose("Always large")
+        kept("the large one", NoteChoice(NoteSize.LARGE, NoteLook.TRAIL, NoteExtra.TIME, goal = false, tinted = true))
+    }
+
+    @Test fun `a finger near the star on Home stirs it, and Home rests again afterwards`() {
+        show { AppRoot(app, Tab.HOME, quiet = true) }
+        val star = rule.onNode(androidx.compose.ui.test.SemanticsMatcher("the star") { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith("Your star, ") } == true })
+        for (at in listOf(0.5f, 0.1f, 0.9f)) {
+            star.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * at, height * 0.5f)); up() }
+            repeat(12) { rule.mainClock.advanceTimeBy(48); draw() }
+        }
+        settle(6_000)
+        assertTrue("still on Home", words().any { it.text.startsWith("day streak") })
+        assertTrue(app.failures.toString(), app.failures.isEmpty())
+        val stars = nodes().first { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Open the star gallery" }
+        rule.runOnUiThread { stars.config[SemanticsActions.OnClick].action!!.invoke() }
+        settle(3_000)
+        assertTrue(words().map { it.text }.toString(), words().any { it.text.startsWith("Wearing", ignoreCase = true) })
     }
 
     @Test fun `every star of the guide`() {

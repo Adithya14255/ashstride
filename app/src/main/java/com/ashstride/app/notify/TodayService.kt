@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -23,7 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the notification of today's steps up and fresh. It reads the steps when the screen comes on and every few minutes while it stays
+ * Keeps the notification of today's steps up and fresh. It reads the steps when the screen comes on and every minute while it stays
  * on. With the screen off it does nothing at all.
  */
 class TodayService : Service() {
@@ -45,6 +46,7 @@ class TodayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         stay()
         val on = IntentFilter().apply {
             for (a in listOf(Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_OFF, Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIMEZONE_CHANGED)) addAction(a)
@@ -57,11 +59,22 @@ class TodayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         stay()
         // Started again by the phone itself after it needed the memory: the switch may have been turned off since.
-        scope.launch { if (!TodayNote.wanted(applicationContext)) stopSelf() }
+        scope.launch {
+            if (!TodayNote.wanted(applicationContext)) stopSelf()
+            // What is stored is shown at once, also when the steps cannot be read just now.
+            else SkyNow.read(applicationContext)?.let { TodayNote.show(application as AshstrideApp, it) }
+        }
         return START_STICKY
     }
 
+    /** The phone went from light to dark or back: the light round the star is made for one of them. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        scope.launch { SkyNow.read(applicationContext)?.let { TodayNote.show(application as AshstrideApp, it) } }
+    }
+
     override fun onDestroy() {
+        running = false
         unregisterReceiver(screen)
         scope.cancel()
         super.onDestroy()
@@ -93,7 +106,7 @@ class TodayService : Service() {
         val app = application as AshstrideApp
         try {
             val before = SkyNow.read(app)
-            app.healthSync.sync(background = true)
+            app.healthSync.sync(background = true, onlyNews = true)
             val now = SkyNow.read(app) ?: return
             // The widgets and the wallpaper are only drawn again when there is something new to show.
             if (before?.facts?.steps != now.facts.steps || before.today != now.today) Widgets.refresh(app) else TodayNote.show(app, now)
@@ -103,9 +116,13 @@ class TodayService : Service() {
         }
     }
 
-    private companion object {
+    companion object {
+        /** Whether it is there, so that the quarter-hourly job starts it only when the phone has put an end to it. */
+        @Volatile var running = false
+            private set
+
         /** Switching the screen on and off again and again must not read the steps each time. */
-        const val LEAST_MS = 60_000L
-        const val EVERY_MS = 4 * 60_000L
+        private const val LEAST_MS = 15_000L
+        private const val EVERY_MS = 60_000L
     }
 }

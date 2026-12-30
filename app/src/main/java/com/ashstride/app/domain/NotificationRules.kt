@@ -25,11 +25,12 @@ object NotificationRules {
 
     const val DAY_MINUTES = 24 * 60
 
-    /** The line under today's steps in the notification that stays: what is left, how long that takes, and the streak. */
-    fun todayLine(steps: Int, goal: Int, walkMinutes: Int, streak: Int): String {
-        val left = goal - steps
-        val run = if (streak > 0) " · day $streak" else ""
-        return if (left <= 0) "Goal met$run" else "${"%,d".format(java.util.Locale.US, left)} to go, ${WalkPace.words(walkMinutes)}$run"
+    /** The one more thing the notification of today's steps may say, or null when there is nothing to say about it today. */
+    fun noteExtra(what: NoteExtra, left: Int, walkMinutes: Int, streak: Int, km: Double): String? = when (what) {
+        NoteExtra.NONE -> null
+        NoteExtra.TIME -> if (left <= 0) null else "${WalkPace.words(walkMinutes)} to go"
+        NoteExtra.STREAK -> if (streak <= 0) null else "${"%,d".format(java.util.Locale.US, streak)} ${if (streak == 1) "day" else "days"} in a row"
+        NoteExtra.DISTANCE -> String.format(java.util.Locale.US, "%.1f km", km)
     }
 
     /** Quiet hours may wrap past midnight (22:00 to 07:00). Equal start and end means no quiet time. */

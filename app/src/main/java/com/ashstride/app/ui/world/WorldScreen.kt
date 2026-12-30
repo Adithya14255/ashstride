@@ -396,6 +396,6 @@ fun WorldOrb(w: WorldState, calls: Boolean, modifier: Modifier = Modifier, onCli
             WorldView(w.tier, Modifier.fillMaxSize(), { w.growth }, time = time)
             if (calls) Canvas(Modifier.align(Alignment.TopEnd).size(10.dp)) { drawCircle(Ui.Gold.copy(alpha = 0.30f)); drawCircle(Ui.Gold, size.minDimension * 0.30f) }
         }
-        SmallLabel("Your\u00A0world\u00A0›", maxLines = 1)
+        SmallLabel("World\u00A0›", maxLines = 1)
     }
 }

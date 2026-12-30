@@ -42,12 +42,10 @@ class AshWidgetProvider : SkyWidget() {
     }
 }
 
-private fun renderFace(context: Context, at: WidgetSize, facts: WidgetFacts, night: Boolean = false): Bitmap {
+private fun renderFace(context: Context, at: WidgetSize, facts: WidgetFacts): Bitmap {
     val plan = WidgetPlan(at.w.toFloat(), at.h.toFloat(), at.density)
     val art = starOnChip(plan.artW.roundToInt(), plan.artH.roundToInt(), at.density, facts)
     return picture(at.w, at.h, at.density) {
-        // Notifications are light on some phones, so there the face brings its own night.
-        if (night) drawRoundRect(Brush.verticalGradient(listOf(Sky.Mid, Sky.Zenith)), cornerRadius = CornerRadius(18.dp.toPx()))
         drawWidgetFace(facts, AppFonts.display(context), AppFonts.label(context)) {
             if (art != null) drawImage(art) else drawWidgetStarPlain(facts)
         }
@@ -58,21 +56,6 @@ private fun starOnChip(w: Int, h: Int, density: Float, facts: WidgetFacts): Imag
     val star = ShaderPaint.compile(StarShaders.star(facts.flame.star)) ?: return null
     val ring = RingShaders.compile() ?: return null
     return chipPicture(w, h, density) { drawWidgetStar(star, ring, facts) }
-}
-
-private fun size(context: Context, wDp: Int, hDp: Int) = context.resources.displayMetrics.density.coerceAtMost(3f).let { WidgetSize((wDp * it).roundToInt(), (hDp * it).roundToInt(), it) }
-
-/** The face of the wide widget on a night of its own, [wDp] by [hDp] large. */
-internal fun facePicture(context: Context, wDp: Int, hDp: Int, facts: WidgetFacts): Bitmap = renderFace(context, size(context, wDp, hDp), facts, night = true)
-
-/** Only the star with its ring, on a night of its own: on a light notification its glow would be lost. */
-internal fun starPicture(context: Context, wDp: Int, hDp: Int, facts: WidgetFacts): Bitmap {
-    val at = size(context, wDp, hDp)
-    val art = starOnChip(at.w, at.h, at.density, facts)
-    return picture(at.w, at.h, at.density) {
-        drawRoundRect(Brush.verticalGradient(listOf(Sky.Mid, Sky.Zenith)), cornerRadius = CornerRadius(12.dp.toPx()))
-        if (art != null) drawImage(art) else drawWidgetStarPlain(facts)
-    }
 }
 
 /** A picture of [w] by [h] pixels, drawn without the graphics chip. */
