@@ -83,9 +83,9 @@ class WholeAppTest {
             settle()
         }
         sees("Settings")
-        tap("Home"); tap("Guide"); sees("One star for everything there is"); tap("Showers"); tap("See what a shower looks like"); sees("Every step is worth")
+        tap("Home"); tap("Guide"); sees("One star for everything there is"); tap("Showers"); tap("See what a shower looks like"); sees("10,000 steps fill half a level.")
         tap("Let's walk"); sees("What happens")
-        assertTrue("The shower is closed: ${texts()} ${app.model.celebrations.value}", texts().none { "Every step is worth" in it })
+        assertTrue("The shower is closed: ${texts()} ${app.model.celebrations.value}", texts().none { "10,000 steps fill half a level." in it })
         phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle()
         assertTrue("One back leads to the map: ${texts()}", texts().none { "What happens" in it })
         phone.onActivity { it.onBackPressedDispatcher.onBackPressed() }; settle()

@@ -95,7 +95,7 @@ object NotificationEngine {
         // Whoever started it knows.
         if (shower.ref.startsWith("own:") || prefs.sentMeteor() == shower.ref) return
         val until = android.text.format.DateFormat.getTimeFormat(app).format(java.util.Date(shower.endMs))
-        if (post(app, CH_METEOR, ID_METEOR, "Meteor shower!", "Until $until every step is worth ${shower.times} times its XP. Go for a walk.", until = shower.endMs)) prefs.setSentMeteor(shower.ref)
+        if (post(app, CH_METEOR, ID_METEOR, "Meteor shower!", "Until $until, ${MeteorRules.worth(shower.gentle)}. Go for a walk.", until = shower.endMs)) prefs.setSentMeteor(shower.ref)
     }
 
     fun canPost(context: Context): Boolean {

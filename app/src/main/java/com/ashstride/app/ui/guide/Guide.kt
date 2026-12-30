@@ -111,10 +111,10 @@ enum class GuideTopic(
         GuideFact("Arriving", "When you reach a place, you see it for the first time and can read its story. Until then it stays a secret. You can go back to any place you have been."),
         GuideFact("What you keep", "Every new place leaves ${WorldRules.PLACE} world dust, some also pay shards, and each can be the background of a card you share."),
     ) }),
-    SHOWERS("showers", "Showers", "Two hours, and every step counts a hundred times.", Color(0xFF9FD4FF), 0.50f, 0.74f, "steps", { _ -> listOf(
-        GuideFact("What happens", "A comet can fall as a meteor shower. For ${MeteorRules.MINUTES / 60} hours each step then pays ${MeteorRules.TIMES} times its XP: 1,000 steps are worth as much as 100,000."),
+    SHOWERS("showers", "Showers", "Two hours that fill your level.", Color(0xFF9FD4FF), 0.50f, 0.74f, "steps", { _ -> listOf(
+        GuideFact("What happens", "A comet can fall as a meteor shower. For ${MeteorRules.MINUTES / 60} hours your steps then fill your level as well: ${MeteorRules.worth(false)}, on every level alike. One shower never fills more than one level."),
         GuideFact("You choose when", "Every Monday a new comet arrives. Start its shower on Home, on any day, when you have time to walk. There is one a week."),
-        GuideFact("If you don't", "On Sunday it falls by itself, from ${MeteorRules.GENTLE_FROM} in the morning to ${MeteorRules.GENTLE_UNTIL - 12} in the evening. That is longer but gentler: each step pays ${MeteorRules.GENTLE_TIMES} times its XP."),
+        GuideFact("If you don't", "On Sunday it falls by itself, from ${MeteorRules.GENTLE_FROM} in the morning to ${MeteorRules.GENTLE_UNTIL - 12} in the evening. That is longer but gentler: ${MeteorRules.worth(true)}, and it never fills more than half of one."),
         GuideFact("Only XP", "Your steps and kilometres stay what they are. The shower changes what they pay, and it leaves world dust behind."),
     ) }),
     DUST("dust", "World dust", "What does a walk leave behind?", Color(0xFFFFDC9A), 0.17f, 0.92f, "journey", { _ -> listOf(

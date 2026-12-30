@@ -9,12 +9,12 @@ import java.time.temporal.TemporalAdjusters
 import kotlin.random.Random
 
 /**
- * One meteor shower. The one a person starts lasts two hours and pays each step a hundred times; the gentle one, which comes by itself
- * when nobody started it, lasts all day and pays less. [ref] is what its XP is filed under, once per shower.
+ * One meteor shower. The one a person starts lasts two hours; the [gentle] one, which comes by itself when nobody started it, lasts all
+ * day and pays less. [ref] is what its XP is filed under, once per shower. [level] is the level it fell at, once that is written down:
+ * what a shower pays is a part of that level.
  */
-data class MeteorShower(val startMs: Long, val endMs: Long, val date: LocalDate, val times: Int = MeteorRules.TIMES, val ref: String = date.toString()) {
+data class MeteorShower(val startMs: Long, val endMs: Long, val date: LocalDate, val gentle: Boolean = false, val ref: String = date.toString(), val level: Int? = null) {
     fun isOn(atMs: Long): Boolean = atMs in startMs until endMs
-    val gentle: Boolean get() = times < MeteorRules.TIMES
 }
 
 /** The comet of a week, waiting for its shower to be started. If nobody does, it falls by itself in [gentle]. */
@@ -25,9 +25,10 @@ data class Comet(val week: LocalDate, val gentle: MeteorShower) {
 
 /**
  * What is written down about meteor showers. Until [sinceMs] they came by surprise, on days drawn from [seed]; those stay as they were,
- * since they have been paid. From then on every week has one comet, and [started] holds the showers somebody began.
+ * since they have been paid. From then on every week has one comet, and [started] holds the showers somebody began. [levels] says at
+ * which level a shower fell, by its ref.
  */
-data class MeteorLog(val sinceMs: Long?, val seed: Pair<Long, LocalDate>?, val started: List<MeteorShower>) {
+data class MeteorLog(val sinceMs: Long?, val seed: Pair<Long, LocalDate>?, val started: List<MeteorShower>, val levels: Map<String, Int> = emptyMap()) {
     /** Every shower until the day [until], oldest first. */
     fun showers(until: LocalDate, zone: ZoneId): List<MeteorShower> {
         val since = sinceMs ?: return emptyList()
@@ -43,7 +44,7 @@ data class MeteorLog(val sinceMs: Long?, val seed: Pair<Long, LocalDate>?, val s
                 else -> g
             }
         }
-        return (before + gentle + started.filter { !it.date.isAfter(until) }).sortedBy { it.startMs }
+        return (before + gentle + started.filter { !it.date.isAfter(until) }).sortedBy { it.startMs }.map { s -> levels[s.ref]?.let { s.copy(level = it) } ?: s }
     }
 
     /** The comet that can be started at [atMs], or null when this week's has fallen. */
@@ -62,7 +63,10 @@ data class MeteorLog(val sinceMs: Long?, val seed: Pair<Long, LocalDate>?, val s
         const val SEED = "METEOR_SEED"
         const val WEEKLY = "METEOR_WEEKLY"
         const val STARTED = "METEOR_STARTED"
-        val TYPES = listOf(SEED, WEEKLY, STARTED)
+        const val LEVEL = "METEOR_LEVEL"
+        val TYPES = listOf(SEED, WEEKLY, STARTED, LEVEL)
+
+        fun level(s: MeteorShower, level: Int): String = "${s.ref}|$level"
 
         fun started(s: MeteorShower): String = listOf(s.ref, s.startMs, s.endMs, s.date).joinToString("|")
 
@@ -77,6 +81,7 @@ data class MeteorLog(val sinceMs: Long?, val seed: Pair<Long, LocalDate>?, val s
                     if (p.size < 4) null
                     else MeteorShower(p[1].toLongOrNull() ?: return@mapNotNull null, p[2].toLongOrNull() ?: return@mapNotNull null, day(p[3]) ?: return@mapNotNull null, ref = p[0])
                 }.distinctBy { it.ref },
+                levels = rows.filter { it.first == LEVEL }.reversed().mapNotNull { (_, ref) -> ref.substringAfterLast('|').toIntOrNull()?.takeIf { it > 0 }?.let { ref.substringBeforeLast('|') to it } }.toMap(),
             )
         }
     }
@@ -87,12 +92,15 @@ object MeteorRules {
     /** So long after its end the last steps have arrived from the app that counted them. */
     const val SETTLED_MS = 10 * 60_000L
 
-    /** How much a step is worth during a shower that was started, compared with any other time. */
-    const val TIMES = 100
+    /**
+     * What a shower pays is a part of the level it falls at, so it is worth the same on every level: this many steps fill one level, and
+     * that is also the most it pays. 10,000 steps, a good two hours, are half a level.
+     */
+    const val LEVEL_STEPS = 20_000
     const val MINUTES = 120
 
-    /** The same for the gentle one, on Sunday from [GENTLE_FROM] until [GENTLE_UNTIL] o'clock. */
-    const val GENTLE_TIMES = 10
+    /** The gentle one, on Sunday from [GENTLE_FROM] until [GENTLE_UNTIL] o'clock: 10,000 steps are a fifth of a level, and it never pays more than half of one. */
+    const val GENTLE_LEVEL_STEPS = 50_000
     const val GENTLE_FROM = 9
     const val GENTLE_UNTIL = 21
 
@@ -123,7 +131,7 @@ object MeteorRules {
     fun gentle(week: LocalDate, zone: ZoneId): MeteorShower {
         val sunday = week.plusDays(6)
         fun at(hour: Int) = sunday.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
-        return MeteorShower(at(GENTLE_FROM), at(GENTLE_UNTIL), sunday, GENTLE_TIMES, "gentle:$sunday")
+        return MeteorShower(at(GENTLE_FROM), at(GENTLE_UNTIL), sunday, gentle = true, ref = "gentle:$sunday")
     }
 
     /** Every surprise shower from the day after [anchor] until [until], oldest first. */
@@ -160,10 +168,17 @@ object MeteorRules {
     private fun most(shower: MeteorShower): Int = if (shower.gentle) GENTLE_MAX_STEPS else MAX_STEPS
 
     /**
-     * The XP a shower adds for [steps] taken in it. The steps are paid once as ordinary steps with the rest of the day, so this is all
-     * the other times, with the same goal multiplier.
+     * The XP a shower adds for [steps] taken in it, on top of what they pay as ordinary steps of the day. [levelNow] counts as long as the
+     * level it fell at is not written down.
      */
-    fun bonusXp(shower: MeteorShower, steps: Int, goal: Int): Int = XpEngine.scaled(steps.coerceIn(0, most(shower)) * (shower.times - 1) / XpEngine.STEPS_PER_XP, goal)
+    fun bonusXp(shower: MeteorShower, steps: Int, levelNow: Int): Int {
+        val whole = if (shower.gentle) GENTLE_LEVEL_STEPS else LEVEL_STEPS
+        val counted = steps.coerceIn(0, if (shower.gentle) whole / 2 else whole)
+        return (LevelCurve.xpToNext((shower.level ?: levelNow).coerceAtLeast(1)) * counted / whole).toInt()
+    }
+
+    /** What 10,000 steps in it are worth, in words. */
+    fun worth(gentle: Boolean): String = if (gentle) "10,000 steps fill a fifth of a level" else "10,000 steps fill half a level"
 
     /** Time left as "1:24" (hours and minutes), never "0:00" while the shower is still on. */
     fun left(shower: MeteorShower, atMs: Long): String {

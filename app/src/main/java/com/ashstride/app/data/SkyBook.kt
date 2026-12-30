@@ -46,20 +46,28 @@ class SkyBook(private val db: AshDatabase) {
         true
     }
 
-    /** Pays the XP of every recent shower for the steps known by now. A reading that comes back smaller takes nothing away. */
-    suspend fun settleShowers(ledger: List<LedgerDay>, goalNow: Int, zone: ZoneId): List<Pair<MeteorShower, Int>> {
+    /** What a shower has paid: [xp] for the [steps] taken in it. */
+    class Paid(val shower: MeteorShower, val steps: Int, val xp: Int)
+
+    /**
+     * Pays the XP of every recent shower for the steps known by now. A reading that comes back smaller takes nothing away. The level a
+     * shower falls at is written down the first time, so what it pays does not grow with the levels that come after it.
+     */
+    suspend fun settleShowers(levelNow: Int, zone: ZoneId): List<Paid> {
         val now = System.currentTimeMillis()
         val today = LocalDate.now(zone)
         val samples = db.bucketDao().getAll().map { StepSample(it.startMs, it.steps) }
         val recent = showers(today, zone).filter { it.startMs <= now && !it.date.isBefore(today.minusDays(RECENT_DAYS)) }
-        return recent.map { shower ->
+        return recent.map { fallen ->
+            val shower = if (fallen.level != null) fallen else fallen.copy(level = levelNow).also { write(MeteorLog.LEVEL, MeteorLog.level(it, levelNow)) }
             val steps = MeteorRules.steps(shower, samples)
-            val xp = MeteorRules.bonusXp(shower, steps, ledger.firstOrNull { it.date == shower.date }?.goal ?: goalNow)
-            db.withTransaction {
+            val xp = MeteorRules.bonusXp(shower, steps, levelNow)
+            val paid = db.withTransaction {
                 val old = rows(METEOR).firstOrNull { it.ref == shower.ref }
                 if (old == null) { if (xp > 0) write(METEOR, shower.ref, xp) } else if (xp > old.amount) db.xpDao().update(old.copy(amount = xp))
+                maxOf(xp, old?.amount ?: 0)
             }
-            shower to steps
+            Paid(shower, steps, paid)
         }
     }
 

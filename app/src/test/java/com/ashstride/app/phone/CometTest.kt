@@ -52,10 +52,10 @@ class CometTest : FitTest("w364dp-h800dp-hdpi", 1f) {
         press("Later")
         assertEquals(gentle, app.model.meteor.value?.copy(steps = gentle?.steps ?: 0, xp = gentle?.xp ?: 0))
         press("Start a meteor shower"); press("Start now")
-        waitFor("the shower") { app.model.meteor.value?.shower?.times == 100 && app.model.comet.value == null }
+        waitFor("the shower") { app.model.meteor.value?.shower?.gentle == false && app.model.comet.value == null }
         waitFor("its film") { app.model.celebrations.value.any { it is Celebration.MeteorBegins && !it.shower.gentle } }
         settle(1_500)
-        assertTrue("${texts()}", texts().any { "100× XP · 2:" in it } && texts().none { it == "Start a meteor shower" })
+        assertTrue("${texts()}", texts().any { "Meteor shower · 2:" in it && "10,000 steps fill half a level" in it } && texts().none { it == "Start a meteor shower" })
         assertEquals(false, runBlocking { app.model.startShower() })
         assertTrue(app.failures.toString(), app.failures.isEmpty())
     }

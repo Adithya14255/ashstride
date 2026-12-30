@@ -58,7 +58,7 @@ class MeteorRulesTest {
             assertEquals(52, all.size)
             for (s in all) {
                 assertEquals(DayOfWeek.SUNDAY, s.date.dayOfWeek)
-                assertEquals(10, s.times)
+                assertTrue(s.gentle)
                 assertEquals(12 * 3_600_000L, s.endMs - s.startMs)
             }
             for (d in 0L..6L) assertEquals(week, log(0L).comet(at(week.plusDays(d), 8, z = z), z)?.week)
@@ -72,7 +72,7 @@ class MeteorRulesTest {
         val own = MeteorRules.start(before.comet(now, zone)!!, now, zone)
         assertEquals(at(week.plusDays(2), 18), own.startMs)
         assertEquals(at(week.plusDays(2), 20, 15), own.endMs)
-        assertEquals(100, own.times)
+        assertEquals(false, own.gentle)
         val after = log(at(week, 8), own)
         for (d in 2L..6L) assertNull(after.comet(at(week.plusDays(d), 23), zone))
         assertEquals(week.plusWeeks(1), after.comet(at(week.plusWeeks(1), 0), zone)?.week)
@@ -114,9 +114,10 @@ class MeteorRulesTest {
     @Test
     fun theGentleOnePaysLessForAWholeDayThanTwoGoodHours() {
         val gentle = MeteorRules.gentle(week, zone)
-        assertEquals(900, MeteorRules.bonusXp(gentle, 10_000, 10_000))
-        assertEquals(MeteorRules.bonusXp(gentle, 60_000, 10_000), MeteorRules.bonusXp(gentle, 90_000, 10_000))
-        assertTrue(MeteorRules.bonusXp(gentle, 20_000, 10_000) < MeteorRules.bonusXp(any, 8_000, 10_000))
+        for (level in 1..140) {
+            assertTrue(MeteorRules.bonusXp(gentle, 20_000, level) <= MeteorRules.bonusXp(any, 8_000, level))
+            assertTrue(MeteorRules.bonusXp(gentle, 90_000, level) <= LevelCurve.xpToNext(level) / 2)
+        }
         assertTrue(WorldRules.showerDust(gentle, 20_000) < WorldRules.showerDust(any, 1_000))
         assertEquals("12:00", MeteorRules.left(gentle, gentle.startMs))
     }
@@ -133,13 +134,35 @@ class MeteorRulesTest {
     }
 
     @Test
-    fun aStepInAShowerIsWorthAHundredTimesItsXp() {
-        // 6,000 steps are 60 XP on any other day. The day pays those, the shower the other ninety-nine times.
-        assertEquals(60, XpEngine.stepsXp(6_000, 10_000))
-        assertEquals(6_000, XpEngine.stepsXp(6_000, 10_000) + MeteorRules.bonusXp(any, 6_000, 10_000))
-        assertEquals(12_000, XpEngine.stepsXp(6_000, 20_000) + MeteorRules.bonusXp(any, 6_000, 20_000))
-        assertEquals(0, MeteorRules.bonusXp(any, 0, 10_000))
-        assertEquals(MeteorRules.bonusXp(any, 24_000, 10_000), MeteorRules.bonusXp(any, 90_000, 10_000))
+    fun aShowerIsWorthTheSamePartOfEveryLevel() {
+        for (level in 1..140) {
+            val whole = LevelCurve.xpToNext(level)
+            assertEquals((whole / 2).toInt(), MeteorRules.bonusXp(any, 10_000, level))
+            assertEquals((whole / 5).toInt(), MeteorRules.bonusXp(MeteorRules.gentle(week, zone), 10_000, level))
+            assertEquals(0, MeteorRules.bonusXp(any, 0, level))
+        }
+        assertEquals(1_166, MeteorRules.bonusXp(any, 10_000, 92))
+    }
+
+    @Test
+    fun noShowerEverBringsMoreThanOneLevel() {
+        for (level in 1..140) for (part in 0..99 step 9) {
+            val before = LevelCurve.xpToReach(level) + LevelCurve.xpToNext(level) * part / 100
+            val after = before + MeteorRules.bonusXp(any, 1_000_000, level)
+            assertTrue("level $level, $part %", LevelCurve.infoFor(after).level <= level + 1)
+        }
+    }
+
+    @Test
+    fun whatItPaysHangsOnTheLevelItFellAt() {
+        val own = MeteorRules.start(log(at(week, 8)).comet(at(week, 18), zone)!!, at(week, 18), zone)
+        val read = MeteorLog.read(listOf(
+            MeteorLog.WEEKLY to "${at(week, 8)}", MeteorLog.STARTED to MeteorLog.started(own),
+            MeteorLog.LEVEL to MeteorLog.level(own, 10), MeteorLog.LEVEL to MeteorLog.level(own, 50), MeteorLog.LEVEL to "nonsense", MeteorLog.LEVEL to "x|0",
+        ))
+        val s = read.showers(week.plusDays(1), zone).single()
+        assertEquals(10, s.level)
+        assertEquals(MeteorRules.bonusXp(own, 10_000, 10), MeteorRules.bonusXp(s, 10_000, 90))
     }
 
     @Test

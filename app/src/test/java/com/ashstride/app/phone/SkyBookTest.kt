@@ -76,25 +76,38 @@ class SkyBookTest {
         assertTrue(book.startShower(from, zone))
         val own = book.showers(today, zone).first { it.ref == MeteorRules.ownRef(comet!!.week) }
         app.db.bucketDao().upsertAll(listOf(StepBucket(own.startMs - 900_000, 7_777), StepBucket(own.startMs, 1_000), StepBucket(own.endMs, 9_999)))
-        for (i in 0 until 3) book.settleShowers(ledger(), 10_000, zone)
+        for (i in 0 until 3) book.settleShowers(92, zone)
         val paid = rows(SkyBook.METEOR).filter { it.ref == own.ref }.map { it.amount }
         assertEquals(1, paid.size)
-        assertTrue("$paid", paid.single() >= 990)
+        // A twentieth of level 92 for 1,000 steps, also when many levels have come since.
+        assertEquals(116, paid.single())
+        book.settleShowers(120, zone)
+        assertEquals(116, rows(SkyBook.METEOR).single { it.ref == own.ref }.amount)
+        assertEquals(1, rows(MeteorLog.LEVEL).count { it.ref!!.startsWith(own.ref) })
     }
 
     @Test fun `a shower is paid once, pays more when steps arrive late, and never takes back`() = runBlocking {
         val shower = pastShower()
         app.db.bucketDao().upsertAll(listOf(StepBucket(shower.startMs, 1_000), StepBucket(shower.endMs, 9_999)))
-        for (i in 0 until 3) book.settleShowers(ledger(), 10_000, zone)
+        for (i in 0 until 3) book.settleShowers(92, zone)
         val paid = rows(SkyBook.METEOR).single { it.ref == shower.ref }.amount
-        assertTrue("$paid", paid >= 990)
+        assertEquals(116, paid)
         app.db.bucketDao().upsertAll(listOf(StepBucket(shower.startMs, 3_000)))
-        book.settleShowers(ledger(), 10_000, zone)
+        book.settleShowers(92, zone)
         val more = rows(SkyBook.METEOR).single { it.ref == shower.ref }.amount
         assertTrue(more > paid)
         app.db.bucketDao().upsertAll(listOf(StepBucket(shower.startMs, 10)))
-        book.settleShowers(ledger(), 10_000, zone)
+        book.settleShowers(92, zone)
         assertEquals(more, rows(SkyBook.METEOR).single { it.ref == shower.ref }.amount)
+    }
+
+    @Test fun `what an earlier shower paid by the old rules stays`() = runBlocking {
+        val shower = pastShower()
+        app.db.xpDao().insert(XpEvent(epochMs = 1L, type = SkyBook.METEOR, amount = 9_900, ref = shower.ref))
+        app.db.bucketDao().upsertAll(listOf(StepBucket(shower.startMs, 10_000)))
+        val said = book.settleShowers(92, zone).single { it.shower.ref == shower.ref }
+        assertEquals(9_900, said.xp)
+        assertEquals(9_900, rows(SkyBook.METEOR).single { it.ref == shower.ref }.amount)
     }
 
     @Test fun `dust is written down once however often it is looked for`() = runBlocking {

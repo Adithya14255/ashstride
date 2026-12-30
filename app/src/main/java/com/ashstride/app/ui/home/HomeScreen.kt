@@ -206,7 +206,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
                         }
                         val shower = meteor
                         val line = when {
-                            shower != null -> "${if (shower.shower.gentle) "Gentle shower" else "Meteor shower"} · ${shower.shower.times}× XP · ${MeteorRules.left(shower.shower, nowMs)} left" + if (shower.xp > 0) "\n+${Fmt.n(shower.xp)} XP so far" else ""
+                            shower != null -> "${if (shower.shower.gentle) "Gentle shower" else "Meteor shower"} · ${MeteorRules.left(shower.shower, nowMs)} left\n" + if (shower.xp > 0) "+${Fmt.n(shower.xp)} XP so far" else MeteorRules.worth(shower.shower.gentle)
                             left > 0 && s.streak.total > 0 -> "Walk ${WalkPace.words(WalkPace.minutes(left, pace))} to keep your ${Fmt.n(s.streak.total)}-day streak."
                             left > 0 -> "Walk ${WalkPace.words(WalkPace.minutes(left, pace))} to reach your goal."
                             else -> null
@@ -277,10 +277,10 @@ private fun CometDialog(gentleNow: Boolean, onStart: () -> Unit, onDismiss: () -
     onDismissRequest = onDismiss,
     text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SkyBody("For two hours every step is worth ${MeteorRules.TIMES} times its XP. You have one shower a week.", color = Ui.Text)
+            SkyBody("It lasts two hours, and ${MeteorRules.worth(false)}, whatever your level. You have one shower a week.", color = Ui.Text)
             SkyBody(
                 if (gentleNow) "The gentle shower of today then ends."
-                else "If you don't start it, it falls by itself on Sunday: all day, but only ${MeteorRules.GENTLE_TIMES} times the XP.",
+                else "If you don't start it, it falls by itself on Sunday: all day, but it pays less than half.",
                 color = Ui.Text2,
             )
         }

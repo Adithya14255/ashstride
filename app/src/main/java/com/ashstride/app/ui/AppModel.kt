@@ -235,10 +235,10 @@ class AppModel(private val app: AshstrideApp) {
 
     /** The meteor shower that is on right now, with what it has brought so far, or null. */
     val meteor: StateFlow<MeteorNow?> =
-        combine(showers, minute, samples, ledger) { all, now, s, l ->
+        combine(showers, minute, samples, snapshot) { all, now, s, me ->
             MeteorRules.current(all, now)?.let { m ->
                 val steps = MeteorRules.steps(m, s)
-                MeteorNow(m, steps, MeteorRules.bonusXp(m, steps, l.firstOrNull { it.date == m.date }?.goal ?: goal.value))
+                MeteorNow(m, steps, MeteorRules.bonusXp(m, steps, me?.level?.level ?: 1))
             }
         }.flowOn(Dispatchers.Default).kept(null)
 
@@ -281,24 +281,22 @@ class AppModel(private val app: AshstrideApp) {
             val level = snapshot.value?.level?.level
             if (l.isEmpty() || level == null) return@withLock
             val zone = ZoneId.systemDefault()
-            val paid = book.settleShowers(l, prefs.goal(), zone)
+            val paid = book.settleShowers(level, zone)
             val found = FeatEngine.evaluate(l, keptFeats(db.badgeDao().getAll())).records
-            book.settleWorld(l, wins.value, found, story.waypoints.map { it.name to it.km }, paid)
+            book.settleWorld(l, wins.value, found, story.waypoints.map { it.name to it.km }, paid.map { it.shower to it.steps })
             MeteorAlarm.set(app)
 
             val now = System.currentTimeMillis()
-            val on = paid.firstOrNull { it.first.isOn(now) }?.first
+            val on = paid.firstOrNull { it.shower.isOn(now) }?.shower
             if (on != null && uiPrefs.showerSeen() != on.ref) {
                 uiPrefs.setShowerSeen(on.ref)
                 _celebrations.value = _celebrations.value + Celebration.MeteorBegins(on)
             }
             // A little later than the end, so that the last steps have arrived from the app that counted them.
-            val over = paid.lastOrNull { (m, steps) -> now > m.endMs + MeteorRules.SETTLED_MS && steps > 0 }
-            if (over != null && uiPrefs.showerOver() != over.first.ref) {
-                uiPrefs.setShowerOver(over.first.ref)
-                val (m, steps) = over
-                val xp = MeteorRules.bonusXp(m, steps, l.firstOrNull { it.date == m.date }?.goal ?: prefs.goal())
-                _celebrations.value = _celebrations.value + Celebration.MeteorBrought(m, steps, xp, WorldRules.showerDust(m, steps))
+            val over = paid.lastOrNull { now > it.shower.endMs + MeteorRules.SETTLED_MS && it.steps > 0 }
+            if (over != null && uiPrefs.showerOver() != over.shower.ref) {
+                uiPrefs.setShowerOver(over.shower.ref)
+                _celebrations.value = _celebrations.value + Celebration.MeteorBrought(over.shower, over.steps, over.xp, WorldRules.showerDust(over.shower, over.steps))
             }
         }
     }

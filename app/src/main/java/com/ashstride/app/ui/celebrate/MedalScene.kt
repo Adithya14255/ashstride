@@ -91,8 +91,8 @@ internal fun wordsFor(c: Celebration): Lines = when (c) {
         Lines(if (whole) "A Mender is yours" else if (c.reward.shards == 1) "Shard earned" else "Shards earned", c.reward.title, c.reward.detail, "+" + RewardRules.menderText(c.reward.shards), null)
     }
     is Celebration.WaypointReached -> Lines("You have arrived", c.waypoint.name, c.chapterTitle, null, null)
-    is Celebration.MeteorBegins -> if (c.shower.gentle) Lines("The comet falls by itself", "Gentle shower", "Every step is worth ${c.shower.times} times its XP.", null, "It lasts until nine this evening.")
-    else Lines("Your comet falls", "Meteor shower", "Every step is worth ${MeteorRules.TIMES} times its XP.", null, "It lasts two hours. Go for a walk!")
+    is Celebration.MeteorBegins -> if (c.shower.gentle) Lines("The comet falls by itself", "Gentle shower", "${MeteorRules.worth(true)}.", null, "It lasts until nine this evening.")
+    else Lines("Your comet falls", "Meteor shower", "${MeteorRules.worth(false)}.", null, "It lasts two hours. Go for a walk!")
     is Celebration.MeteorBrought -> Lines("The shower is over", "+${Fmt.n(c.xp)} XP", "from ${Fmt.n(c.steps)} steps among the meteors", "+${Fmt.n(c.dust)} world dust", null)
 }
 
