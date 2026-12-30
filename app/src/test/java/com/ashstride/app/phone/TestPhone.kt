@@ -27,6 +27,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.runBlocking
 
 /** The real app on a simulated phone. Only what a computer does not have is stood in for: Health Connect and the step recorder. */
@@ -40,6 +43,13 @@ class TestApp : AshstrideApp(), Configuration.Provider {
     override fun failed(e: Throwable) { failures += e }
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().setExecutor { }.build()
 }
+
+/**
+ * Pages get their values on the main thread, as on a phone. Without this a test may hand them over on any thread, even while the page is
+ * being put together, and then now and then one is lost.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun mainThread(): CoroutineContext = StandardTestDispatcher()
 
 /** Steps some app wrote to Health Connect. */
 data class Walk(val by: String, val from: Instant, val steps: Long)

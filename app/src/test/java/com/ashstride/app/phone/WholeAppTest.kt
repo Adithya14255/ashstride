@@ -4,6 +4,7 @@ import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -25,8 +26,9 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TestApp::class, sdk = [34], qualifiers = "w364dp-h800dp-560dpi")
+@OptIn(ExperimentalTestApi::class)
 class WholeAppTest {
-    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule val rule = createEmptyComposeRule(mainThread())
     private val app: TestApp = ApplicationProvider.getApplicationContext()
 
     /** The settings outlive a test, so each one starts as after a fresh installation. */

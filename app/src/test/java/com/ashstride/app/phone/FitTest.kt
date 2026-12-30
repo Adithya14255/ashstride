@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -42,11 +43,12 @@ val PHONES: List<Array<Any>> = listOf(
  * Opens a page of the app and looks at where each word stands: none may be cut off, run into another, or lie outside the
  * screen, and what is meant to fit one screen must fit it.
  */
+@OptIn(ExperimentalTestApi::class)
 abstract class FitTest(protected val phone: String, protected val fontScale: Float) {
     // The size has to be set before the activity starts, and rules run before @Before.
     init { RuntimeEnvironment.setQualifiers("+$phone") }
 
-    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>(mainThread())
     protected val app: TestApp get() = ApplicationProvider.getApplicationContext<Context>() as TestApp
 
     /** What a test wants stored besides the long history. */
