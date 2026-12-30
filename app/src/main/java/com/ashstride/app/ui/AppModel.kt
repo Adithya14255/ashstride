@@ -119,10 +119,10 @@ class AppModel(private val app: AshstrideApp) {
         db.dayDao().observeAll().map { rows -> rows.toLedger() }.flowOn(Dispatchers.Default)
             .kept(emptyList())
 
-    /** When steps were last read from Health Connect successfully (null before the first sync). */
     /** Whether the introduction was seen, or null until that is known. It is read ahead of the pages, so that a new phone begins with it. */
     val welcomed: StateFlow<Boolean?> = uiPrefs.welcomedFlow.kept(null)
 
+    /** When steps were last read from Health Connect successfully (null before the first sync). */
     val lastSyncedAt: StateFlow<Long?> = prefs.lastSyncEpochMs.kept(null)
     val goal: StateFlow<Int> = prefs.goalFlow.kept(SyncPrefs.DEFAULT_GOAL)
 

@@ -8,12 +8,11 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.uiStore by preferencesDataStore(name = "ui_state", corruptionHandler = StartAnew)
+private val Context.uiStore by settingsFile("ui_state")
 
 /** What the celebration system has already shown. A null field means "never recorded": the first run sets it silently. */
 data class SeenMarks(

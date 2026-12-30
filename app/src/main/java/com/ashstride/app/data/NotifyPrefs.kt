@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import com.ashstride.app.domain.NoteChoice
 import com.ashstride.app.domain.NoteExtra
 import com.ashstride.app.domain.NoteLook
@@ -15,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.notifyStore by preferencesDataStore(name = "notify_state", corruptionHandler = StartAnew)
+private val Context.notifyStore by settingsFile("notify_state")
 
 /** Alert settings and the "already sent" markers that keep each alert to once per day or week. */
 class NotifyPrefs(private val context: Context) {

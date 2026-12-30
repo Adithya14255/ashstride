@@ -8,13 +8,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import com.ashstride.app.data.StartAnew
+import com.ashstride.app.data.settingsFile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.syncStore by preferencesDataStore(name = "sync_state", corruptionHandler = StartAnew)
+private val Context.syncStore by settingsFile("sync_state")
 
 /** Sync bookkeeping and the current daily goal (SPEC section 3: default 10,000). */
 class SyncPrefs(private val context: Context) {
