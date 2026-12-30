@@ -45,6 +45,9 @@ class TestApp : AshstrideApp(), Configuration.Provider {
 /** Marks the introduction as seen or not, and waits until the app knows it. */
 suspend fun TestApp.introduced(seen: Boolean) { model.uiPrefs.setWelcomed(seen); model.welcomed.first { it == seen } }
 
+/** Wears the newest star, whatever an earlier test has chosen: the settings outlive a test. */
+suspend fun TestApp.newestStar() { model.uiPrefs.setIndicator(-1); model.indicator.first { it == -1 }; model.indicatorPure.first { !it } }
+
 /** Steps some app wrote to Health Connect. */
 data class Walk(val by: String, val from: Instant, val steps: Long)
 

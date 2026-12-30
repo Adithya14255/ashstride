@@ -58,7 +58,7 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
     @Before fun seed() {
         history()
         more()
-        kotlinx.coroutines.runBlocking { app.introduced(true); app.model.uiPrefs.setWorldMet() }
+        kotlinx.coroutines.runBlocking { app.introduced(true); app.newestStar(); app.model.uiPrefs.setWorldMet() }
         rule.mainClock.autoAdvance = false
         waitFor("the history") { app.model.snapshot.value != null && app.model.journeyReady() }
     }
