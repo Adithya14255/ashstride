@@ -1,5 +1,6 @@
 package com.ashstride.app.phone
 
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
@@ -40,6 +41,9 @@ class TestApp : AshstrideApp(), Configuration.Provider {
     override fun failed(e: Throwable) { failures += e }
     override val workManagerConfiguration: Configuration get() = Configuration.Builder().setExecutor { }.build()
 }
+
+/** Marks the introduction as seen or not, and waits until the app knows it. */
+suspend fun TestApp.introduced(seen: Boolean) { model.uiPrefs.setWelcomed(seen); model.welcomed.first { it == seen } }
 
 /** Steps some app wrote to Health Connect. */
 data class Walk(val by: String, val from: Instant, val steps: Long)

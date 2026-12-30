@@ -4,9 +4,6 @@ import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.ExperimentalTestApi
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -28,17 +25,12 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TestApp::class, sdk = [34], qualifiers = "w364dp-h800dp-560dpi")
-@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class WholeAppTest {
-    /**
-     * Pages get their values on the main thread, as on a phone. By default a test may hand them over on any thread, even while the page is
-     * being put together, and then now and then one is lost: the introduction did not come.
-     */
-    @get:Rule val rule = createEmptyComposeRule(StandardTestDispatcher())
+    @get:Rule val rule = createEmptyComposeRule()
     private val app: TestApp = ApplicationProvider.getApplicationContext()
 
     /** The settings outlive a test, so each one starts as after a fresh installation. */
-    @org.junit.Before fun fresh() = kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWelcomed(false) }
+    @org.junit.Before fun fresh() = kotlinx.coroutines.runBlocking { app.introduced(false) }
 
     private fun settle(ms: Long = 1_500) { for (i in 0 until 5) { Thread.sleep(25); rule.waitForIdle(); rule.mainClock.advanceTimeBy(ms / 5) }; rule.waitForIdle() }
 
@@ -112,7 +104,7 @@ class WholeAppTest {
 
     /** The way from Home through the gallery to the star on Home, with a history that has earned the flawless form of its newest star. */
     @Test fun `the flawless form is put on and taken off with a tap`() {
-        kotlinx.coroutines.runBlocking { app.model.uiPrefs.setWelcomed(); app.model.uiPrefs.setIndicator(-1) }
+        kotlinx.coroutines.runBlocking { app.introduced(true); app.model.uiPrefs.setIndicator(-1) }
         app.seedFarAlong(days = 800)
         rule.mainClock.autoAdvance = false
         ActivityScenario.launch(MainActivity::class.java).use {

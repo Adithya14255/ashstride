@@ -112,7 +112,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
     val meteor by app.model.meteor.collectAsStateWithLifecycle()
     val scope = rememberSafeScope()
     // Null until it is read: nothing may be celebrated before it is known that the introduction is over.
-    val met by app.model.uiPrefs.welcomedFlow.collectAsStateWithLifecycle(null)
+    val met by app.model.welcomed.collectAsStateWithLifecycle()
     val welcomed = met != false
     // A star of the guide opens over whatever page asked for it.
     var topic by rememberSaveable { mutableStateOf<GuideTopic?>(null) }
