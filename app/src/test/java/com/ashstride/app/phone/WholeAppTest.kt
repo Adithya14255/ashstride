@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -26,9 +28,13 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TestApp::class, sdk = [34], qualifiers = "w364dp-h800dp-560dpi")
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class WholeAppTest {
-    @get:Rule val rule = createEmptyComposeRule(mainThread())
+    /**
+     * Pages get their values on the main thread, as on a phone. By default a test may hand them over on any thread, even while the page is
+     * being put together, and then now and then one is lost: the introduction did not come.
+     */
+    @get:Rule val rule = createEmptyComposeRule(StandardTestDispatcher())
     private val app: TestApp = ApplicationProvider.getApplicationContext()
 
     /** The settings outlive a test, so each one starts as after a fresh installation. */
