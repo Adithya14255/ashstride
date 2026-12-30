@@ -162,7 +162,7 @@ fun HomeScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: ()
         val words = remember { mutableStateMapOf<Int, Int>() }
         fun Modifier.counted(part: Int) = onSizeChanged { words[part] = it.height }
         val rest = with(LocalDensity.current) { words.values.sum().toDp() }
-        val heroHeight = (room - 28.dp - rest).coerceIn(if (comet != null) HERO_BESIDE_COMET else HERO_LEAST, HERO_MOST)
+        val heroHeight = (room - 28.dp - rest).coerceIn(if (comet != null || meteor != null) HERO_BESIDE_COMET else HERO_LEAST, HERO_MOST)
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = room).padding(horizontal = 24.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
@@ -595,7 +595,7 @@ private fun ShaderHero(shaders: RingShaders, info: FlameInfo, fraction: Float, h
 private val HERO_MOST = 330.dp
 private val HERO_LEAST = 290.dp
 
-/** With the button of the comet under it the star gives up some of the empty sky around it, never of itself. */
+/** With the button of the comet, or the two lines of a shower, under it the star gives up some of the empty sky around it, never of itself. */
 private val HERO_BESIDE_COMET = 236.dp
 
 private val TON_HERO_SIZE = 300.dp
