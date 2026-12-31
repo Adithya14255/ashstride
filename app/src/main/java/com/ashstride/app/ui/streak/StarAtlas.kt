@@ -1,6 +1,7 @@
 package com.ashstride.app.ui.streak
 
 import android.graphics.Typeface
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,7 +10,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,17 +44,25 @@ import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StarMagnitude
 import com.ashstride.app.domain.StarState
 import com.ashstride.app.ui.components.Glow
+import com.ashstride.app.ui.components.LightRun
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.PreloadArt
+import com.ashstride.app.ui.components.drawLitBeast
+import com.ashstride.app.ui.components.drawWaking
 import com.ashstride.app.ui.components.rememberArt
+import com.ashstride.app.ui.components.rememberBeastProgram
+import com.ashstride.app.ui.components.rememberLitBeast
 import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.components.rememberShaderTime
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.Sky
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Maps a picture's unit square to the screen so that the animal's own box ([SkyFrame]) fills the chart as much as it can. */
 private class Fit(val ox: Float, val oy: Float, val s: Float) {
@@ -107,6 +120,15 @@ fun BeastChart(
     val sides = remember(beast, stars.size) { Constellations.numberSides(beast, stars.size) }
     val context = LocalContext.current
     val reduce = rememberReduceMotion()
+    // A month without a gap is alive: when it is opened, light comes into the animal from its last day.
+    val full = stars.all { it.lit }
+    val lit = if (full) rememberLitBeast(beast.key, BEAST_PX, rememberBeastProgram()) else null
+    val time = if (full) rememberShaderTime(everyFrame = false) else null
+    val tones = Accent.tones(Accent.mid)
+    val run = remember(beast, stars.size) { LightRun(beast, stars.size) }
+    val flood = remember(month, full) { Animatable(if (reduce) 1f else 0f) }
+    val ready = lit != null
+    LaunchedEffect(flood, ready) { if (ready) flood.animateTo(1f, tween(1500, delayMillis = 150)) }
     val transition = rememberInfiniteTransition(label = "chartPulse")
     val pulseState = transition.animateFloat(
         initialValue = 0f,
@@ -176,7 +198,13 @@ fun BeastChart(
             drawLine(Sky.Muted.copy(alpha = 0.4f), Offset(pad - 12.dp.toPx(), pad + h * t), Offset(pad - 12.dp.toPx() + len, pad + h * t), strokeWidth = 1.dp.toPx())
         }
 
-        if (art != null) drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit })
+        if (lit != null && time != null) {
+            val t = time.value
+            drawLitBeast(
+                lit, fit.at(SkyPoint(0.5f, 0.5f)), fit.s, tones, t, flood.value, run.stars.last(), ghost = 0.42f,
+                strength = 0.86f, sheen = if (reduce) -1f else ((t * 0.20f) % 2.2f) * 1.25f - 0.2f, glow = 0.52f + 0.10f * sin(t * 1.4f),
+            )
+        } else if (art != null) drawBeastArt(art, fit.ox, fit.oy, fit.s, fit.s, reached = finished || stars.any { it.lit })
 
         // The outline of the animal lights up from each lit day to the next; a mend makes the thread gold.
         for (l in links) drawThread(outline[l.from].map { fit.at(it) }, l.gold, 1.dp.toPx())
@@ -207,10 +235,22 @@ fun BeastChart(
             }
         }
 
+        // In a full month a light goes round the animal from day to day.
+        if (lit != null && time != null && !reduce && flood.value >= 1f) {
+            val u = (time.value * 0.13f) % 1.4f
+            if (u < 1f) {
+                val o = fit.at(run.at(u))
+                val r = 17.dp.toPx()
+                drawCircle(Glow.radial(0f to Color.White, 0.16f to Color.White.copy(alpha = 0.8f), 0.4f to tones.hot.copy(alpha = 0.35f), 1f to Color.Transparent, center = o, radius = r), r, o)
+            }
+        }
+
         // Small day numbers every fifth day, and the Greek letter of the month's brightest star.
         drawIntoCanvas { canvas ->
             digits.textSize = 11.dp.toPx()
-            digits.alpha = 200
+            digits.alpha = if (full) 255 else 200
+            // On a lit animal the numbers get an edge of night, so that they can be read.
+            if (full) digits.setShadowLayer(4.dp.toPx(), 0f, 0f, Sky.Zenith.toArgb()) else digits.clearShadowLayer()
             for (s in stars) {
                 if (s.day == 1 || s.day % 5 == 0) {
                     val o = fit.at(s.point)
@@ -302,8 +342,12 @@ fun Planisphere(
         return Offset(w / 2f + (r * Math.cos(a)).toFloat(), h / 2f + (r * Math.sin(a)).toFloat())
     }
 
+    // The full months are alive, on a page of their own under the chart, so that only they are drawn again and again.
+    val full = remember(months) { months.map { m -> m.all { it.lit } } }
+    Box(modifier) {
+    if (full.any { it }) LitMonthsLayer(full, remember(months) { months.mapIndexed { i, m -> LightRun(Constellations.forMonth(i + 1), m.size) } }, ::centreOf)
     Canvas(
-        modifier.pointerInput(year, today, onMonth) {
+        Modifier.fillMaxSize().pointerInput(year, today, onMonth) {
             detectTapGestures { tap ->
                 val boxHalf = 0.19f * minOf(size.width, size.height) / 2f
                 var best = 0
@@ -337,7 +381,7 @@ fun Planisphere(
             val reached = !YearMonth.of(year, m).atDay(1).isAfter(today)
             val finished = StarChart.isFinished(YearMonth.of(year, m), today)
 
-            if (reached) {
+            if (reached && !full[m - 1]) {
                 val litAny = stars.any { it.lit }
                 arts[m - 1]?.let { drawBeastArt(it, fit.ox, fit.oy, fit.s, fit.s, reached = finished || litAny) }
             }
@@ -361,8 +405,9 @@ fun Planisphere(
 
         drawIntoCanvas { canvas ->
             small.textSize = 11.dp.toPx()
-            small.alpha = 210
             for (m in 1..12) {
+                small.alpha = if (full[m - 1]) 255 else 210
+                if (full[m - 1]) small.setShadowLayer(3.dp.toPx(), 0f, 0f, Sky.Zenith.toArgb()) else small.clearShadowLayer()
                 val o = centreOf(m, size.width, size.height)
                 val abbr = YearMonth.of(year, m).month.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
                 canvas.nativeCanvas.drawText(abbr, o.x - box / 2f, o.y - box / 2f + 8.dp.toPx(), small)
@@ -372,6 +417,28 @@ fun Planisphere(
             val lit = months.sumOf { StarChart.litCount(it) }
             centre.textSize = 12.5.dp.toPx()
             canvas.nativeCanvas.drawText("$lit stars lit", c.x, c.y + 28.dp.toPx(), centre)
+        }
+    }
+    }
+}
+
+@Composable
+private fun LitMonthsLayer(full: List<Boolean>, runs: List<LightRun>, centreOf: (Int, Float, Float) -> Offset) {
+    val program = rememberBeastProgram()
+    val beasts = full.mapIndexed { i, on -> if (on) rememberLitBeast(runs[i].beast.key, 200, program) else null }
+    val ready = beasts.indices.all { !full[it] || beasts[it] != null }
+    val time = rememberShaderTime(everyFrame = false)
+    val still = rememberReduceMotion()
+    val begun = remember(ready, full) { time.value }
+    val tones = Accent.tones(Accent.mid)
+    Canvas(Modifier.fillMaxSize()) {
+        if (!ready) return@Canvas
+        val room = 0.19f * minOf(size.width, size.height) * 0.97f
+        val s = if (still) 60f else time.value - begun
+        beasts.forEachIndexed { i, b ->
+            // Every ten seconds a band of light goes over the year.
+            val band = if (still || s < 5f) -1f else ((s - 0.18f * i) % 10f) * 1.2f - 0.1f
+            if (b != null) drawWaking(b, runs[i], centreOf(i + 1, size.width, size.height), room, tones, s - 0.2f - 0.16f * i, s, ghost = 0.42f, sheen = if (band < 1.6f) band else -1f, grow = 0f)
         }
     }
 }

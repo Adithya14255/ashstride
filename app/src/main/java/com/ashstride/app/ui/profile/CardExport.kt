@@ -5,26 +5,33 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.provider.MediaStore
 import android.util.Log
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.ashstride.app.domain.Constellations
+import com.ashstride.app.ui.components.Halo
+import com.ashstride.app.ui.components.LitBeast
 import com.ashstride.app.ui.components.NewArt
 import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
+import com.ashstride.app.ui.components.beastProgram
 import com.ashstride.app.ui.components.chipPicture
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.widget.WidgetFacts
 import com.ashstride.app.ui.widget.drawWidgetStar
 import com.ashstride.app.ui.widget.drawWidgetStarPlain
 import com.ashstride.app.ui.year.YearCard
-import com.ashstride.app.ui.year.YearPictures
+import com.ashstride.app.ui.year.YearWheel
 import com.ashstride.app.ui.year.drawYearCard
+import com.ashstride.app.ui.year.onYearCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,18 +87,39 @@ object CardExport {
     fun save(context: Context, card: ShareCardData, which: ShareCard): Boolean =
         keep(context, which.name.lowercase(java.util.Locale.ROOT)) { render(context, card, which, which.w * SCALE) }
 
-    /** The picture of a year, [width] pixels wide. */
+    /** The picture of a year, [width] pixels wide, with everything on its wheel lit that will be. */
     fun renderYear(context: Context, year: YearCard, width: Int): ImageBitmap {
-        val art = YearPictures(starPicture(year.star, 1080, 772), Constellations.ALL.map { NewArt.load(context, NewArt.beast(it.key), 200) })
+        val k = width / YearCard.W.toFloat()
+        val r = year.recap
+        val arts = Constellations.ALL.map { b -> NewArt.load(context, NewArt.beast(b.key), (200 * k).toInt())?.let { b.key to it } }
+        val runs = YearWheel.runs(r)
+        fun DrawScope.wheel(program: ShaderPaint?) {
+            val beasts = arts.map { a -> a?.let { LitBeast(it.second, Halo.of(it.first, it.second), program) } }
+            with(YearWheel) { drawYearWheel(r, beasts, runs, year.tones, YearWheel.RESTS, moving = false) }
+        }
+        // The program that lights the months runs only on the graphics chip as well, so the wheel, a square across the picture, comes from there.
+        val top = (YearWheel.MID.y - YearCard.W / 2f) * k
+        val lit = if (r.full.isEmpty()) null else beastProgram()?.let { p -> chipPicture(width, width) { translate(0f, -top) { onYearCard { wheel(p) } } } }
+        return yearSky(context, year, width, starPicture(year.star, (YearWheel.STAR.width * k).toInt(), (YearWheel.STAR.height * k).toInt())) {
+            if (lit != null) drawImage(lit, Offset(0f, top)) else onYearCard { wheel(null) }
+        }
+    }
+
+    /** The picture of a year without its wheel, for the page on which that is alive. The star is only on it when the phone has to draw it plainly. */
+    fun renderYearSky(context: Context, year: YearCard, width: Int, star: Boolean): ImageBitmap =
+        yearSky(context, year, width, if (star) starPicture(year.star, 1080, 772) else null) {}
+
+    private fun yearSky(context: Context, year: YearCard, width: Int, star: ImageBitmap?, more: DrawScope.() -> Unit): ImageBitmap {
         val height = width * YearCard.H / YearCard.W
         return ImageBitmap(width, height).also {
             CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(it), Size(width.toFloat(), height.toFloat())) {
-                drawYearCard(year, art, AppFonts.display(context), AppFonts.label(context))
+                drawYearCard(year, star, AppFonts.display(context), AppFonts.label(context))
+                more()
             }
         }
     }
 
-    fun saveYear(context: Context, year: YearCard): Boolean = keep(context, year.recap.year.toString()) { renderYear(context, year, YearCard.W) }
+    fun saveYear(context: Context, year: YearCard): Boolean = keep(context, year.recap.year.toString()) { renderYear(context, year, YearCard.W * SCALE) }
 
     /** Puts a picture into Pictures/Astride. False when that did not work. */
     private fun keep(context: Context, name: String, draw: () -> ImageBitmap): Boolean = try {

@@ -86,6 +86,7 @@ class ScreensFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
         all += Celebration.MeteorBegins(com.ashstride.app.domain.MeteorRules.gentle(java.time.LocalDate.of(2027, 1, 4), java.time.ZoneId.systemDefault()))
         all += Celebration.MeteorBrought(shower, 11_840, 11_721, 148)
         all += Celebration.MeteorBrought(shower, 0, 0, 30)
+        for (m in 1..12) all += Celebration.MonthLit(java.time.YearMonth.of(2026, m), if (m % 2 == 0) setOf(3, 28) else emptySet())
         all += Celebration.ShardsEarned(ShardReward("x", 2, "365-day streak", "A whole year without a break."))
         show { androidx.compose.runtime.key(every.value) { CelebrationOverlay(all[every.value]) {} } }
         for (i in all.indices) {

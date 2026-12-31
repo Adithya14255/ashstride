@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.ChallengeText
+import com.ashstride.app.domain.Constellations
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.MeteorRules
@@ -66,6 +67,8 @@ import com.ashstride.app.ui.theme.DisplaySerif
 import com.ashstride.app.ui.theme.Gold
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -91,6 +94,10 @@ internal fun wordsFor(c: Celebration): Lines = when (c) {
         Lines(if (whole) "A Mender is yours" else if (c.reward.shards == 1) "Shard earned" else "Shards earned", c.reward.title, c.reward.detail, "+" + RewardRules.menderText(c.reward.shards), null)
     }
     is Celebration.WaypointReached -> Lines("You have arrived", c.waypoint.name, c.chapterTitle, null, null)
+    is Celebration.MonthLit -> Lines(
+        "Fully lit", Constellations.forMonth(c.month.monthValue).name, "All ${c.month.lengthOfMonth()} days of ${DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()).format(c.month)}",
+        if (c.mended.isEmpty()) "Not one missed" else null, null,
+    )
     is Celebration.MeteorBegins -> if (c.shower.gentle) Lines("The comet falls by itself", "Gentle shower", "${MeteorRules.worth(true)}.", null, "It lasts until nine this evening.")
     else Lines("Your comet falls", "Meteor shower", "${MeteorRules.worth(false)}.", null, "It lasts two hours. Go for a walk!")
     is Celebration.MeteorBrought -> Lines("The shower is over", "+${Fmt.n(c.xp)} XP", "from ${Fmt.n(c.steps)} steps among the meteors", "+${Fmt.n(c.dust)} world dust", null)
@@ -180,7 +187,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
                 is Celebration.ChallengeWon -> BadgeArt(BadgeKind.CHALLENGE, c.challenge.rim, "", stitched = false, badgeSize = prize)
                 is Celebration.FeatEarned -> BadgeArt(BadgeKind.FEAT, c.record.def.rim, c.record.def.glyph, stitched = false, badgeSize = prize)
                 is Celebration.ShardsEarned -> Canvas(Modifier.fillMaxSize()) { drawShards(c.reward.shards, stage.part(BEAT, BEAT + 1100f)) }
-                is Celebration.LevelUp, is Celebration.WaypointReached, is Celebration.MeteorBegins, is Celebration.MeteorBrought -> Unit
+                is Celebration.LevelUp, is Celebration.WaypointReached, is Celebration.MeteorBegins, is Celebration.MeteorBrought, is Celebration.MonthLit -> Unit
             }
         }
         // The flash and its rings go over the prize, so it seems to come out of the light.

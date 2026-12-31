@@ -30,6 +30,7 @@ import com.ashstride.app.domain.HonorRules
 import com.ashstride.app.domain.JourneyEngine
 import com.ashstride.app.domain.JourneyPosition
 import com.ashstride.app.domain.LedgerDay
+import com.ashstride.app.domain.LitMonths
 import com.ashstride.app.domain.MendCheck
 import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.MenderStash
@@ -67,6 +68,7 @@ import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.widget.Widgets
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -731,6 +733,14 @@ class AppModel(private val app: AshstrideApp) {
             uiPrefs.setSeenStage(stage)
         }
 
+        val days = ledger.value
+        val lit = LitMonths.of(days)
+        val seenMonths = uiPrefs.seenMonths()
+        if (seenMonths == null || !seenMonths.containsAll(lit)) {
+            LitMonths.fresh(lit, seenMonths, _today.value)?.let { out.add(monthLit(it, days)) }
+            uiPrefs.setSeenMonths(seenMonths.orEmpty() + lit)
+        }
+
         val reached = j.reached.size
         val seenWaypoints = seen.waypoints
         if (seenWaypoints == null) {
@@ -758,6 +768,10 @@ class AppModel(private val app: AshstrideApp) {
 
         if (out.isNotEmpty()) _celebrations.value = _celebrations.value + out
     }
+
+    /** What the film of a fully lit month tells. */
+    fun monthLit(month: YearMonth, days: List<LedgerDay> = ledger.value): Celebration.MonthLit =
+        Celebration.MonthLit(month, days.filter { it.mended && YearMonth.from(it.date) == month }.mapTo(HashSet()) { it.date.dayOfMonth })
 
     companion object {
         const val XP_TYPE_CHALLENGE = "CHALLENGE"

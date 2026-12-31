@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -44,6 +45,7 @@ class UiPrefs(private val context: Context) {
     private val seenResolvedKey = longPreferencesKey("seen_resolved_at")
     private val offersVersionKey = intPreferencesKey("offers_version")
     private val rewardsBaselinedKey = booleanPreferencesKey("rewards_baselined")
+    private val seenMonthsKey = stringSetPreferencesKey("seen_lit_months")
     private val seenFeatsKey = stringSetPreferencesKey("seen_feats")
     private val featsRecoveredKey = booleanPreferencesKey("feats_recovered")
     private val showerSeenKey = stringPreferencesKey("shower_seen")
@@ -134,6 +136,10 @@ class UiPrefs(private val context: Context) {
     }
 
     /** Great feats already shown, or null before the first run (which records the current ones silently). */
+    /** The fully lit months already celebrated, or null before the first look. */
+    suspend fun seenMonths(): Set<YearMonth>? = context.uiStore.data.first()[seenMonthsKey]?.mapTo(HashSet()) { YearMonth.parse(it) }
+    suspend fun setSeenMonths(v: Set<YearMonth>) { context.uiStore.edit { it[seenMonthsKey] = v.mapTo(HashSet()) { m -> m.toString() } } }
+
     suspend fun seenFeats(): Set<String>? = context.uiStore.data.first()[seenFeatsKey]
     suspend fun setSeenFeats(v: Set<String>) { context.uiStore.edit { it[seenFeatsKey] = v } }
 

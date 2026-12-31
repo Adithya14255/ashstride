@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,18 +68,23 @@ import com.ashstride.app.ui.celebrate.drawRays
 import com.ashstride.app.ui.celebrate.drawShock
 import com.ashstride.app.ui.celebrate.easeOut
 import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.BeastPlace
 import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.FlameView
 import com.ashstride.app.ui.components.Glow
-import com.ashstride.app.ui.components.NewArt
+import com.ashstride.app.ui.components.RingShaders
 import com.ashstride.app.ui.components.SerifNumber
 import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.StarfieldBackground
 import com.ashstride.app.ui.components.WorldView
 import com.ashstride.app.ui.components.drawMeteors
+import com.ashstride.app.ui.components.drawWaking
 import com.ashstride.app.ui.components.fadeWhereMore
-import com.ashstride.app.ui.components.rememberArt
+import com.ashstride.app.ui.components.rememberBeastProgram
+import com.ashstride.app.ui.components.rememberLitBeast
 import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.components.rememberShaderTime
+import com.ashstride.app.ui.components.rememberStarShader
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.components.starPalette
 import com.ashstride.app.ui.components.starPreviewInfo
@@ -86,9 +92,11 @@ import com.ashstride.app.ui.journey.PlacePicture
 import com.ashstride.app.ui.profile.CardExport
 import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.say
+import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.widget.WidgetFacts
+import com.ashstride.app.ui.widget.drawWidgetStar
 import com.ashstride.app.ui.world.drawBeast
 import kotlin.math.PI
 import kotlin.math.cos
@@ -97,6 +105,9 @@ import kotlinx.coroutines.launch
 
 private const val PAGES = 7
 private const val PAGE_SECONDS = 6.5f
+/** The page of the months stays longer when there are any to wake. */
+private const val MONTHS_SECONDS = 9f
+private const val MONTHS = 1
 
 /**
  * A year told as a story: seven pages that turn by themselves, the last of which is a picture to keep. A tap on the right goes on, one on
@@ -113,7 +124,8 @@ fun YearStory(app: AshstrideApp, recap: YearRecap, onDone: () -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
     var held by remember { mutableStateOf(false) }
     val still = rememberReduceMotion()
-    val seconds = remember(page) { mutableFloatStateOf(if (still) PAGE_SECONDS else 0f) }
+    val long = if (page == MONTHS && recap.full.isNotEmpty()) MONTHS_SECONDS else PAGE_SECONDS
+    val seconds = remember(page) { mutableFloatStateOf(if (still) long else 0f) }
     val now by rememberUpdatedState(page)
     fun turn(by: Int) { page = (page + by).coerceIn(0, PAGES - 1) }
     LaunchedEffect(page, held) {
@@ -121,7 +133,7 @@ fun YearStory(app: AshstrideApp, recap: YearRecap, onDone: () -> Unit) {
         var last = -1L
         while (true) {
             withFrameNanos { t -> if (last >= 0L) seconds.floatValue += ((t - last) / 1e9f).coerceAtMost(0.05f); last = t }
-            if (seconds.floatValue >= PAGE_SECONDS && page < PAGES - 1) { turn(1); break }
+            if (seconds.floatValue >= long && page < PAGES - 1) { turn(1); break }
         }
     }
     Box(Modifier.fillMaxSize().background(Sky.Zenith)) {
@@ -138,7 +150,7 @@ fun YearStory(app: AshstrideApp, recap: YearRecap, onDone: () -> Unit) {
                 },
         )
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            Bars(page) { if (page == PAGES - 1) 1f else seconds.floatValue / PAGE_SECONDS }
+            Bars(page) { if (page == PAGES - 1) 1f else seconds.floatValue / long }
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.End) { DialogButton("Close", onDone) }
             Crossfade(page, Modifier.weight(1f).fillMaxWidth(), tween(if (still) 0 else 420), label = "page") { p ->
                 // The page that leaves keeps the clock it had.
@@ -229,22 +241,36 @@ private fun Opening(r: YearRecap, t: State<Float>) {
     FlameView(remember(r) { starPreviewInfo(r.star) }, Modifier.size(150.dp).graphicsLayer { val x = easeOut(part(t.value, 0.2f, 1.6f)); alpha = x; scaleX = 0.7f + 0.3f * x; scaleY = scaleX })
 }
 
-/** The twelve animals of the months, each as bright as its month was kept. */
+/** The twelve animals of the months, each as bright as its month was kept. Those of which no day is missing wake up, one after the other. */
 @Composable
 private fun Wheel(r: YearRecap, t: State<Float>) {
-    val art = Constellations.ALL.map { rememberArt(NewArt.beast(it.key), 200) }
+    val program = rememberBeastProgram()
+    val beasts = Constellations.ALL.map { rememberLitBeast(it.key, 400, program) }
+    val runs = remember(r) { YearWheel.runs(r) }
+    val tones = remember(r) { Accent.tones(starPalette(r.star).base) }
+    val turns = remember(r) { r.months.map { m -> 0.4f + 0.34f * (m.month - 1) } }
     Canvas(Modifier.fillMaxSize()) {
         val s = t.value
         val cell = minOf(size.width / 3f, size.height / 4f)
         val left = (size.width - 3 * cell) / 2f
         val top = (size.height - 4 * cell) / 2f
+        val all = r.full.size == 12
+        val end = turns.last() + 2.2f
+        if (all) drawMeteors(s, 8, 0.9f * part(s, end - 0.3f, end + 0.6f))
+        if (all) drawShock(center, size.maxDimension * 0.8f, tones.hot, part(s, end, end + 1.7f))
         for (m in r.months) {
             val i = m.month - 1
+            val beast = beasts[i] ?: continue
             val at = Offset(left + (i % 3 + 0.5f) * cell, top + (i / 3 + 0.5f) * cell)
-            val x = easeOut(part(s, 0.3f + 0.22f * i, 1.2f + 0.22f * i))
-            drawBeast(art[i], at, cell * (0.72f + 0.10f * x), 0.12f + (0.05f + 0.83f * m.light) * x, m.light * x)
-            val flash = part(s, 0.3f + 0.22f * i, 1.1f + 0.22f * i)
-            if (m.light > 0.5f && flash > 0f && flash < 1f) drawCircle(Color.White.copy(alpha = 0.35f * (1f - flash)), cell * 0.5f * flash, at, style = Stroke(1.5.dp.toPx()))
+            if (m.full) {
+                // At the end one band of light goes over all of them.
+                val band = (s - end) * 1.15f - (i % 3 + i / 3) * 0.24f
+                drawWaking(beast, runs[i], at, cell * 0.80f, tones, s - turns[i], s, ghost = 0.12f, pulse = part(band, 0f, 0.5f) * (1f - part(band, 0.6f, 1.4f)), sheen = if (band in 0f..1.6f) band else -1f)
+            } else {
+                val x = easeOut(part(s, turns[i], turns[i] + 0.9f))
+                val stand = BeastPlace(runs[i].beast, at, cell * (0.72f + 0.08f * x))
+                drawBeast(beast.art, stand.middle, stand.side, 0.12f + (0.02f + 0.66f * m.light) * x, m.light * x)
+            }
         }
     }
 }
@@ -305,15 +331,40 @@ private fun Star(r: YearRecap, t: State<Float>, modifier: Modifier) {
     }
 }
 
+/** The wheel of the year, alive, over the picture it belongs to. */
+@Composable
+private fun LiveWheel(card: YearCard) {
+    val context = LocalContext.current
+    val shader = rememberStarShader(card.recap.star)
+    val ring = remember { RingShaders.compile() }
+    val live = shader != null && ring != null
+    val sky by produceState<ImageBitmap?>(null, card) { value = CardExport.alone { CardExport.renderYearSky(context, card, 1080, star = !live) } }
+    val program = rememberBeastProgram()
+    val beasts = Constellations.ALL.map { rememberLitBeast(it.key, 200, program) }
+    val runs = remember(card) { YearWheel.runs(card.recap) }
+    val picture = sky ?: return
+    val time = rememberShaderTime()
+    val still = rememberReduceMotion()
+    val begun = remember { time.value }
+    Image(picture, "Your ${card.recap.year} on one picture", Modifier.fillMaxSize())
+    Canvas(Modifier.fillMaxSize()) {
+        val t = if (still) YearWheel.RESTS else time.value - begun
+        onYearCard {
+            val box = YearWheel.STAR
+            if (shader != null && ring != null) inset(box.left, box.top, size.width - box.right, size.height - box.bottom) { drawWidgetStar(shader, ring, card.star, time.value) }
+            with(YearWheel) { drawYearWheel(card.recap, beasts, runs, card.tones, t, moving = !still) }
+        }
+    }
+}
+
 /** The last page: the year on one picture, to be saved. */
 @Composable
 private fun Keep(context: android.content.Context, card: YearCard, onAgain: () -> Unit) {
     val scope = rememberSafeScope()
     var busy by remember { mutableStateOf(false) }
-    val picture by produceState<ImageBitmap?>(null, card) { value = CardExport.alone { CardExport.renderYear(context, card, 720) } }
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.weight(1f).aspectRatio(YearCard.W / YearCard.H.toFloat(), matchHeightConstraintsFirst = true).clip(RoundedCornerShape(Ui.Radius)).background(Ui.CardLo), contentAlignment = Alignment.Center) {
-            picture?.let { Image(it, "Your ${card.recap.year} on one picture", Modifier.fillMaxSize()) }
+            LiveWheel(card)
         }
         AshButton(
             if (busy) "Saving..." else "Save to photos",
@@ -325,7 +376,7 @@ private fun Keep(context: android.content.Context, card: YearCard, onAgain: () -
                     say(context, if (ok) "Saved in Pictures, Astride" else "The picture could not be saved")
                 }
             },
-            enabled = !busy && picture != null, modifier = Modifier.fillMaxWidth(),
+            enabled = !busy, modifier = Modifier.fillMaxWidth(),
         )
         DialogButton("Play again", onAgain)
         Box(Modifier.height(18.dp))

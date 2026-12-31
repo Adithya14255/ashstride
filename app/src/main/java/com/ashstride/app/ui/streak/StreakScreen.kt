@@ -37,6 +37,8 @@ import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.Words
 import com.ashstride.app.domain.YearRecapEngine
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.celebrate.Celebration
+import com.ashstride.app.ui.celebrate.MonthLitScene
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.Chevron
 import com.ashstride.app.ui.components.Choice
@@ -74,6 +76,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     val yearView = mode == 2
     var selected by remember { mutableStateOf<LocalDate?>(null) }
     var story by rememberSaveable { mutableStateOf<Int?>(null) }
+    var film by remember { mutableStateOf<Celebration.MonthLit?>(null) }
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
     val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
     val lastMend = remember(ledger) { ledger.filter { it.mended }.maxByOrNull { it.date }?.date }
@@ -133,12 +136,14 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
             val stars = remember(month, byDate, today) { StarChart.stars(month, byDate, today) }
             Text(
                 if (mode == 1) "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} days kept"
+                else if (stars.all { it.lit }) "Fully lit: all ${stars.size} stars"
                 else "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} stars lit",
                 color = Ui.Text,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (mode != 1 && stars.all { it.lit }) AshButton("Watch it light up", { film = model.monthLit(month) }, Modifier.align(Alignment.CenterHorizontally))
             if (mode != 1) Legend()
             Text(
                 if (mode == 1) "Tap a day to open it, mend it, or take a Mender back off it."
@@ -178,6 +183,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
         val recap = remember(ledger, year, today) { YearRecapEngine.of(year, ledger, model.story.waypoints.map { it.km }, today) }
         if (recap != null) FullScreenLayer({ story = null }) { YearStory(app, recap) { story = null } }
     }
+    film?.let { FullScreenLayer({ film = null }) { MonthLitScene(it) { film = null } } }
     val sel = selected
     if (sel != null) {
         FullScreenLayer({ selected = null }) { DayPage(app, sel, onDate = { selected = it }) { selected = null } }

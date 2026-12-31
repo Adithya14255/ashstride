@@ -60,4 +60,14 @@ class YearRecapTest {
         assertEquals("9% of the way round the Earth.", YearRecapEngine.compare(4_007.5 * 0.9).replace("9.0", "9"))
         assertEquals("10% of the way round the Earth.", YearRecapEngine.compare(4_007.5))
     }
+
+    @Test
+    fun aMonthIsFullOnlyWhenNoneOfItsDaysIsMissing() {
+        fun month(m: Int, days: IntRange) = days.map { TestData.d("2026-%02d-%02d".format(m, it), 12_000) }
+        val days = month(1, 1..31) + month(2, 1..27) + month(3, 5..31) + month(4, 1..29) + TestData.d("2026-04-30", 4_000).copy(mended = true)
+        val r = YearRecapEngine.of(2026, days, km, LocalDate.of(2026, 5, 2))!!
+        assertEquals(listOf(1, 4), r.full)
+        // March began on the fifth: every recorded day was kept, but not every day of the month.
+        assertEquals(1f, r.months[2].light, 0f)
+    }
 }

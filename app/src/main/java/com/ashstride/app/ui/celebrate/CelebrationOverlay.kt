@@ -53,6 +53,7 @@ fun CelebrationOverlay(c: Celebration, onDone: () -> Unit) {
         when (c) {
             is Celebration.WaypointReached -> ArrivalScene(c, leave)
             is Celebration.LevelUp -> RankScene(c, leave)
+            is Celebration.MonthLit -> MonthLitScene(c, leave)
             is Celebration.MeteorBegins -> MeteorBeginScene(c, leave)
             is Celebration.MeteorBrought -> MeteorEndScene(c, leave)
             else -> MedalScene(c, leave)

@@ -56,6 +56,8 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
     protected open fun history() = app.seedFarAlong()
 
     @Before fun seed() {
+        // The full months of the history are old news, whatever day of the month this runs on.
+        kotlinx.coroutines.runBlocking { app.model.uiPrefs.setSeenMonths((0L..60L).mapTo(HashSet()) { java.time.YearMonth.now().minusMonths(it) }) }
         history()
         more()
         kotlinx.coroutines.runBlocking { app.introduced(true); app.newestStar(); app.model.uiPrefs.setWorldMet() }

@@ -2,9 +2,10 @@ package com.ashstride.app.domain
 
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** One month of the year as the recap tells it. */
-data class RecapMonth(val month: Int, val days: Int, val daysCounted: Int, val steps: Long) {
+data class RecapMonth(val month: Int, val days: Int, val daysCounted: Int, val steps: Long, /** Every day of the calendar month was kept. */ val full: Boolean) {
     /** Share of the days that counted for the streak: how brightly its animal shines. */
     val light: Float get() = if (days == 0) 0f else daysCounted / days.toFloat()
 }
@@ -30,6 +31,8 @@ data class YearRecap(
     val endStreak: Int,
     val star: Int,
 ) {
+    /** The months of which not one day is missing. */
+    val full: List<Int> get() = months.filter { it.full }.map { it.month }
     val average: Int get() = if (days == 0) 0 else (steps / days).toInt()
 }
 
@@ -44,7 +47,7 @@ object YearRecapEngine {
         if (days.size < LEAST_DAYS) return null
         val months = (1..12).map { m ->
             val own = days.filter { it.date.monthValue == m }
-            RecapMonth(m, own.size, own.count { it.counts }, own.sumOf { it.steps.toLong() })
+            RecapMonth(m, own.size, own.count { it.counts }, own.sumOf { it.steps.toLong() }, own.count { it.counts } >= YearMonth.of(year, m).lengthOfMonth())
         }
         val weekday = if (days.size < 14) null else days.groupBy { it.date.dayOfWeek }.mapValues { (_, l) -> l.map { it.steps }.average() }.maxByOrNull { it.value }
         val before = upTo.filter { it.date.year < year }.sumOf { it.distanceKm }

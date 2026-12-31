@@ -71,6 +71,7 @@ enum class GuideTopic(
     STREAK("streak", "Streak", "How long can you go without a gap?", Color(0xFFFFC27A), 0.20f, 0.28f, "steps", { _ -> listOf(
         GuideFact("One day at a time", "Every day you meet your goal adds one to your streak. If you miss a day, it starts again from zero, unless a Mender repairs that day."),
         GuideFact("Your star grows with it", "The star on Home is your streak. It begins as a ${STAR_NAMES[0]}, and there are ${FlameEngine.STAR_COUNT} to reach. The last, ${STAR_NAMES[FlameEngine.STAR_COUNT - 1]}, is a black hole and takes ${FlameEngine.starUnlockDay(FlameEngine.STAR_COUNT - 1)} days."),
+        GuideFact("Light up a whole month", "Each month has its own animal, with one star for every day. Keep them all, repaired days too, and the animal comes alive. On the Streak page you can watch it light up again."),
         GuideFact("Today is never lost early", "The day you are in counts as missed only when it is over. Until midnight you can still make it."),
     ) }),
     FLAWLESS("flawless", "Flawless", "What if you never miss at all?", Color(0xFFBFE8FF), 0.17f, 0.07f, "streak", { _ -> listOf(

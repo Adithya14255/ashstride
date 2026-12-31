@@ -31,38 +31,41 @@ import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** A year on one upright picture: what the story ends with and what is saved. [farthest] is the furthest place that was reached. */
 class YearCard(val recap: YearRecap, val name: String, val farthest: String, val star: WidgetFacts) {
+    /** The picture has the colours of its own star, whichever one the app wears just now. */
+    val tones: Accent.Tones = Accent.tones(starPalette(recap.star).base)
+
     companion object {
         const val W = 1080
         const val H = 1920
     }
 }
 
-class YearPictures(val star: ImageBitmap, val beasts: List<ImageBitmap?>)
-
-fun DrawScope.drawYearCard(card: YearCard, art: YearPictures, display: Typeface?, label: Typeface?) {
+/** Draws as if this were the card at the size it is designed in. */
+internal fun DrawScope.onYearCard(draw: DrawScope.() -> Unit) {
     val k = size.width / YearCard.W
     val all = drawContext.size
     scale(k, k, Offset.Zero) {
         drawContext.size = Size(YearCard.W.toFloat(), YearCard.H.toFloat())
-        paint(card, art, display, label)
+        draw()
         drawContext.size = all
     }
 }
 
-private fun DrawScope.paint(card: YearCard, art: YearPictures, display: Typeface?, label: Typeface?) {
+/** The card without its wheel: the sky, the words, the names of the months, and the [star] unless that is drawn alive on top. */
+fun DrawScope.drawYearCard(card: YearCard, star: ImageBitmap?, display: Typeface?, label: Typeface?) = onYearCard { paint(card, star, display, label) }
+
+private fun DrawScope.paint(card: YearCard, star: ImageBitmap?, display: Typeface?, label: Typeface?) {
     val r = card.recap
-    val tones = Accent.tones(starPalette(r.star).base)
-    // The picture has the colours of its own star, whichever one the app wears just now.
+    val tones = card.tones
     val night = Color(0xFF06070F)
     val pale = lerp(Color(0xFFC6CADB), tones.hot, 0.20f)
     val dim = lerp(Color(0xFF7C8198), tones.hot, 0.10f)
-    val mid = Offset(540f, 760f)
+    val mid = YearWheel.MID
     drawRect(night)
     drawRect(Glow.radial(0f to tones.tint, 0.55f to lerp(night, tones.tint, 0.45f), 1f to night, center = mid, radius = 1150f))
     val rnd = java.util.Random(r.year.toLong())
@@ -73,16 +76,13 @@ private fun DrawScope.paint(card: YearCard, art: YearPictures, display: Typeface
     line("My ${r.year}", if (card.name.isNotEmpty()) 226f else 200f, 104f, Color.White, display)
 
     // The year as a wheel: each month's animal shines as brightly as the month was kept. The star of the last day stands in the middle.
-    val wheel = 392f
-    drawCircle(tones.hot.copy(alpha = 0.22f), wheel, mid, style = Stroke(2f))
-    drawImage(art.star, dstOffset = IntOffset(540 - 330, 760 - 236), dstSize = IntSize(660, 472), filterQuality = FilterQuality.High)
+    drawCircle(tones.hot.copy(alpha = 0.22f), YearWheel.RADIUS, mid, style = Stroke(2f))
+    if (star != null) drawImage(star, dstOffset = IntOffset(YearWheel.STAR.left.toInt(), YearWheel.STAR.top.toInt()), dstSize = IntSize(YearWheel.STAR.width.toInt(), YearWheel.STAR.height.toInt()), filterQuality = FilterQuality.High)
     for (m in r.months) {
-        val a = (-PI / 2 + 2 * PI * (m.month - 1) / 12).toFloat()
-        val at = Offset(mid.x + wheel * cos(a), mid.y + wheel * sin(a))
+        val at = YearWheel.at(m.month)
         drawCircle(Glow.radial(listOf(night.copy(alpha = 0.9f), Color.Transparent), at, 92f), 92f, at)
-        if (m.light > 0f) drawCircle(Glow.radial(listOf(tones.mid.copy(alpha = 0.26f * m.light), Color.Transparent), at, 96f), 96f, at)
-        art.beasts.getOrNull(m.month - 1)?.let { drawImage(it, dstOffset = IntOffset((at.x - 62f).toInt(), (at.y - 74f).toInt()), dstSize = IntSize(124, 124), alpha = 0.14f + 0.86f * m.light, filterQuality = FilterQuality.High) }
-        text(Month.of(m.month).getDisplayName(TextStyle.SHORT, Locale.getDefault()), at.x, at.y + 80f, 24f, if (m.days > 0) pale else dim, label, 400, Paint.Align.CENTER, 120f)
+        val name = YearWheel.nameAt(m.month)
+        text(Month.of(m.month).getDisplayName(TextStyle.SHORT, Locale.getDefault()), name.x, name.y, 24f, if (m.full) tones.hot else if (m.days > 0) pale else dim, label, if (m.full) 600 else 400, Paint.Align.CENTER, 120f)
     }
 
     line(Fmt.n(r.steps), 1420f, 148f, Color.White, display)
@@ -104,8 +104,8 @@ private fun DrawScope.paint(card: YearCard, art: YearPictures, display: Typeface
 /** The words of the story, page by page. Kept together so that they can be read, and tested, as one text. */
 class YearWords(r: YearRecap, card: YearCard) {
     val began = if (r.days >= 365) "Every single day of it is here." else "${Words.count(r.days, "day")} of walking."
-    val kept = "${Words.count(r.goalsMet, "goal")} met"
-    val brightest = r.months.filter { it.days > 0 }.maxWith(compareBy({ it.light }, { it.steps })).let { Month.of(it.month).getDisplayName(TextStyle.FULL, Locale.getDefault()) + " shone brightest." }
+    val kept = when (r.full.size) { 0 -> "${Words.count(r.goalsMet, "goal")} met"; 12 -> "Every month\nfully lit"; else -> "${Words.count(r.full.size, "month")} fully lit" }
+    val brightest = (if (r.full.isEmpty()) "" else "${Words.count(r.goalsMet, "goal")} met. ") + r.months.filter { it.days > 0 }.maxWith(compareBy({ it.light }, { it.steps })).let { Month.of(it.month).getDisplayName(TextStyle.FULL, Locale.getDefault()) + " shone brightest." }
     val far = YearRecapEngine.compare(r.km)
     val best = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(r.best.date)
     val weekday = r.bestWeekday?.let { it.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " was your day of the week, with ${Fmt.n(r.bestWeekdaySteps)} steps on average." }.orEmpty()
