@@ -308,7 +308,8 @@ class MonthFilm(val card: MonthCard) {
                 val g = rowHigh * (0.75f + 0.55f * (1f - u))
                 drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.55f * u * u * a), (if (gold) GOLD else tones.hot).copy(alpha = 0.38f * u * u * a), Color.Transparent), m, g), g, m)
             }
-            if (d == card.todayAt) drawCircle(tones.hot.copy(alpha = 0.9f * a), high * 0.60f, m, style = Stroke(2.4f))
+            // Today is marked only while it is open: once it is kept it is a day like the others.
+            if (d == card.todayAt && !card.keptOn(d)) drawCircle(tones.hot.copy(alpha = 0.9f * a), high * 0.60f, m, style = Stroke(2.4f))
             val rest = when (s) { StarState.FUTURE, StarState.NO_DATA -> dim.copy(alpha = 0.42f); StarState.PENDING -> pale; else -> dim }
             val shown = lerp(rest, if (gold) GOLD else Color.White, lit)
             text("$d", m.x, m.y + 14f, 39f, shown.copy(alpha = shown.alpha * a), ink.label(if (lit > 0.5f) 600 else 400), 0, Paint.Align.CENTER, cell)
