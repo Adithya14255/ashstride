@@ -76,20 +76,19 @@ fun SharePage(card: MonthCard, onBack: () -> Unit) {
     fun make(then: (Uri) -> Unit) {
         val what = kind
         done.floatValue = 0f
-        work = scope.launch {
-            try {
-                val here = coroutineContext
-                val uri = CardExport.alone {
-                    made[what]?.takeIf { Photos.there(context, it) }
-                        ?: if (what == VIDEO) MonthMaker.saveFilm(context, card) { here.ensureActive(); done.floatValue = it } else MonthMaker.savePicture(context, card)
-                }
-                ensureActive()
-                if (uri == null) say(context, if (what == VIDEO) "The video could not be made" else "The picture could not be saved")
-                else { made[what] = uri; then(uri) }
-            } finally {
-                work = null
+        val job = scope.launch {
+            val here = coroutineContext
+            val uri = CardExport.alone {
+                made[what]?.takeIf { Photos.there(context, it) }
+                    ?: if (what == VIDEO) MonthMaker.saveFilm(context, card) { here.ensureActive(); done.floatValue = it } else MonthMaker.savePicture(context, card)
             }
+            ensureActive()
+            if (uri == null) say(context, if (what == VIDEO) "The video could not be made" else "The picture could not be saved")
+            else { made[what] = uri; then(uri) }
         }
+        work = job
+        // Also right when it has ended already, or was stopped before it began: the buttons always come back.
+        job.invokeOnCompletion { work = null }
     }
 
     if (busy) Awake()

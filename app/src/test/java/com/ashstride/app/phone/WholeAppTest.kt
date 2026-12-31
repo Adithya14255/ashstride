@@ -38,7 +38,9 @@ class WholeAppTest {
         .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
 
     private fun sees(text: String) {
-        for (i in 0 until 20) { if (texts().any { text in it }) return; settle(300) }
+        // By the clock on the wall: what it waits for may come from another thread, and a busy computer is slow.
+        val end = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < end) { if (texts().any { text in it }) return; settle(300) }
         throw AssertionError("\"$text\" is not on the screen, but: ${texts()}")
     }
 
