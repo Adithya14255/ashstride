@@ -115,18 +115,6 @@ class ShrineSkyTest {
     }
 
     @Test
-    fun featLaddersLightOneStarPerRungReached() {
-        val none = FeatSummary.EMPTY
-        for (l in FeatLadder.values()) assertEquals(0, ShrineSky.ladderLit(none, l))
-        val two = FeatSummary(
-            records = FeatEngine.rungs(FeatLadder.DAY_STEPS).take(2).map { FeatRecord(it, ws, 1, it.honor) },
-            honorEarned = 0, bestDaySteps = 0.0, bestDayKm = 0.0, bestWeekSteps = 0.0,
-        )
-        assertEquals(2, ShrineSky.ladderLit(two, FeatLadder.DAY_STEPS))
-        assertEquals(0, ShrineSky.ladderLit(two, FeatLadder.WEEK_STEPS))
-    }
-
-    @Test
     fun trialSkyPointsStayInsideAndNeverMoveWhenAStarIsAdded() {
         val few = ShrineSky.skyPoints(5)
         val many = ShrineSky.skyPoints(20)

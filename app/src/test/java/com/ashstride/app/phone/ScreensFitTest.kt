@@ -50,11 +50,23 @@ class ScreensFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
 
     @Test fun stats() = page(SubScreen.STATS)
     @Test fun badges() = page(SubScreen.BADGES)
+    @Test fun `a badge says what it is for`() {
+        show { AppRoot(app, Tab.PROFILE, SubScreen.BADGES, quiet = true) }
+        val seen = words().map { it.text }
+        val one = app.model.badgeEntries.value.first { it.title in seen }
+        assertTrue("${one.title} does not say it: $seen", one.why in seen)
+        tap(one.title)
+        assertTrue(words().count { it.text == one.why } == 2 && words().any { "earned on" in it.text })
+    }
     @Test fun settings() = page(SubScreen.SETTINGS)
     @Test fun stars() = page(SubScreen.TIERS)
     @Test fun cards() = page(SubScreen.CARDS)
     @Test fun menders() = page(SubScreen.MENDERS)
     @Test fun honor() = page(SubScreen.HONOR)
+    @Test fun goals() {
+        page(SubScreen.GOALS)
+        for (span in listOf("Day", "Month", "Year")) { tap(span); check("Goals, $span") }
+    }
     @Test fun vigils() = page(SubScreen.VIGILS)
 
     @Test fun `every place opens whole`() {
@@ -79,7 +91,7 @@ class ScreensFitTest(phone: String, fontScale: Float) : FitTest(phone, fontScale
         for (lv in listOf(7, 10, 30, 55, 80, 100)) all += Celebration.LevelUp(LevelCurve.infoFor(LevelCurve.xpToReach(lv)), lv != 7)
         for (star in 0 until FlameEngine.STAR_COUNT) all += Celebration.FlameStage(FlameEngine.info(400, false, star, false, 400, 400), 400)
         story.waypoints.forEachIndexed { i, w -> if (i > 0) all += Celebration.WaypointReached(w, story.chapters.first { it.id == w.chapterId }.title, i, story.waypoints[i - 1].km) }
-        FeatEngine.evaluate(app.model.ledger.value).records.forEach { all += Celebration.FeatEarned(it) }
+        FeatEngine.evaluate(app.model.ledger.value).records.let { r -> r.forEach { all += Celebration.FeatEarned(it) }; all += Celebration.FeatsFound(r) }
         ChallengeGenerator.offersFor(ChallengeGenerator.weekStartFor(app.model.today.value), app.model.ledger.value, 10_000).forEach { all += Celebration.ChallengeWon(it) }
         val shower = MeteorShower(0L, 7_200_000L, java.time.LocalDate.now())
         all += Celebration.MeteorBegins(shower)

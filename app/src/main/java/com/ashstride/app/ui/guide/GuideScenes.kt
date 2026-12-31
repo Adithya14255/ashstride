@@ -107,7 +107,7 @@ internal fun ShardScene() {
 @Composable
 internal fun HonorScene() {
     val now = rememberRound(6.4f, 5.6f)
-    val steps = listOf("20,000 steps in a day" to 10, "30,000 steps in a day" to 25, "40,000 steps in a day" to 60, "50,000 steps in a day" to 150)
+    val steps = listOf("20,000 steps in a day" to 10, "120,000 steps in a week" to 25, "400,000 steps in a month" to 60, "5,000,000 steps in a year" to 150)
     val here by remember { derivedStateOf { ((now() - 0.4f) / 1.2f).toInt().coerceIn(0, steps.size - 1) } }
     val tint = GuideTopic.HONOR.color
     Scene({

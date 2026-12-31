@@ -182,11 +182,12 @@ float4 main(float2 xy) {
   float k = inner * .90;
   // The seam of light just inside the outline.
   float rim = smoothstep(.09, .30, a) * (1. - line) * lit;
-  c += mix(uMid, uHot, .55) * rim * .55; k = max(k, rim * .5);
+  c += mix(uMid, uHot, .75) * rim * .26; k = max(k, rim * .24);
   c += white * twinkle * inner * .95; k = max(k, twinkle * inner * .8);
   c += mix(uHot, float3(1.), .35) * sheen * (inner * .26 + rim * .4);
-  float drawn = a * mix(uGhost, 1., lit);
-  c = c * (1. - drawn * line) + mix(white, mix(uHot, float3(1.), .45), (1. - line) * lit) * drawn;
+  // Full of light its lines are white through and through; a ghost keeps them as fine as they are drawn.
+  float drawn = mix(a * uGhost, 1. - sq(1. - a), lit);
+  c = c * (1. - drawn * line) + mix(white, mix(uHot, float3(1.), .55), (1. - line) * lit) * drawn;
   k = max(k, drawn);
   c += (uHot * .75 + .25) * edge * body * .9; k = max(k, edge * body * .8);
   k = clamp(k, 0., 1.);

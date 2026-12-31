@@ -114,10 +114,6 @@ object ShrineSky {
 
     private val SUMMIT = listOf(-0.58f to 0.34f, -0.36f to 0.08f, -0.12f to 0.18f, 0f to -0.44f, 0.18f to 0.16f, 0.40f to 0f, 0.62f to 0.32f)
 
-    /** How many rungs of a feat ladder are reached: the stars lit on its ladder of four. */
-    fun ladderLit(summary: FeatSummary, ladder: FeatLadder): Int =
-        FeatEngine.rungs(ladder).count { summary.has(it.id) }
-
     /**
      * Positions (unit square) for the personal trial sky: one star per won trial. The first n points are the same for
      * every larger n, so a new win adds a star without moving the old ones.

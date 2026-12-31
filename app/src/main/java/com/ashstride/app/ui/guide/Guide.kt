@@ -98,7 +98,7 @@ enum class GuideTopic(
         GuideFact("What you win", "XP and world dust, a badge, and shards for the Hard and Legendary ones. If you do not make it, you lose nothing."),
     ) }),
     HONOR("honor", "Honor", "For the days you still talk about later.", Color(0xFFC9B2FF), 0.84f, 0.49f, "vigils", { _ -> listOf(
-        GuideFact("Great feats", "Honor is paid for single big efforts: a day of 20,000 steps, a marathon, a week of 100,000. The bigger the feat, the more honor."),
+        GuideFact("Great feats", "Honor is paid for big efforts: in one day, one week, one month or a whole year. The bigger the feat, the more honor. Under Goals in the Observatory you see what comes next."),
         GuideFact("Again and again", "The first time pays the full honor and a badge. Every repeat pays half as much as the one before, but never less than a fifth."),
         GuideFact("What it buys", "${HonorRules.SHARD_COST} honor can be traded for a shard in the Observatory, at most ${HonorRules.WEEKLY_LIMIT} each week."),
     ) }),

@@ -40,6 +40,7 @@ import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.celebrate.Celebration
 import com.ashstride.app.ui.celebrate.MonthLitScene
 import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.AshGhostButton
 import com.ashstride.app.ui.components.Chevron
 import com.ashstride.app.ui.components.Choice
 import com.ashstride.app.ui.components.Figure
@@ -53,6 +54,8 @@ import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.guide.GuideTip
 import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.share.MonthCard
+import com.ashstride.app.ui.share.SharePage
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.year.YearStory
@@ -77,6 +80,8 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     var selected by remember { mutableStateOf<LocalDate?>(null) }
     var story by rememberSaveable { mutableStateOf<Int?>(null) }
     var film by remember { mutableStateOf<Celebration.MonthLit?>(null) }
+    var share by remember { mutableStateOf<YearMonth?>(null) }
+    val flame by model.flame.collectAsStateWithLifecycle()
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
     val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
     val lastMend = remember(ledger) { ledger.filter { it.mended }.maxByOrNull { it.date }?.date }
@@ -144,6 +149,7 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
                 modifier = Modifier.fillMaxWidth(),
             )
             if (mode != 1 && stars.all { it.lit }) AshButton("Watch it light up", { film = model.monthLit(month) }, Modifier.align(Alignment.CenterHorizontally))
+            if (stars.any { it.lit }) AshGhostButton("Share this month", { share = month }, Modifier.align(Alignment.CenterHorizontally))
             if (mode != 1) Legend()
             Text(
                 if (mode == 1) "Tap a day to open it, mend it, or take a Mender back off it."
@@ -184,6 +190,10 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
         if (recap != null) FullScreenLayer({ story = null }) { YearStory(app, recap) { story = null } }
     }
     film?.let { FullScreenLayer({ film = null }) { MonthLitScene(it) { film = null } } }
+    share?.let { m ->
+        val star = flame ?: snap?.flame
+        if (star != null) FullScreenLayer({ share = null }) { SharePage(remember(m, byDate, today, star) { MonthCard(m, byDate, today, star) }) { share = null } }
+    }
     val sel = selected
     if (sel != null) {
         FullScreenLayer({ selected = null }) { DayPage(app, sel, onDate = { selected = it }) { selected = null } }

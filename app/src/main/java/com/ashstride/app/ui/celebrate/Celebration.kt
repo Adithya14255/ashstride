@@ -19,6 +19,12 @@ sealed interface Celebration {
     data class ShardsEarned(val reward: ShardReward) : Celebration
     data class FeatEarned(val record: FeatRecord) : Celebration
 
+    /** Many great feats at once, from days that are long past: they share one moment. */
+    data class FeatsFound(val records: List<FeatRecord>) : Celebration {
+        /** The one that is shown for all of them. */
+        val finest: FeatRecord get() = records.maxWith(compareBy({ it.def.honor }, { it.def.ladder.span }))
+    }
+
     /** Every day of [month] was kept, the days [mended] of it with a Mender. */
     data class MonthLit(val month: YearMonth, val mended: Set<Int>) : Celebration
 

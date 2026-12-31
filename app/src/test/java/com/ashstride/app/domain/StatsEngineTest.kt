@@ -84,7 +84,7 @@ class StatsEngineTest {
             org.junit.Assert.assertTrue("$first", weeks.max() <= best.steps)
         }
         // The page with the feats says the same as the page with the records and the card.
-        assertEquals(best.steps.toDouble(), FeatEngine.evaluate(days).bestWeekSteps, 0.0)
+        assertEquals(best.steps.toDouble(), FeatEngine.evaluate(days).best(FeatLadder.WEEK_STEPS), 0.0)
         assertEquals(best, StatsEngine.summarize(days, TestData.TODAY).bestWeek)
     }
 

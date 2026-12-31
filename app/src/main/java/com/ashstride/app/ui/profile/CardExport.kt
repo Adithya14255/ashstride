@@ -1,9 +1,6 @@
 package com.ashstride.app.ui.profile
 
-import android.content.ContentValues
 import android.content.Context
-import android.graphics.Bitmap
-import android.provider.MediaStore
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -24,6 +21,7 @@ import com.ashstride.app.ui.components.ShaderPaint
 import com.ashstride.app.ui.components.StarShaders
 import com.ashstride.app.ui.components.beastProgram
 import com.ashstride.app.ui.components.chipPicture
+import com.ashstride.app.ui.share.Photos
 import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.widget.WidgetFacts
 import com.ashstride.app.ui.widget.drawWidgetStar
@@ -45,9 +43,17 @@ object CardExport {
      * Does [work] on a picture, one at a time: each takes the phone a moment, and somebody who taps through the stars asks for many. Those that
      * are no longer wanted when their turn comes are never drawn. Null when it could not be done.
      */
-    suspend fun <T : Any> alone(work: () -> T): T? = turn.withLock {
+    suspend fun <T : Any> alone(work: () -> T?): T? = turn.withLock {
         withContext(Dispatchers.Default) {
-            try { work() } catch (e: Exception) { Log.w("Astride", "No picture", e); null }
+            try {
+                work()
+            } catch (e: Exception) {
+                Log.w("Astride", "No picture", e)
+                null
+            } catch (e: OutOfMemoryError) {
+                Log.w("Astride", "No room for a picture", e)
+                null
+            }
         }
     }
 
@@ -122,26 +128,5 @@ object CardExport {
     fun saveYear(context: Context, year: YearCard): Boolean = keep(context, year.recap.year.toString()) { renderYear(context, year, YearCard.W * SCALE) }
 
     /** Puts a picture into Pictures/Astride. False when that did not work. */
-    private fun keep(context: Context, name: String, draw: () -> ImageBitmap): Boolean = try {
-        val picture = draw().asAndroidBitmap()
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "astride_${name}_${System.currentTimeMillis()}.png")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Astride")
-        }
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        if (uri == null) false else {
-            val written = try {
-                resolver.openOutputStream(uri)?.use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
-            } catch (e: Exception) {
-                false
-            }
-            // Nothing half written stays behind in the photos.
-            if (!written) resolver.delete(uri, null, null)
-            written
-        }
-    } catch (e: Exception) {
-        false
-    }
+    private fun keep(context: Context, name: String, draw: () -> ImageBitmap): Boolean = Photos.picture(context, name) { draw().asAndroidBitmap() } != null
 }

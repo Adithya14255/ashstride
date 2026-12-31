@@ -174,7 +174,7 @@ class EveryTapRoadTest(start: String) : EveryTap(start) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TestApp::class, sdk = [34])
 class EveryTapPagesTest(start: String) : EveryTap(start) {
-    companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}") fun pages(): List<Array<Any>> = of(SubScreen.CARDS, SubScreen.HONOR, SubScreen.VIGILS, SubScreen.GUIDE, SubScreen.TIERS, SubScreen.BADGES) }
+    companion object { @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}") fun pages(): List<Array<Any>> = of(SubScreen.CARDS, SubScreen.HONOR, SubScreen.GOALS, SubScreen.VIGILS, SubScreen.GUIDE, SubScreen.TIERS, SubScreen.BADGES) }
 }
 
 /** The same for somebody who began yesterday, on the oldest Android that Astride runs on: nothing earned, nothing hatched, no record to show. */

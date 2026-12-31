@@ -191,6 +191,7 @@ fun ProfileScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (Sub
             Column {
                 LinkRow("Title", title.name) { pickTitle = true }
                 LinkRow("Star gallery and ranks", "Every star you have lit, and which one you wear") { onOpen(SubScreen.TIERS) }
+                LinkRow("Goals", "This week, this month, this year") { onOpen(SubScreen.GOALS) }
                 LinkRow("Badges", "${badges.size} earned") { onOpen(SubScreen.BADGES) }
                 LinkRow("Stats", "Averages, months and records") { onOpen(SubScreen.STATS) }
                 LinkRow("Settings", "Alerts, backup and syncing") { onOpen(SubScreen.SETTINGS) }
@@ -319,7 +320,7 @@ private fun BadgePickerDialog(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(e.title, style = MaterialTheme.typography.bodyLarge)
-                            Text(e.variantLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(e.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (on) Pill("Chosen", Gold)
                     }

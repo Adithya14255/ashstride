@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 class SmoothScrollTest(private val name: String) : FitTest("w364dp-h800dp-560dpi", 1f) {
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun pages(): List<Array<Any>> = listOf("HOME", "STREAK", "SHRINE", "JOURNEY", "PROFILE", "STATS", "BADGES", "SETTINGS", "TIERS", "CARDS", "HONOR", "VIGILS", "WORLD", "GUIDE", "Calendar", "Year").map { arrayOf<Any>(it) }
+        fun pages(): List<Array<Any>> = listOf("HOME", "STREAK", "SHRINE", "JOURNEY", "PROFILE", "STATS", "BADGES", "SETTINGS", "TIERS", "CARDS", "HONOR", "GOALS", "VIGILS", "WORLD", "GUIDE", "Calendar", "Year").map { arrayOf<Any>(it) }
     }
     override fun more() = kotlinx.coroutines.runBlocking {
         app.db.xpDao().insert(com.ashstride.app.data.db.XpEvent(epochMs = 1L, type = "WORLD_BORN", amount = 0, ref = java.time.LocalDate.now().minusDays(40).toString()))

@@ -44,6 +44,7 @@ import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.Figure
 import com.ashstride.app.ui.components.FigureLine
 import com.ashstride.app.ui.components.FigureRow
+import com.ashstride.app.ui.components.LinkRow
 import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
@@ -133,6 +134,7 @@ fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (SubS
                 Figure(Fmt.n(wins.size), "Vigils won", Modifier.weight(1f)) { onOpen(SubScreen.VIGILS) }
             }
         }
+        LinkRow("Goals", "This week, this month, this year") { onOpen(SubScreen.GOALS) }
     }
 
     val c = confirm

@@ -204,13 +204,6 @@ object WorldRules {
 
     fun starDust(star: Int): Int = 20 + 5 * star
 
-    private fun featDust(rim: BadgeRim): Int = when (rim) {
-        BadgeRim.PRISMATIC -> 150
-        BadgeRim.GOLD -> 60
-        BadgeRim.SILVER -> 25
-        else -> 10
-    }
-
     /**
      * Everything that dust is paid for, from the first day on record. What was done before the world was [born] is one sum for each kind,
      * because the walking of all the days before counts like any other. Always worked out from the whole history, so that a day read late
@@ -240,7 +233,7 @@ object WorldRules {
             before = after
         }
         for (v in vigils) out += DustGrant("vigil:${v.challenge.id}", vigilDust(v.challenge.tier), "Vigil kept", v.date)
-        for (f in feats) out += DustGrant("feat:${f.def.id}", featDust(f.def.rim), f.def.title, f.firstDate)
+        for (f in feats) out += DustGrant("feat:${f.def.id}", f.def.honor, f.def.title, f.firstDate)
         for ((shower, steps) in showers) if (steps > 0) out += DustGrant("shower:${shower.ref}", showerDust(shower, steps), if (shower.gentle) "Gentle shower" else "Meteor shower", shower.date)
         val (past, since) = out.partition { it.date.isBefore(born) }
         val sums = past.groupBy { it.source }.map { (kind, all) -> DustGrant(PAST + kind.key, all.sumOf { it.amount }, "Before your world began", born) }

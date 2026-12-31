@@ -95,6 +95,9 @@ import kotlinx.coroutines.withContext
 /** A shower while it is on: what was walked in it so far and the XP that has added. */
 data class MeteorNow(val shower: MeteorShower, val steps: Int, val xp: Int)
 
+/** So many feats one after the other get a moment each. */
+private const val MOST_FEATS_AT_ONCE = 3
+
 /** Holds app-wide state for the screens. All rules live in the domain package; this only wires data to it. */
 class AppModel(private val app: AshstrideApp) {
     private val db = app.db
@@ -663,7 +666,8 @@ class AppModel(private val app: AshstrideApp) {
             } else if (!seenFeats.containsAll(ids)) {
                 val fresh = featNow.records.filter { it.def.id !in seenFeats }
                 uiPrefs.setSeenFeats(seenFeats + ids)
-                _celebrations.value = _celebrations.value + fresh.map { Celebration.FeatEarned(it) }
+                // More than a day can bring: a long import, or new ladders after an update.
+                _celebrations.value = _celebrations.value + if (fresh.size > MOST_FEATS_AT_ONCE) listOf(Celebration.FeatsFound(fresh)) else fresh.map { Celebration.FeatEarned(it) }
             }
             if (paid.isNotEmpty()) _celebrations.value = _celebrations.value + paid.map { Celebration.ShardsEarned(it) }
         }

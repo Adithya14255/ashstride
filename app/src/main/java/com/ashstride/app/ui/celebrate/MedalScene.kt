@@ -89,6 +89,9 @@ internal fun wordsFor(c: Celebration): Lines = when (c) {
     )
     is Celebration.ChallengeWon -> Lines("Vigil complete", ChallengeText.title(c.challenge), ChallengeText.tierName(c.challenge.tier), ChallengeText.rewardText(c.challenge), null)
     is Celebration.FeatEarned -> Lines("Great feat", c.record.def.title, c.record.def.description, "+${Fmt.n(c.record.def.honor)} honor", "Honor buys Mender shards at the observatory.")
+    is Celebration.FeatsFound -> Lines(
+        "Look what you had done", "${Fmt.n(c.records.size)} new badges", "for great feats of your past", "+${Fmt.n(c.records.sumOf { it.honorEarned })} honor", "You find them all under Badges in your profile.",
+    )
     is Celebration.ShardsEarned -> {
         val whole = c.reward.shards >= MenderRules.SHARDS_PER_MENDER
         Lines(if (whole) "A Mender is yours" else if (c.reward.shards == 1) "Shard earned" else "Shards earned", c.reward.title, c.reward.detail, "+" + RewardRules.menderText(c.reward.shards), null)
@@ -108,6 +111,7 @@ internal fun accentFor(c: Celebration): Color = when (c) {
     is Celebration.FlameStage -> flameColors(c.info).mid
     is Celebration.ChallengeWon -> rimColor(c.challenge.rim)
     is Celebration.FeatEarned -> rimColor(c.record.def.rim)
+    is Celebration.FeatsFound -> rimColor(c.finest.def.rim)
     else -> Gold
 }
 
@@ -168,7 +172,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
                             rotationY = 540f * (1f - easeOut(stage.part(BEAT, BEAT + 1150f)))
                             scaleX = easeBack(x); scaleY = scaleX
                         }
-                        is Celebration.FeatEarned -> {
+                        is Celebration.FeatEarned, is Celebration.FeatsFound -> {
                             // Struck like a stamp: falls from close to the eye, then a short tremble.
                             val fall = stage.part(BEAT, BEAT + 190f)
                             val shake = 1f - stage.part(BEAT + 190f, BEAT + 620f)
@@ -186,6 +190,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
                 is Celebration.FlameStage -> FlameView(c.info, Modifier.fillMaxSize())
                 is Celebration.ChallengeWon -> BadgeArt(BadgeKind.CHALLENGE, c.challenge.rim, "", stitched = false, badgeSize = prize)
                 is Celebration.FeatEarned -> BadgeArt(BadgeKind.FEAT, c.record.def.rim, c.record.def.glyph, stitched = false, badgeSize = prize)
+                is Celebration.FeatsFound -> BadgeArt(BadgeKind.FEAT, c.finest.def.rim, c.finest.def.glyph, stitched = false, badgeSize = prize)
                 is Celebration.ShardsEarned -> Canvas(Modifier.fillMaxSize()) { drawShards(c.reward.shards, stage.part(BEAT, BEAT + 1100f)) }
                 is Celebration.LevelUp, is Celebration.WaypointReached, is Celebration.MeteorBegins, is Celebration.MeteorBrought, is Celebration.MonthLit -> Unit
             }
@@ -193,7 +198,7 @@ fun MedalScene(c: Celebration, onDone: () -> Unit) {
         // The flash and its rings go over the prize, so it seems to come out of the light.
         Canvas(Modifier.fillMaxSize()) {
             val at = Offset(size.width / 2f, middle.toPx())
-            val hit = if (c is Celebration.FeatEarned) BEAT + 170f else BEAT
+            val hit = if (c is Celebration.FeatEarned || c is Celebration.FeatsFound) BEAT + 170f else BEAT
             drawShock(at, size.height * 0.46f, light, stage.part(hit, hit + 1200f))
         }
         StageWords(room.top, room.most, height) {

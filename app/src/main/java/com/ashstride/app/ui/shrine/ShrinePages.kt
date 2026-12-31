@@ -23,9 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeText
-import com.ashstride.app.domain.FeatEngine
-import com.ashstride.app.domain.FeatLadder
-import com.ashstride.app.domain.FeatSummary
 import com.ashstride.app.domain.HonorRules
 import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.ShrineSky
@@ -112,32 +109,7 @@ fun HonorPage(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Un
                 Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 4,
             )
         }
-        SkyBody("Honor comes from great feats: single big efforts, whenever they happen. The first time earns a badge and the full honor, and every repeat half as much as the one before, down to a fixed minimum. You have ${Words.count(feats.records.size, "feat")}.")
-        for (ladder in FeatLadder.values()) LadderSection(feats, ladder)
-    }
-}
-
-@Composable
-private fun LadderSection(feats: FeatSummary, ladder: FeatLadder) {
-    val rungs = FeatEngine.rungs(ladder)
-    val lit = ShrineSky.ladderLit(feats, ladder)
-    val next = FeatEngine.nextRung(feats, ladder)
-    val best = feats.best(ladder)
-    Section(ladder.label, note = "Your best: " + (if (ladder == FeatLadder.DAY_DISTANCE) Fmt.km(best) else Fmt.n(best.toLong()))) {
-        Row(Modifier.fillMaxWidth()) {
-            rungs.forEachIndexed { i, def ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LadderStar(rim = def.rim, lit = i < lit, lineLeftLit = i < lit, lineRightLit = i + 1 < lit, first = i == 0, last = i == rungs.lastIndex)
-                    SmallLabel(def.glyph, color = if (i < lit) rimColor(def.rim) else Ui.Text3, textAlign = TextAlign.Center)
-                }
-            }
-        }
-        if (next == null) {
-            SkyBody("All of them reached.", color = Ui.Gold)
-        } else {
-            HairBar((best / next.threshold).toFloat(), color = Ui.Gold)
-            SkyBody("Next: ${next.title}. ${next.description.trimEnd('.')}, for ${Fmt.n(next.honor)} honor.")
-        }
+        SkyBody("Honor comes from great feats: big efforts in one day, week, month or year. The first time earns a badge and the full honor, and every repeat half as much as the one before, down to a fixed minimum. You have ${Words.count(feats.records.size, "feat")}. What comes next stands under Goals in the Observatory.")
     }
 }
 

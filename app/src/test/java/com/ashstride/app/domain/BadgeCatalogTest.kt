@@ -71,4 +71,25 @@ class BadgeCatalogTest {
         assertEquals(BadgeRim.BRONZE, steps.rim)
         assertEquals("100k", steps.glyph)
     }
+
+    @Test
+    fun everyBadgeSaysWhatItIsFor() {
+        val awards = listOf(
+            BadgeAward("streak_30", BadgeVariant.PURE, d("2025-09-05"), 100), BadgeAward("streak_100", BadgeVariant.MENDED, d("2025-11-15"), 300),
+            BadgeAward("steps_1000000", BadgeVariant.STANDARD, d("2025-09-01"), 150),
+        )
+        val feats = FeatEngine.DEFS.map { FeatRecord(it, d("2026-01-31"), 1, it.honor) }
+        val why = BadgeCatalog.entries(awards, listOf(WonChallenge(hard, d("2026-11-28"))), feats).associate { it.badgeId to it.why }
+        assertEquals("30 days in a row, without a single Mender.", why["streak_30"])
+        assertEquals("100 days in a row, with the help of a Mender.", why["streak_100"])
+        assertEquals("You have walked 1,000,000 steps in all.", why["steps_1000000"])
+        assertEquals("You won this vigil. Its task: Walk 97,000 steps between Saturday and Friday.", why["challenge_2026-11-21_HARD"])
+        assertEquals("You walked 42.2 km in one day.", why["feat_day_km_42"])
+        assertEquals("You kept your goal on 300 days of one year.", why["feat_year_days_300"])
+        assertEquals("You kept every day of a whole month.", why["feat_year_months_1"])
+        assertEquals("You kept every day of 12 months in one year.", why["feat_year_months_12"])
+        assertTrue(why.values.all { it.isNotBlank() && it.endsWith(".") })
+        assertEquals("Meet your goal 500 days in a row", BadgeCatalog.howFor("streak_500"))
+        assertEquals("Walk 2,500,000 steps in all", BadgeCatalog.howFor("steps_2500000"))
+    }
 }

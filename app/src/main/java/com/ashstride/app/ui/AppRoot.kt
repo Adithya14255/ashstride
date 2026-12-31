@@ -63,6 +63,7 @@ import com.ashstride.app.ui.profile.CardsScreen
 import com.ashstride.app.ui.profile.ProfileScreen
 import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.settings.SettingsScreen
+import com.ashstride.app.ui.shrine.GoalsPage
 import com.ashstride.app.ui.shrine.HonorPage
 import com.ashstride.app.ui.shrine.MendersPage
 import com.ashstride.app.ui.shrine.ShrineScreen
@@ -98,7 +99,7 @@ private fun StatusBarShade() {
 }
 
 /** Pages opened from one of the tabs. NONE means the tab itself is showing. */
-enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, VIGILS, WORLD, GUIDE }
+enum class SubScreen { NONE, STATS, BADGES, SETTINGS, TIERS, CARDS, MENDERS, HONOR, GOALS, VIGILS, WORLD, GUIDE }
 
 @Composable
 fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen = SubScreen.NONE, quiet: Boolean = false) {
@@ -152,6 +153,7 @@ fun AppRoot(app: AshstrideApp, initialTab: Tab = Tab.HOME, initialSub: SubScreen
                     SubScreen.CARDS -> CardsScreen(app, inner) { sub = SubScreen.NONE }
                     SubScreen.MENDERS -> MendersPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.HONOR -> HonorPage(app, inner) { sub = SubScreen.NONE }
+                    SubScreen.GOALS -> GoalsPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.VIGILS -> VigilsPage(app, inner) { sub = SubScreen.NONE }
                     SubScreen.WORLD -> WorldScreen(app, inner) { sub = SubScreen.NONE }
                     SubScreen.GUIDE -> GuideScreen(app, inner) { sub = SubScreen.NONE }
