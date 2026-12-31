@@ -60,7 +60,7 @@ abstract class FitTest(protected val phone: String, protected val fontScale: Flo
         kotlinx.coroutines.runBlocking { app.model.uiPrefs.setSeenMonths((0L..60L).mapTo(HashSet()) { java.time.YearMonth.now().minusMonths(it) }) }
         history()
         more()
-        kotlinx.coroutines.runBlocking { app.introduced(true); app.newestStar(); app.model.uiPrefs.setWorldMet() }
+        kotlinx.coroutines.runBlocking { app.introduced(true); app.newestStar(); app.model.uiPrefs.setWorldMet(); app.model.uiPrefs.setWallpaperPlace(com.ashstride.app.data.WallpaperPlace.USUAL) }
         rule.mainClock.autoAdvance = false
         waitFor("the history") { app.model.snapshot.value != null && app.model.journeyReady() }
     }

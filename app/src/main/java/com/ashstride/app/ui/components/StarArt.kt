@@ -113,13 +113,16 @@ private fun DrawScope.limb(c: Offset, r: Float, a: Float) {
     )
 }
 
-private val rayPath = Path()
-private val bandPath = Path()
-private val annPath = Path()
+private class Paths { val ray = Path(); val band = Path(); val ann = Path() }
+
+/** Every thread has its own: a widget or a notification is painted in the background while a page draws the same star. */
+private val threadPaths = object : ThreadLocal<Paths>() { override fun initialValue() = Paths() }
+private val paths: Paths get() = threadPaths.get()!!
 
 /** A tapered beam along [angle] degrees from [from] to [len] out, [w0] wide at the start and [w1] at the end, fading away. */
 private fun DrawScope.cone(c: Offset, angle: Float, from: Float, len: Float, w0: Float, w1: Float, color: Color, a: Float) {
     rotate(angle, c) {
+        val rayPath = paths.ray
         rayPath.reset()
         rayPath.moveTo(c.x + from, c.y - w0)
         rayPath.lineTo(c.x + len, c.y - w1)
@@ -139,6 +142,7 @@ private fun DrawScope.cone(c: Offset, angle: Float, from: Float, len: Float, w0:
 
 /** A flat elliptical ring between [rxIn] and [rxOut] (horizontal radii); [ry] is the squash. Zero [rxIn] gives a full ellipse. */
 private fun DrawScope.band(c: Offset, rxIn: Float, rxOut: Float, ry: Float, brush: Brush) {
+    val annPath = paths.ann
     annPath.reset()
     annPath.fillType = PathFillType.EvenOdd
     annPath.addOval(Rect(c.x - rxOut, c.y - rxOut * ry, c.x + rxOut, c.y + rxOut * ry))
@@ -206,6 +210,7 @@ private fun DrawScope.brownDwarf(k: K) {
     clipPath(circlePath(c, r)) {
         for (i in 0 until 10) {
             val y0 = c.y - r + (i + 0.5f) * 2f * r / 10f
+            val bandPath = paths.band
             bandPath.reset()
             for (j in 0..20) {
                 val x = c.x - r + 2f * r * j / 20f
