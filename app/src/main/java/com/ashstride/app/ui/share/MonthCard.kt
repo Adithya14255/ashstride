@@ -160,7 +160,7 @@ class MonthFilm(val card: MonthCard) {
         // The edges fall off a little, as through a lens.
         drawRect(Glow.radial(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.34f), center = Offset(540f, 900f), radius = 1280f))
         if (t < 0.7f) drawRect(Color(0xFF020308).copy(alpha = 0.35f * (1f - part(t, 0f, 0.7f))))
-        if (!still) ink.grain?.let { grain(it, t) }
+        if (!still) ink.grain?.let { drawGrain(it, t) }
     }
 
 
@@ -460,15 +460,6 @@ class MonthFilm(val card: MonthCard) {
         s.forEachIndexed { i, ch -> text(ch.toString(), at, y, px, color, face, 0, Paint.Align.LEFT, 2000f); at += w[i] + gap }
     }
 
-    /** A breath of grain, new in every frame. It also keeps a video from drawing steps into the dark of the sky. */
-    private fun DrawScope.grain(tile: ImageBitmap, t: Float) {
-        val n = (t * 30f + 0.5f).toInt()
-        val dx = -(chance(n, 51) * tile.width).toInt()
-        val dy = -(chance(n, 52) * tile.height).toInt()
-        var y = dy
-        while (y < size.height) { var x = dx; while (x < size.width) { drawImage(tile, Offset(x.toFloat(), y.toFloat())); x += tile.width }; y += tile.height }
-    }
-
     companion object {
         /** The camera begins to go down, and has arrived over the calendar. */
         private const val SINKS = 2.35f
@@ -517,4 +508,13 @@ class MonthFilm(val card: MonthCard) {
             return IntArray(GRAIN * GRAIN) { val v = random.nextGaussian(); ((abs(v) * 7.5).toInt().coerceAtMost(26) shl 24) or if (v > 0) 0xFFFFFF else 0 }
         }
     }
+}
+
+/** A breath of grain, new in every frame. It also keeps a video from drawing steps into the dark of the sky. */
+internal fun DrawScope.drawGrain(tile: ImageBitmap, t: Float) {
+    val n = (t * 30f + 0.5f).toInt()
+    val dx = -(chance(n, 51) * tile.width).toInt()
+    val dy = -(chance(n, 52) * tile.height).toInt()
+    var y = dy
+    while (y < size.height) { var x = dx; while (x < size.width) { drawImage(tile, Offset(x.toFloat(), y.toFloat())); x += tile.width }; y += tile.height }
 }

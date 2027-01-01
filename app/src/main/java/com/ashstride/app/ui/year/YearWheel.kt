@@ -64,31 +64,7 @@ object YearWheel {
         val hand = ((t - SETS_OFF) / ROUND).coerceIn(0f, 1f)
         val lap = if (moving && t > RESTS) ((t - RESTS) / LAP) % 1f else -1f
         val year = r.full.size == 12
-
-        // The way the light has gone: bright between months that are both lit, a trace elsewhere.
-        val box = Size(2 * RADIUS, 2 * RADIUS)
-        val corner = Offset(MID.x - RADIUS, MID.y - RADIUS)
-        if (r.full.isNotEmpty()) for (i in 0 until 12) {
-            val gone = (hand * 12f - i).coerceIn(0f, 1f)
-            if (gone <= 0f) break
-            val both = r.months[i].full && (r.months[(i + 1) % 12].full && (i < 11 || year))
-            if (!both) continue
-            // It fades out before it reaches the animals, so that no line runs through them.
-            val from = -90f + 30f * i + 7f
-            val far = (30f * gone - 14f).coerceIn(0f, 16f)
-            fun along(c: Color) = Brush.linearGradient(0f to Color.Transparent, 0.32f to c, 0.68f to c, 1f to Color.Transparent, start = spot((i + 7f / 30f) / 12f), end = spot((i + 23f / 30f) / 12f))
-            drawArc(along(tones.mid.copy(alpha = 0.22f)), from, far, false, corner, box, style = Stroke(16f))
-            drawArc(along(tones.hot.copy(alpha = 0.60f)), from, far, false, corner, box, style = Stroke(5f))
-            drawArc(along(Color.White), from, far, false, corner, box, style = Stroke(2.2f))
-            // A small star half way, where the arc is free.
-            val half = spot((i + 0.5f) / 12f)
-            val glint = ((hand * 12f - i - 0.5f) * 3f).coerceIn(0f, 1f)
-            val beat = 0.72f + 0.28f * sin(t * 1.7f + i * 2.1f)
-            if (glint > 0f) {
-                drawCircle(Glow.radial(listOf(tones.hot.copy(alpha = 0.5f * glint), Color.Transparent), half, 26f), 26f, half)
-                drawPath(sparklePath(half.x, half.y, 19f * glint * beat, 3.4f * glint), Color.White)
-            }
-        }
+        drawArcs(r, tones, hand, t)
 
         // The year closes behind the animals, so that they stay clear.
         if (moving && year) drawShock(MID, 760f, tones.hot, (t - CLOSED) / 1.7f)
@@ -117,6 +93,33 @@ object YearWheel {
         if (!moving) return
         if (hand > 0f && hand < 1f) drawHand(hand, tones, 1f)
         if (lap >= 0f && r.full.isNotEmpty()) drawHand(lap, tones, 0.55f)
+    }
+
+    /** The way the light has gone when it stands at [hand]: bright between months that are both lit, a trace elsewhere. */
+    fun DrawScope.drawArcs(r: YearRecap, tones: Accent.Tones, hand: Float, t: Float) {
+        val box = Size(2 * RADIUS, 2 * RADIUS)
+        val corner = Offset(MID.x - RADIUS, MID.y - RADIUS)
+        if (r.full.isNotEmpty()) for (i in 0 until 12) {
+            val gone = (hand * 12f - i).coerceIn(0f, 1f)
+            if (gone <= 0f) break
+            val both = r.months[i].full && (r.months[(i + 1) % 12].full && (i < 11 || r.full.size == 12))
+            if (!both) continue
+            // It fades out before it reaches the animals, so that no line runs through them.
+            val from = -90f + 30f * i + 7f
+            val far = (30f * gone - 14f).coerceIn(0f, 16f)
+            fun along(c: Color) = Brush.linearGradient(0f to Color.Transparent, 0.32f to c, 0.68f to c, 1f to Color.Transparent, start = spot((i + 7f / 30f) / 12f), end = spot((i + 23f / 30f) / 12f))
+            drawArc(along(tones.mid.copy(alpha = 0.22f)), from, far, false, corner, box, style = Stroke(16f))
+            drawArc(along(tones.hot.copy(alpha = 0.60f)), from, far, false, corner, box, style = Stroke(5f))
+            drawArc(along(Color.White), from, far, false, corner, box, style = Stroke(2.2f))
+            // A small star half way, where the arc is free.
+            val half = spot((i + 0.5f) / 12f)
+            val glint = ((hand * 12f - i - 0.5f) * 3f).coerceIn(0f, 1f)
+            val beat = 0.72f + 0.28f * sin(t * 1.7f + i * 2.1f)
+            if (glint > 0f) {
+                drawCircle(Glow.radial(listOf(tones.hot.copy(alpha = 0.5f * glint), Color.Transparent), half, 26f), 26f, half)
+                drawPath(sparklePath(half.x, half.y, 19f * glint * beat, 3.4f * glint), Color.White)
+            }
+        }
     }
 
     /** The light that goes round, with the tail it draws behind it. */

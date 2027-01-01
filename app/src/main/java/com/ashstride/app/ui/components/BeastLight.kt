@@ -383,9 +383,10 @@ fun DrawScope.drawShed(run: LightRun, x: Float, tones: Accent.Tones, unit: Float
 /**
  * A lit month waking up in little: [t] seconds after its turn came the light runs round it, closes the outline and floods it, and it stays lit.
  * [room] is what its shape may fill round [at]. [pulse] 0 to 1 is a passing light that makes it swell once more,
- * and [grow] how far the blow of the light pushes it out.
+ * and [grow] how far the blow of the light pushes it out. [strength] fades all of it, and without [wave] no
+ * circle runs out from it.
  */
-fun DrawScope.drawWaking(beast: LitBeast, run: LightRun, at: Offset, room: Float, tones: Accent.Tones, t: Float, seconds: Float, ghost: Float, pulse: Float = 0f, sheen: Float = -1f, grow: Float = 0.11f) {
+fun DrawScope.drawWaking(beast: LitBeast, run: LightRun, at: Offset, room: Float, tones: Accent.Tones, t: Float, seconds: Float, ghost: Float, pulse: Float = 0f, sheen: Float = -1f, grow: Float = 0.11f, strength: Float = 1f, wave: Boolean = true) {
     val closes = 0.85f
     val x = (t / closes).coerceIn(0f, 1f).pow(1.2f)
     val open = ((t - closes + 0.03f) / 0.75f).coerceIn(0f, 1f)
@@ -394,17 +395,17 @@ fun DrawScope.drawWaking(beast: LitBeast, run: LightRun, at: Offset, room: Float
     val stand = BeastPlace(run.beast, at, room * (1f + grow * sin(blow * PI.toFloat()) * (1f - 0.4f * blow) + 0.05f * pulse))
     val unit = room / 300f
     val breath = 0.88f + 0.12f * sin(seconds * 1.3f + run.beast.month * 0.9f)
-    drawLitBeast(beast, stand.middle, stand.side, tones, seconds + run.beast.month * 7f, flood, run.stars.last(), ghost, sheen, glow = breath * (1f + 0.55f * pulse))
+    drawLitBeast(beast, stand.middle, stand.side, tones, seconds + run.beast.month * 7f, flood, run.stars.last(), ghost, sheen, glow = breath * (1f + 0.55f * pulse), strength = strength)
     if (t <= 0f || t > closes + 1.5f) return
-    drawLightRun(run, x, tones, unit * 1.5f, fade = 1f - ((t - closes) / 0.55f).coerceIn(0f, 1f), seconds = seconds, dust = 26, place = stand::of)
+    drawLightRun(run, x, tones, unit * 1.5f, fade = strength * (1f - ((t - closes) / 0.55f).coerceIn(0f, 1f)), seconds = seconds, dust = 26, place = stand::of)
     val gone = (t - closes) / 1.4f
-    drawShed(run, gone, tones, unit * 1.7f, 44, stand::of)
-    if (gone > 0f && gone < 1f) {
+    if (strength > 0.5f) drawShed(run, gone, tones, unit * 1.7f, 44, stand::of)
+    if (wave && gone > 0f && gone < 1f) {
         val o = 1f - gone
         val r = room * (0.28f + 0.50f * (1f - o * o * o))
-        drawCircle(tones.hot.copy(alpha = 0.20f * o * o), r, at, style = Stroke(9f * unit * 1.5f * o))
-        drawCircle(Color.White.copy(alpha = 0.55f * o * o), r, at, style = Stroke(1.6f * unit * 1.5f))
-        val f = (1f - gone * 2.4f).coerceAtLeast(0f)
+        drawCircle(tones.hot.copy(alpha = 0.20f * o * o * strength), r, at, style = Stroke(9f * unit * 1.5f * o))
+        drawCircle(Color.White.copy(alpha = 0.55f * o * o * strength), r, at, style = Stroke(1.6f * unit * 1.5f))
+        val f = (1f - gone * 2.4f).coerceAtLeast(0f) * strength
         if (f > 0f) drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.75f * f), tones.hot.copy(alpha = 0.35f * f), Color.Transparent), stand.of(run.stars.last()), room * 0.55f), room * 0.55f, stand.of(run.stars.last()))
     }
 }

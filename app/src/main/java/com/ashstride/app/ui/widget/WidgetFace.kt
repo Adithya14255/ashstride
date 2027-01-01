@@ -53,6 +53,9 @@ class WidgetPlan(w: Float, h: Float, dp: Float) {
     }
 }
 
+/** How large the star itself is when it stands in its ring in an area of this size. The disk of TON 618 reaches further out. */
+internal fun widgetStarSide(star: Int, width: Float, height: Float): Float = minOf(width / 330f, height / 236f) * (if (star == FlameEngine.STAR_COUNT - 1) 300f else 244f)
+
 /**
  * Today's star with the steps ring round it, exactly as on the Home page, as it looks after [seconds]; [filled] is how far the ring has
  * come. Without a [ring] there is only the star, as large as fits.
@@ -61,7 +64,7 @@ fun DrawScope.drawWidgetStar(shader: ShaderPaint, ring: RingShaders?, f: WidgetF
     if (ring == null) { drawShaderStar(shader, f.flame, seconds); return }
     val u = minOf(size.width / 330f, size.height / 236f)
     val star = f.flame.star
-    val side = u * (if (star == FlameEngine.STAR_COUNT - 1) 300f else 244f)
+    val side = widgetStarSide(star, size.width, size.height)
     val rx = 146f * u
     drawShaderRing(ring, star, filled, 1f, front = false, seconds = seconds, rx = rx)
     inset((size.width - side) / 2f, (size.height - side) / 2f) { drawShaderStar(shader, f.flame, seconds) }

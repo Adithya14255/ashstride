@@ -95,7 +95,6 @@ import com.ashstride.app.ui.say
 import com.ashstride.app.ui.theme.Accent
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
-import com.ashstride.app.ui.widget.WidgetFacts
 import com.ashstride.app.ui.widget.drawWidgetStar
 import com.ashstride.app.ui.world.drawBeast
 import kotlin.math.PI
@@ -117,9 +116,7 @@ private const val MONTHS = 1
 fun YearStory(app: AshstrideApp, recap: YearRecap, onDone: () -> Unit) {
     val context = LocalContext.current
     val name by app.model.uiPrefs.nameFlow.collectAsStateWithLifecycle("")
-    val card = remember(recap, name) {
-        YearCard(recap, name.trim(), app.model.story.waypoints[recap.farthest].name, WidgetFacts(1, 1, recap.endStreak, starPreviewInfo(recap.star)))
-    }
+    val card = remember(recap, name) { yearCard(recap, name, app.model.story) }
     val words = remember(card) { YearWords(recap, card) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     var held by remember { mutableStateOf(false) }

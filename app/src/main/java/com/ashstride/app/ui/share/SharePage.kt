@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,41 +35,40 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.ashstride.app.domain.Constellations
 import com.ashstride.app.ui.components.AshButton
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.Choice
 import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.StarfieldBackground
-import com.ashstride.app.ui.components.rememberBeastProgram
-import com.ashstride.app.ui.components.rememberLitBeast
 import com.ashstride.app.ui.components.rememberReduceMotion
-import com.ashstride.app.ui.components.rememberStarShader
 import com.ashstride.app.ui.profile.CardExport
 import com.ashstride.app.ui.rememberSafeScope
 import com.ashstride.app.ui.say
-import com.ashstride.app.ui.theme.AppFonts
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val VIDEO = 1
+
+/** As wide as the preview is on most phones. */
+private const val PREVIEW_WIDTH = 1080
 
 /** How long the end of the video stays before it begins again. */
 private const val REST = 1.2f
 
-/** A month as a picture or a video for a story: how it will look, and two buttons. */
+/** A month or a year as a picture or a video for a story: how it will look, and two buttons. */
 @Composable
-fun SharePage(card: MonthCard, onBack: () -> Unit) {
+fun SharePage(reel: Reel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberSafeScope()
     var kind by rememberSaveable { mutableIntStateOf(0) }
-    val film = remember(card) { MonthFilm(card) }
-    // What has been made of this month already, so that saving and then sharing makes it only once.
-    val made = remember(card) { mutableStateMapOf<Int, Uri>() }
+    // What has been made of it already, so that saving and then sharing makes it only once.
+    val made = remember(reel) { mutableStateMapOf<Int, Uri>() }
     var work by remember { mutableStateOf<Job?>(null) }
     val done = remember { mutableFloatStateOf(0f) }
     val busy = work != null
@@ -80,7 +80,7 @@ fun SharePage(card: MonthCard, onBack: () -> Unit) {
             val here = coroutineContext
             val uri = CardExport.alone {
                 made[what]?.takeIf { Photos.there(context, it) }
-                    ?: if (what == VIDEO) MonthMaker.saveFilm(context, card) { here.ensureActive(); done.floatValue = it } else MonthMaker.savePicture(context, card)
+                    ?: if (what == VIDEO) ReelMaker.saveFilm(context, reel) { here.ensureActive(); done.floatValue = it } else ReelMaker.savePicture(context, reel)
             }
             ensureActive()
             if (uri == null) say(context, if (what == VIDEO) "The video could not be made" else "The picture could not be saved")
@@ -98,15 +98,15 @@ fun SharePage(card: MonthCard, onBack: () -> Unit) {
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BackHeader("Share your month", onBack)
+            BackHeader(reel.title, onBack)
             Choice(listOf("Static image", "Cinematic video"), kind, onSelect = { if (!busy) kind = it })
             Box(
                 Modifier.weight(1f).aspectRatio(MonthCard.W / MonthCard.H.toFloat(), matchHeightConstraintsFirst = true).clip(RoundedCornerShape(Ui.Radius)).background(Ui.CardLo)
-                    .semantics { contentDescription = "${film.name} ${card.month.year}, ${card.kept} days kept" },
+                    .semantics { contentDescription = reel.about },
             ) {
-                Preview(card, film, video = kind == VIDEO, making = if (busy && kind == VIDEO) ({ done.floatValue }) else null)
+                Preview(reel, video = kind == VIDEO, making = if (busy && kind == VIDEO) ({ done.floatValue }) else null)
             }
-            SmallLabel(if (kind == VIDEO) "${Math.round(film.seconds)} seconds, no sound" else "Full screen, highest quality")
+            SmallLabel(if (kind == VIDEO) "${Math.round(reel.seconds)} seconds, no sound" else "Full screen, highest quality")
             AshButton(
                 when {
                     !busy -> "Share"
@@ -126,11 +126,14 @@ fun SharePage(card: MonthCard, onBack: () -> Unit) {
 
 /** The picture as it will be, or the video, over and over. While it is being made it shows the place that has been reached. */
 @Composable
-private fun Preview(card: MonthCard, film: MonthFilm, video: Boolean, making: (() -> Float)?) {
+private fun Preview(reel: Reel, video: Boolean, making: (() -> Float)?) {
     val context = LocalContext.current
-    val beast = rememberLitBeast(Constellations.forMonth(card.month.monthValue).key, 620, rememberBeastProgram())
-    val shader = rememberStarShader(card.star.star)
-    val ink = remember(beast, shader) { MonthInk(beast, shader, AppFonts.display(context), AppFonts.label(context)) }
+    val painter by produceState<Painter?>(null, reel) { value = withContext(Dispatchers.Default) { reel.painter(context, PREVIEW_WIDTH, chip = true, grain = false) } }
+    val paint = painter
+    if (paint == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { SmallLabel("Getting it ready...") }
+        return
+    }
     val still = rememberReduceMotion()
     val time = remember(video) { mutableFloatStateOf(0f) }
     val plays = video && !still && making == null
@@ -138,18 +141,18 @@ private fun Preview(card: MonthCard, film: MonthFilm, video: Boolean, making: ((
         if (!plays) return@LaunchedEffect
         var last = -1L
         while (true) withFrameNanos { now ->
-            if (last >= 0L) time.floatValue = (time.floatValue + (now - last) / 1e9f).let { if (it > film.seconds + REST) 0f else it }
+            if (last >= 0L) time.floatValue = (time.floatValue + (now - last) / 1e9f).let { if (it > reel.seconds + REST) 0f else it }
             last = now
         }
     }
     Canvas(Modifier.fillMaxSize()) {
         val t = when {
-            !video || still && making == null -> film.seconds
+            !video || still && making == null -> reel.seconds
             // In steps: the chip is needed for the video itself.
-            making != null -> (making() * film.seconds * 2f).toInt() / 2f
-            else -> time.floatValue.coerceAtMost(film.seconds)
+            making != null -> (making() * reel.seconds * 2f).toInt() / 2f
+            else -> time.floatValue.coerceAtMost(reel.seconds)
         }
-        with(film) { drawMonth(ink, t, still = !video) }
+        paint(t, !video)
     }
 }
 

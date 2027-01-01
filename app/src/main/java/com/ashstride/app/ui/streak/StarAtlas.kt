@@ -43,6 +43,7 @@ import com.ashstride.app.domain.Star
 import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StarMagnitude
 import com.ashstride.app.domain.StarState
+import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.LightRun
 import com.ashstride.app.ui.components.NewArt
@@ -416,7 +417,7 @@ fun Planisphere(
             canvas.nativeCanvas.drawText(year.toString(), c.x, c.y + 6.dp.toPx(), yearPaint)
             val lit = months.sumOf { StarChart.litCount(it) }
             centre.textSize = 12.5.dp.toPx()
-            canvas.nativeCanvas.drawText("$lit stars lit", c.x, c.y + 28.dp.toPx(), centre)
+            canvas.nativeCanvas.drawText(Words.count(lit, "star") + " lit", c.x, c.y + 28.dp.toPx(), centre)
         }
     }
     }

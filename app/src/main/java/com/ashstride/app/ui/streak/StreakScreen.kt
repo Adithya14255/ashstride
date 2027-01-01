@@ -55,10 +55,13 @@ import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.guide.GuideTip
 import com.ashstride.app.ui.guide.GuideTopic
 import com.ashstride.app.ui.share.MonthCard
+import com.ashstride.app.ui.share.MonthReel
 import com.ashstride.app.ui.share.SharePage
+import com.ashstride.app.ui.share.YearReel
 import com.ashstride.app.ui.theme.Sky
 import com.ashstride.app.ui.theme.Ui
 import com.ashstride.app.ui.year.YearStory
+import com.ashstride.app.ui.year.yearCard
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -81,6 +84,8 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     var story by rememberSaveable { mutableStateOf<Int?>(null) }
     var film by remember { mutableStateOf<Celebration.MonthLit?>(null) }
     var share by remember { mutableStateOf<YearMonth?>(null) }
+    var shareYear by remember { mutableStateOf<Int?>(null) }
+    val name by model.uiPrefs.nameFlow.collectAsStateWithLifecycle("")
     val flame by model.flame.collectAsStateWithLifecycle()
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
     val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
@@ -165,8 +170,14 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
                 SerifNumber("${month.year}", 24.sp)
                 Arrow(left = false, enabled = month.year < today.year) { month = month.plusYears(1) }
             }
-            val recap = remember(ledger, month.year, today) { YearRecapEngine.of(month.year, ledger, model.story.waypoints.map { it.km }, today) }
-            if (recap != null) AshButton("Play your ${month.year}", { story = month.year }, Modifier.align(Alignment.CenterHorizontally))
+            // In the first days of January there is nothing to tell of the new year yet: then the last one still stands here.
+            val told = remember(ledger, month.year, today) {
+                listOf(month.year, today.year - 1).firstOrNull { (it == month.year || month.year == today.year) && YearRecapEngine.of(it, ledger, model.story.waypoints.map { w -> w.km }, today) != null }
+            }
+            if (told != null) {
+                AshButton("Play your $told", { story = told }, Modifier.align(Alignment.CenterHorizontally))
+                AshGhostButton(if (told == month.year) "Share this year" else "Share your $told", { shareYear = told }, Modifier.align(Alignment.CenterHorizontally))
+            }
             Planisphere(
                 year = month.year,
                 byDate = byDate,
@@ -192,7 +203,13 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     film?.let { FullScreenLayer({ film = null }) { MonthLitScene(it) { film = null } } }
     share?.let { m ->
         val star = flame ?: snap?.flame
-        if (star != null) FullScreenLayer({ share = null }) { SharePage(remember(m, byDate, today, star) { MonthCard(m, byDate, today, star) }) { share = null } }
+        if (star != null) FullScreenLayer({ share = null }) { SharePage(remember(m, byDate, today, star) { MonthReel(MonthCard(m, byDate, today, star)) }) { share = null } }
+    }
+    shareYear?.let { year ->
+        val reel = remember(ledger, year, today, name) {
+            YearRecapEngine.of(year, ledger, model.story.waypoints.map { it.km }, today)?.let { YearReel(yearCard(it, name, model.story), byDate, today) }
+        }
+        if (reel != null) FullScreenLayer({ shareYear = null }) { SharePage(reel) { shareYear = null } }
     }
     val sel = selected
     if (sel != null) {
