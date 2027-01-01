@@ -1,0 +1,51 @@
+<!DOCTYPE html><meta charset=utf-8><link rel=stylesheet href=base.css><style>
+.k{position:relative;width:1536px;height:864px;overflow:hidden;font-variant-numeric:lining-nums}.k>*{position:absolute}.c{font-family:SairaC}
+.cut{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+</style><body><div id=o></div><script>
+let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const stars=(w,h,n)=>{let s='';for(let i=0;i<n;i++)s+=`<circle cx=${rnd()*w} cy=${rnd()*h} r=${(.5+rnd()*rnd()*1.8).toFixed(2)} fill=#fff opacity=${(.1+rnd()*.5).toFixed(2)} />`;return `<svg style="inset:0" width=${w} height=${h}>${s}</svg>`};
+const B=[['streak_silver','200 days','Longest streaks'],['steps_gold','5M steps','Lifetime'],['feat_prism','The Marathon','42 km in a day'],['vigil_gold','Hard vigil','One Great Day'],['steps_silver','1M steps','Lifetime']];
+const ST=[['Total steps','6,406,335',.86],['Distance walked','4,932 km',.7],['Best day','51,764',.95],['Best week','136,865',.8],['Goal days','463 of 505',.76],['Longest flawless streak','132 days',.6]];
+const K=[];
+/* 1 console */
+K.push(`<div class=k style="background:#0a0a10;font-family:Saira">${stars(1536,864,120)}
+<div class=c style="left:-10px;top:-40px;font-weight:700;font-size:330px;line-height:1;letter-spacing:-12px;color:transparent;-webkit-text-stroke:1.5px #ffffff1c;white-space:nowrap">TON 618</div>
+<img src=a/asset13r.webp style="left:-250px;top:-8px;width:1160px">
+<div style="inset:0;background:linear-gradient(90deg,#0a0a1000 42%,#0a0a10e6 58%)"></div><div style="left:0;right:0;bottom:0;height:320px;background:linear-gradient(#0a0a1000,#0a0a10 80%)"></div>
+<div style="left:56px;top:44px;display:flex;align-items:center;gap:16px"><img src=a/rank_6.webp style="width:92px"><div><div class=c style="font-size:30px;font-weight:700;line-height:1">Celestial</div><div style="font-size:17px;color:#b6b0c8;margin-top:5px">Level 82</div></div></div>
+<div style="left:56px;bottom:52px"><div class=c style="font-size:30px;font-weight:500;color:#cdb2ff">Day 252 &nbsp;/&nbsp; TON 618</div><div class=c style="font-size:112px;font-weight:700;line-height:.95;letter-spacing:-3px">Wanderer</div><div style="font-size:20px;color:#b6b0c8;margin-top:8px">The Long Walker &nbsp;/&nbsp; now at The Glass Overlook</div></div>
+<div style="left:790px;top:54px;width:330px"><div class=c style="font-size:21px;font-weight:700;color:#cdb2ff;margin-bottom:12px">Record</div>${ST.map((s,i)=>`<div style="padding:12px 16px;background:${i%2?'transparent':'#ffffff0f'}"><div style="font-size:16px;color:#b6b0c8">${s[0]}</div><div class=c style="font-size:31px;font-weight:700;line-height:1.1">${s[1]}</div></div>`).join('')}
+<div class=cut style="margin-top:22px;background:#cdb2ff;color:#160a2c;padding:16px 20px;display:flex;justify-content:space-between;align-items:center"><span class=c style="font-size:20px;font-weight:700">Streak XP</span><span class=c style="font-size:34px;font-weight:700">18,016</span></div></div>
+<div style="left:1150px;top:54px;width:334px;display:grid;gap:12px"><div class=c style="font-size:21px;font-weight:700;color:#cdb2ff">Honours</div>${B.map((b,i)=>`<div class=cut style="background:${['#cfd6e61f','#f0c86929','#c59bff2e','#f0c86929','#cfd6e61f'][i]};height:131px;display:flex;align-items:center;gap:16px;padding:0 18px"><img src=a/${b[0]}.webp style="width:96px"><div><div class=c style="font-size:27px;font-weight:700;line-height:1.05">${b[1]}</div><div style="font-size:16px;color:#c3bed1;margin-top:5px">${b[2]}</div></div></div>`).join('')}</div>
+<div class=c style="right:52px;bottom:14px;font-size:15px;color:#8d899b">Astride</div></div>`);
+/* 2 showcase */
+const pip=[['dragon','Dec'],['wolf','Jan'],['lion','May'],['swan','Jun']];
+K.push(`<div class=k style="background:#0c1524;font-family:Figtree"><img src=a/p13.webp style="left:-330px;top:-20px;width:1420px"><div style="inset:0;background:linear-gradient(90deg,#0c152400 34%,#0c1524d9 53%,#0c1524 62%)"></div><div style="left:0;top:0;width:700px;height:260px;background:linear-gradient(#0a1020cc,#0a102000)"></div><div style="left:0;bottom:0;width:900px;height:230px;background:linear-gradient(#0a102000,#0a1020d9)"></div>
+<div style="left:52px;top:40px"><div style="font:400 60px/1 Marcellus">Wanderer</div><div style="font-size:21px;margin-top:10px;color:#e7e2f4">Celestial &nbsp; Level 82</div></div>
+<div style="left:52px;bottom:44px;font:400 30px/1.2 Marcellus">The Glass Overlook<div style="font:400 18px Figtree;color:#cfd3e6;margin-top:5px">place 14 of 24 on the road</div></div>
+<div style="left:52px;top:196px;display:grid;gap:14px">${pip.map((p,i)=>`<div style="width:82px;height:82px;border-radius:50%;background:#0a1020e0;border:2px solid ${i<3?'#f0d9a0':'#ffffff55'};display:grid;place-items:center"><img src=a/${p[0]}.webp style="width:72px;filter:brightness(1.6) contrast(1.4)"></div>`).join('')}</div>
+<div style="left:792px;top:46px;width:692px;height:236px;border-radius:18px;background:linear-gradient(100deg,#2a1c5c,#141430);overflow:hidden"><img src=a/asset13r.webp style="position:absolute;left:-46px;top:-52px;width:430px"><div style="position:absolute;left:370px;top:34px"><div style="font:400 34px/1 Marcellus">TON 618</div><div style="font:400 86px/1 Marcellus;margin-top:14px">252</div><div style="font-size:18px;color:#cfc4ee;margin-top:4px">day streak, 119 of them flawless</div></div></div>
+<div style="left:792px;top:304px;width:692px;display:grid;grid-template-columns:1fr 1fr;column-gap:44px">${ST.map(s=>`<div style="display:flex;justify-content:space-between;align-items:baseline;padding:13px 0;border-bottom:1px solid #ffffff1f"><span style="font-size:18px;color:#b9c0d8">${s[0].replace('Longest flawless streak','Flawless best')}</span><span style="font-size:22px;font-weight:600">${s[1]}</span></div>`).join('')}</div>
+<div style="left:792px;top:512px;width:692px;display:grid;grid-template-columns:repeat(5,1fr);gap:12px">${B.map((b,i)=>`<div style="height:300px;border-radius:14px;overflow:hidden;background:#ffffff10;text-align:center"><div style="height:150px;display:grid;place-items:center;background:linear-gradient(160deg,${['#6d7890,#3b4358','#b98534,#6b4517','#8d5fc9,#46307c','#b98534,#6b4517','#6d7890,#3b4358'][i]})"><img src=a/${b[0]}.webp style="width:112px"></div><div style="font:400 21px/1.15 Marcellus;padding:16px 8px 6px">${b[1]}</div><div style="font-size:16px;color:#b9c0d8;padding:0 10px">${b[2]}</div></div>`).join('')}</div>
+<div style="right:52px;bottom:14px;font:400 17px Marcellus;color:#aab2cc">Astride</div></div>`);
+/* 3 atlas plate */
+const cx=520,cy=432,mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],lit=[31,26,30,30,31,30,30,31,30,31,21,0],len=[31,28,31,30,31,30,31,31,30,31,30,31];
+let sv='';for(let m=0;m<12;m++){for(let d=0;d<len[m];d++){const a=(m*30+ (d+1)*28/len[m]-89)*Math.PI/180,r=350,on=d<lit[m];sv+=`<circle cx=${cx+r*Math.cos(a)} cy=${cy+r*Math.sin(a)} r=${on?3.6:2} fill=${on?'#fff':'none'} stroke=#ffffff66 stroke-width=${on?0:1} />`}
+const a=(m*30-90)*Math.PI/180;sv+=`<path d="M${cx+326*Math.cos(a)} ${cy+326*Math.sin(a)}L${cx+398*Math.cos(a)} ${cy+398*Math.sin(a)}" stroke=#ffffff44 />`;const b=(m*30-75)*Math.PI/180;sv+=`<text x=${cx+384*Math.cos(b)} y=${cy+384*Math.sin(b)+6} fill=#d6d0e8 font-family=Marcellus font-size=18 text-anchor=middle>${mon[m]}</text>`}
+K.push(`<div class=k style="background:radial-gradient(60% 90% at 34% 50%,#181233,#0a0916 70%);font-family:Figtree">${stars(1536,864,90)}
+<svg width=1536 height=864 style="inset:0"><circle cx=${cx} cy=${cy} r=326 fill=none stroke=#ffffff44 /><circle cx=${cx} cy=${cy} r=406 fill=none stroke=#ffffff55 />${sv}</svg>
+<img src=a/dragon.webp style="left:240px;top:152px;width:560px;opacity:.16"><img src=a/asset13r.webp style="left:190px;top:172px;width:660px">
+<div style="left:1000px;top:70px;width:470px"><div style="font:400 66px/1 Marcellus">Wanderer</div><div style="font-size:20px;color:#c3bbdc;margin-top:12px">Celestial, level 82</div>
+<div style="font:400 150px/1 Marcellus;margin-top:40px">252</div><div style="font-size:21px;color:#c3bbdc">days under TON 618</div>
+<div style="margin-top:32px">${ST.slice(0,4).map(s=>`<div style="display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #ffffff26;padding:12px 0"><span style="font-size:18px;color:#c3bbdc">${s[0]}</span><span style="font:400 27px Marcellus">${s[1]}</span></div>`).join('')}</div>
+<div style="display:flex;gap:16px;margin-top:20px">${B.slice(0,4).map(b=>`<img src=a/${b[0]}.webp style="width:100px">`).join('')}</div></div>
+<div style="left:1000px;bottom:26px;font:400 17px Marcellus;color:#8f88a8">Astride, 2026. Each point is a day the goal was met.</div></div>`);
+/* 4 story */
+K.push(`<div class=k style="width:864px;height:1536px;background:linear-gradient(#0a0816,#150e2e 45%,#07060d);font-family:Sora">${stars(864,1536,150)}
+<div style="left:64px;right:64px;top:70px;display:flex;justify-content:space-between;align-items:center"><div style="font-size:40px;font-weight:600;letter-spacing:-1px">Wanderer</div><div style="font-size:24px;color:#bdb2dc">Lv. 82 Celestial</div></div>
+<img src=a/asset13r.webp style="left:-268px;top:90px;width:1400px">
+<div style="left:64px;top:990px"><div style="font-size:250px;font-weight:700;letter-spacing:-14px;line-height:.86">252</div><div style="font-size:34px;color:#d8ceef;margin-top:26px">days in a row</div></div>
+<div style="right:64px;top:1010px;display:grid;gap:14px;justify-items:end">${B.slice(0,3).map(b=>`<img src=a/${b[0]}.webp style="width:92px">`).join('')}</div>
+<div style="left:64px;right:64px;bottom:76px;display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid #ffffff2b;padding-top:24px">${[['6.4M','steps'],['4,932','km'],['51,764','best day']].map(s=>`<div><div style="font-size:42px;font-weight:600;letter-spacing:-1.500px">${s[0]}</div><div style="font-size:23px;color:#bdb2dc">${s[1]}</div></div>`).join('')}</div></div>`);
+const q=new URLSearchParams(location.search).get('i');o.innerHTML=q==null?K.join(''):K[q];
+</script>

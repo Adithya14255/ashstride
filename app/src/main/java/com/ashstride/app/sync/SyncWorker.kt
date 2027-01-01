@@ -8,7 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.notify.NotificationEngine
-import com.ashstride.app.widget.AshWidgetProvider
+import com.ashstride.app.widget.Widgets
 import java.util.concurrent.TimeUnit
 
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -18,7 +18,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // Fresh steps may cross the goal or earn a badge, so check alerts and redraw the widget right away.
         try {
             NotificationEngine.run(app)
-            AshWidgetProvider.refresh(app)
+            Widgets.refresh(app)
         } catch (e: Exception) {
             // Alerts are best effort; the 15-minute reminder job tries again.
         }

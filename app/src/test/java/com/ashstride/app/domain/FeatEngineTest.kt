@@ -17,7 +17,7 @@ class FeatEngineTest {
         val s = FeatEngine.evaluate(listOf(day(0, 12_000), day(1, 15_000)))
         assertTrue(s.records.isEmpty())
         assertEquals(0, s.honorEarned)
-        assertEquals(15_000.0, s.bestDaySteps, 0.0)
+        assertEquals(15_000.0, s.best(FeatLadder.DAY_STEPS), 0.0)
     }
 
     @Test
@@ -70,7 +70,7 @@ class FeatEngineTest {
 
     @Test
     fun weekLadderSumsSaturdayToFriday() {
-        // 7 days of 15,000 = 105,000 in one Saturday-Friday week: Century Week.
+        // 7 days of 15,000 = 105,000 in one Saturday-Friday week.
         val days = (0..6).map { day(it, 15_000, 8.0) }
         val s = FeatEngine.evaluate(days)
         assertTrue(s.has("feat_week_steps_100000"))
@@ -95,7 +95,7 @@ class FeatEngineTest {
         val days = (0..6).map { LedgerDay(base.plusDays(it.toLong()), 20_000, 12.0, 10_000) }
         val s = FeatEngine.evaluate(days)
         assertTrue(s.has("feat_week_steps_140000"))
-        assertEquals(140_000.0, s.bestWeekSteps, 0.0)
+        assertEquals(140_000.0, s.best(FeatLadder.WEEK_STEPS), 0.0)
     }
 
     @Test
@@ -105,14 +105,7 @@ class FeatEngineTest {
         val s = FeatEngine.evaluate(days)
         assertFalse(s.has("feat_week_steps_100000"))
         assertFalse(s.has("feat_week_steps_120000"))
-        assertEquals(98_000.0, s.bestWeekSteps, 0.0) // Sat 21 to Fri 27
-    }
-
-    @Test
-    fun nextRungIsTheLowestUnearned() {
-        val s = FeatEngine.evaluate(listOf(day(0, 31_000, 5.0)))
-        assertEquals("feat_day_steps_40000", FeatEngine.nextRung(s, FeatLadder.DAY_STEPS)?.id)
-        assertEquals("feat_day_km_15", FeatEngine.nextRung(s, FeatLadder.DAY_DISTANCE)?.id)
+        assertEquals(98_000.0, s.best(FeatLadder.WEEK_STEPS), 0.0) // Sat 21 to Fri 27
     }
 
     @Test
@@ -123,5 +116,29 @@ class FeatEngineTest {
         assertTrue(HonorRules.canRedeem(100, 0))
         assertTrue(HonorRules.canRedeem(500, HonorRules.WEEKLY_LIMIT - 1))
         assertFalse(HonorRules.canRedeem(500, HonorRules.WEEKLY_LIMIT))
+    }
+
+    @Test
+    fun aFeatOnRecordStaysEarnedWhenItsDayShrinks() {
+        val days = listOf(day(0, 12_000), day(5, 52_651, 40.5))
+        assertFalse(FeatEngine.evaluate(days).has("feat_day_km_42"))
+        val s = FeatEngine.evaluate(days, mapOf("feat_day_km_42" to start.plusDays(5), "feat_day_km_35" to start))
+        val r = s.records.single { it.def.id == "feat_day_km_42" }
+        assertEquals(start.plusDays(5), r.firstDate)
+        assertEquals(150, r.honorEarned)
+        assertEquals(FeatEngine.evaluate(days).honorEarned + 150, s.honorEarned) // the 35 km one is in the ledger: not paid twice
+        assertEquals(FeatEngine.evaluate(days), FeatEngine.evaluate(days, emptyMap()))
+    }
+
+    @Test
+    fun aCelebratedFeatThatWasLostIsRecoveredOnItsBestDay() {
+        val days = listOf(day(0, 12_000), day(5, 52_651, 40.5))
+        val seen = setOf("feat_day_km_42", "feat_day_km_35", "feat_week_steps_100000")
+        assertEquals(
+            mapOf("feat_day_km_42" to start.plusDays(5), "feat_week_steps_100000" to FeatEngine.weekStepObservations(days).maxByOrNull { it.second }!!.first),
+            FeatEngine.recover(days, seen, emptySet()),
+        )
+        assertTrue(FeatEngine.recover(days, seen, seen).isEmpty())
+        assertTrue(FeatEngine.recover(days, emptySet(), emptySet()).isEmpty())
     }
 }

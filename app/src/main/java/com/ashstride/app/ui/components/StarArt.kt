@@ -6,11 +6,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -22,16 +20,14 @@ import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameEngine
 import com.ashstride.app.domain.FlameInfo
 import com.ashstride.app.ui.theme.Gold
-import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 
 private const val TAU = 6.2831855f
-private const val HALF_PI = 1.5707964f
 
 /** Cheap deterministic noise in 0..1, stable between frames. */
 private fun hash(n: Int): Float {
@@ -78,7 +74,7 @@ private fun circlePath(c: Offset, r: Float): Path = Path().apply { addOval(Rect(
 private fun DrawScope.glow(c: Offset, rad: Float, color: Color, a: Float) {
     if (rad <= 0f || a <= 0f) return
     drawCircle(
-        Brush.radialGradient(listOf(color.copy(alpha = a), color.copy(alpha = a * 0.32f), Color.Transparent), center = c, radius = rad),
+        Glow.radial(listOf(color.copy(alpha = a), color.copy(alpha = a * 0.32f), Color.Transparent), center = c, radius = rad),
         radius = rad,
         center = c,
     )
@@ -89,7 +85,7 @@ private fun DrawScope.halo(c: Offset, r0: Float, r1: Float, color: Color, a: Flo
     val f = (r0 / r1).coerceIn(0.05f, 0.95f)
     val m = (f + 1f) / 2f
     drawCircle(
-        Brush.radialGradient(f to color.copy(alpha = a), m to color.copy(alpha = a * 0.30f), 1f to Color.Transparent, center = c, radius = r1),
+        Glow.radial(f to color.copy(alpha = a), m to color.copy(alpha = a * 0.30f), 1f to Color.Transparent, center = c, radius = r1),
         radius = r1,
         center = c,
     )
@@ -98,7 +94,7 @@ private fun DrawScope.halo(c: Offset, r0: Float, r1: Float, color: Color, a: Flo
 /** A lit ball: bright heart high on the left, the shadow side low on the right. */
 private fun DrawScope.sphere(c: Offset, r: Float, pal: CrystalPalette) {
     drawCircle(
-        Brush.radialGradient(
+        Glow.radial(
             listOf(pal.hot, pal.light, pal.base, pal.deep),
             center = Offset(c.x - r * 0.28f, c.y - r * 0.30f),
             radius = r * 1.5f,
@@ -111,21 +107,22 @@ private fun DrawScope.sphere(c: Offset, r: Float, pal: CrystalPalette) {
 /** Darkens the edge of a ball so it reads as round. */
 private fun DrawScope.limb(c: Offset, r: Float, a: Float) {
     drawCircle(
-        Brush.radialGradient(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = a), center = c, radius = r),
+        Glow.radial(0.62f to Color.Transparent, 1f to Color.Black.copy(alpha = a), center = c, radius = r),
         radius = r,
         center = c,
     )
 }
 
-private val rayPath = Path()
-private val bandPath = Path()
-private val annPath = Path()
-private val diskPath = Path()
-private val holeClip = Path()
+private class Paths { val ray = Path(); val band = Path(); val ann = Path() }
+
+/** Every thread has its own: a widget or a notification is painted in the background while a page draws the same star. */
+private val threadPaths = object : ThreadLocal<Paths>() { override fun initialValue() = Paths() }
+private val paths: Paths get() = threadPaths.get()!!
 
 /** A tapered beam along [angle] degrees from [from] to [len] out, [w0] wide at the start and [w1] at the end, fading away. */
 private fun DrawScope.cone(c: Offset, angle: Float, from: Float, len: Float, w0: Float, w1: Float, color: Color, a: Float) {
     rotate(angle, c) {
+        val rayPath = paths.ray
         rayPath.reset()
         rayPath.moveTo(c.x + from, c.y - w0)
         rayPath.lineTo(c.x + len, c.y - w1)
@@ -145,6 +142,7 @@ private fun DrawScope.cone(c: Offset, angle: Float, from: Float, len: Float, w0:
 
 /** A flat elliptical ring between [rxIn] and [rxOut] (horizontal radii); [ry] is the squash. Zero [rxIn] gives a full ellipse. */
 private fun DrawScope.band(c: Offset, rxIn: Float, rxOut: Float, ry: Float, brush: Brush) {
+    val annPath = paths.ann
     annPath.reset()
     annPath.fillType = PathFillType.EvenOdd
     annPath.addOval(Rect(c.x - rxOut, c.y - rxOut * ry, c.x + rxOut, c.y + rxOut * ry))
@@ -159,14 +157,6 @@ private fun DrawScope.sparkle4(x: Float, y: Float, s: Float, a: Float, col: Colo
     drawLine(cc, Offset(x - s, y), Offset(x + s, y), strokeWidth = lw, cap = StrokeCap.Round)
     drawLine(cc, Offset(x, y - s * 1.3f), Offset(x, y + s * 1.3f), strokeWidth = lw, cap = StrokeCap.Round)
     drawCircle(cc, radius = lw * 1.2f, center = Offset(x, y))
-}
-
-/** Point on a tilted ellipse at angle [th] (radians). */
-private fun ellipsePoint(c: Offset, rx: Float, ry: Float, tilt: Float, th: Float): Offset {
-    val ex = rx * cos(th)
-    val ey = ry * sin(th)
-    val a = (tilt * PI / 180.0).toFloat()
-    return Offset(c.x + ex * cos(a) - ey * sin(a), c.y + ex * sin(a) + ey * cos(a))
 }
 
 /** A soft patch on the surface of a turning ball: [lon] 0..1 round the equator, [lat] in radians. Hidden on the far side. */
@@ -220,6 +210,7 @@ private fun DrawScope.brownDwarf(k: K) {
     clipPath(circlePath(c, r)) {
         for (i in 0 until 10) {
             val y0 = c.y - r + (i + 0.5f) * 2f * r / 10f
+            val bandPath = paths.band
             bandPath.reset()
             for (j in 0..20) {
                 val x = c.x - r + 2f * r * j / 20f
@@ -244,15 +235,8 @@ private fun DrawScope.redDwarf(k: K) {
     val c = k.c
     val pal = k.pal
     val r = k.r
-    halo(c, r * 0.96f, r * 2.0f, pal.glow, 0.42f + 0.10f * k.flicker)
-    // Flares: plasma loops arching off the edge, each one flashing and fading in turn.
-    for (i in 0 until 3) {
-        val p = (k.rise + i / 3f) % 1f
-        val a0 = 360f * hash(i + 7) + 360f * k.spin
-        val rad = r * (1.08f + 0.35f * p)
-        arc(c, rad, a0, 44f, pal.hot, (1f - p) * 0.9f, r * 0.08f * (1f - 0.5f * p))
-        arc(c, rad, a0 + 5f, 32f, Color.White, (1f - p) * 0.7f, r * 0.025f)
-    }
+    halo(c, r * 0.90f, r * 1.9f, pal.glow, 0.42f + 0.10f * k.flicker)
+    halo(c, r * 0.94f, r * 1.25f, pal.hot, 0.30f)
     sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
         spot(k, 0.00f, 0.30f, 0.34f, pal.deep, 0.55f)
@@ -270,10 +254,7 @@ private fun DrawScope.yellowDwarf(k: K) {
     val pal = k.pal
     val r = k.r
     halo(c, r * 0.96f, r * 1.9f, pal.glow, 0.42f + 0.07f * k.flicker)
-    // Corona streamers.
-    for (i in 0 until 14) {
-        cone(c, 360f * i / 14f + 25f * k.spin, r * 0.95f, r * (0.8f + 0.9f * hash(i)), r * 0.2f, r * 0.02f, pal.light, 0.14f)
-    }
+    halo(c, r * 0.94f, r * 1.3f, pal.light, 0.35f)
     sphere(c, r, pal)
     clipPath(circlePath(c, r)) {
         // Granulation: a boiling surface of small bright cells.
@@ -282,8 +263,6 @@ private fun DrawScope.yellowDwarf(k: K) {
         spot(k, 0.55f, -0.30f, 0.16f, pal.deep, 0.28f)
     }
     limb(c, r, 0.30f)
-    arc(c, r * 1.07f, 40f + 120f * k.spin, 55f, pal.hot, 0.8f, r * 0.05f)
-    arc(c, r * 1.07f, 230f + 120f * k.spin, 40f, pal.hot, 0.6f, r * 0.04f)
 }
 
 private fun DrawScope.blueGiant(k: K) {
@@ -291,10 +270,7 @@ private fun DrawScope.blueGiant(k: K) {
     val pal = k.pal
     val r = k.r
     glow(c, r * 1.85f, pal.glow, 0.46f + 0.08f * k.flicker)
-    for (i in 0..1) {
-        val ph = (k.rise + i * 0.5f) % 1f
-        drawCircle(pal.rim.copy(alpha = (1f - ph) * 0.5f), r * 1.1f + ph * (k.u * 0.95f - r * 1.1f), c, style = Stroke(k.lw))
-    }
+    halo(c, r * 0.94f, r * 1.35f, pal.rim, 0.35f)
     for (i in 0 until 18) {
         val p = (k.rise * (1 + i % 2) + hash(i)) % 1f
         val a = hash(i + 50) * TAU
@@ -307,12 +283,8 @@ private fun DrawScope.blueGiant(k: K) {
         spot(k, 0.55f, -0.30f, 0.45f, Color.White, 0.26f)
         spot(k, 0.85f, 0.45f, 0.40f, pal.deep, 0.30f)
     }
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = c, radius = r * 0.8f), r * 0.8f, c)
-    drawCircle(pal.rim.copy(alpha = 0.85f), r, c, style = Stroke(k.lw * 1.2f))
-    for (q in 0 until 6) {
-        cone(c, q * 60f + k.spin * 60f, r * 0.9f, k.u * 0.97f, r * 0.05f, r * 0.012f, Color.White, if (q % 2 == 0) 0.7f else 0.4f)
-    }
-    sparkle4(c.x, c.y, r * 1.1f, 0.8f, Color.White, k.lw)
+    drawCircle(Glow.radial(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = c, radius = r * 0.8f), r * 0.8f, c)
+    limb(c, r, 0.16f)
 }
 
 private fun DrawScope.redSupergiant(k: K) {
@@ -352,30 +324,35 @@ private fun DrawScope.cloud(c: Offset, rad: Float, seed: Int, color: Color, a: F
         val out = Offset(c.x + (q.x - c.x) * 1.18f, c.y + (q.y - c.y) * 1.18f)
         p.quadraticBezierTo(out.x, out.y, e.x, e.y)
     }
-    drawPath(p, Brush.radialGradient(0f to color.copy(alpha = a), 0.65f to color.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rad * 1.2f))
+    drawPath(p, Glow.radial(0f to color.copy(alpha = a), 0.65f to color.copy(alpha = a * 0.7f), 1f to Color.Transparent, center = c, radius = rad * 1.2f))
 }
 
+/** A nebula bursting out of a white heart, warm inside and cold at its edge. The drawn twin of S06. */
 private fun DrawScope.supernova(k: K) {
     val c = k.c
     val u = k.u
-    val pulse = 0.94f + 0.06f * k.flicker
-    val violet = Color(0xFF6B22C9); val magenta = Color(0xFFD62BAA); val pink = Color(0xFFFF7FCB)
-    glow(c, u, violet, 0.55f)
-    cloud(c, u * 0.82f * pulse, 11, violet, 0.75f, TAU * k.spin)
-    cloud(c, u * 0.62f * pulse, 57, magenta, 0.80f, -TAU * k.spin)
-    cloud(c, u * 0.42f * pulse, 91, pink, 0.90f, TAU * k.spin)
-    for (i in 0 until 64) {
-        val p = (k.rise + hash(i)) % 1f
-        val a = TAU * hash(i + 300)
-        val d0 = u * (0.12f + 0.62f * p)
-        val d1 = d0 + u * (0.08f + 0.20f * hash(i + 400)) * (1f - p * 0.5f)
-        val col = if (i % 4 == 0) Color.White else if (i % 2 == 0) pink else Color(0xFFB78BFF)
-        drawLine(col.copy(alpha = (1f - p) * 0.9f), Offset(c.x + cos(a) * d0, c.y + sin(a) * d0), Offset(c.x + cos(a) * min(d1, u), c.y + sin(a) * min(d1, u)), k.lw * (0.6f + 1.2f * hash(i)), StrokeCap.Round)
+    val warm = listOf(Color(0xFF2E7BF5), Color(0xFF7A35E0), Color(0xFFE040C0), Color(0xFFFF6E86), Color(0xFFFFD69A))
+    glow(c, u, Color(0xFF8A35DB), 0.42f)
+    // Clouds in five shells, each turned a little against the next. A cloud swells and settles in its own time.
+    for ((shell, color) in warm.withIndex()) {
+        val far = u * (0.66f - 0.135f * shell)
+        val n = 13 - 2 * shell
+        for (i in 0 until n) {
+            val h = hash(i + 17 * shell)
+            val a = TAU * (i + 0.6f * h) / n + 0.35f * shell
+            val d = far * (0.80f + 0.34f * hash(i + 5 + 17 * shell)) * (1f + 0.03f * sin(TAU * (k.spin * 2f + h)))
+            glow(Offset(c.x + cos(a) * d, c.y + sin(a) * d), u * (0.20f + 0.12f * hash(i + 9 + 17 * shell)), color, 0.62f)
+        }
     }
-    drawCircle(pink.copy(alpha = (1f - k.rise) * 0.7f), u * (0.2f + 0.76f * k.rise), c, style = Stroke(k.lw * 2f))
-    glow(c, u * 0.42f, Color.White, 1f)
-    drawCircle(Color.White, u * 0.11f * pulse, c)
-    sparkle4(c.x, c.y, u * 0.55f, 0.9f, Color.White, k.lw * 1.2f)
+    glow(c, u * 0.36f, Color(0xFFFFF0DC), 0.95f)
+    sparkle4(c.x, c.y, u * 0.50f, 0.85f, Color.White, k.lw)
+    drawCircle(Color.White, u * 0.07f, c)
+    for (i in 0 until 12) {
+        val f = (k.rise + hash(i)) % 1f
+        val a = TAU * (i + 0.5f) / 12f + 0.1f * sin(i * 9f)
+        val d = u * (0.46f + 0.46f * f)
+        drawCircle(Color(0xFFFFDBF5).copy(alpha = minOf(1f, f * 8f) * (1f - f)), u * (0.013f - 0.006f * f), Offset(c.x + cos(a) * d, c.y + sin(a) * d))
+    }
 }
 
 private fun DrawScope.whiteDwarf(k: K) {
@@ -472,9 +449,6 @@ private class Hole(val hot: Color, val mid: Color, val rim: Color)
 internal const val DISK_TILT_DEG = -8f
 internal const val DEFAULT_OPENNESS = 0.26f
 
-/** Lean of the accretion disk: 90 is upright, 0 is level. */
-private const val HOLE_ROLL = 90f
-
 private val HOLES: List<Hole> = listOf(
     Hole(Color(0xFFF0FFFF), Color(0xFF7FE0D8), Color(0xFF1E5C78)), // V723 Mon: quiet ice
     Hole(Color(0xFFFFF4DC), Color(0xFFFFA84A), Color(0xFF9A2E18)), // Sgr A*: embers
@@ -519,7 +493,7 @@ private fun DrawScope.upright(k: K, h: Hole) {
         cone(c, 180f * side, r * 1.2f, k.u * 0.98f, r * 0.10f, r * 0.30f, h.mid, 0.40f)
         cone(c, 180f * side, r * 1.2f, k.u * 0.98f, r * 0.025f, r * 0.07f, Color.White, 0.65f)
     }
-    fun ring(out: Float) = Brush.radialGradient(
+    fun ring(out: Float) = Glow.radial(
         0.66f to Color.Transparent, 0.70f to h.mid, 0.80f to h.hot, 0.88f to h.hot.copy(alpha = 0.85f),
         0.94f to h.mid.copy(alpha = 0.8f), 1f to Color.Transparent, center = c, radius = r * out,
     )
@@ -546,21 +520,31 @@ private fun DrawScope.arc(c: Offset, rad: Float, start: Float, sweep: Float, col
     drawArc(color.copy(alpha = a.coerceIn(0f, 1f)), start, sweep, false, Offset(c.x - rad, c.y - rad), Size(rad * 2f, rad * 2f), style = Stroke(sw(w), cap = StrokeCap.Round))
 }
 
-/** V723 Mon: no disk at all. It shows only by bending starlight into paired arcs. */
+/** V723 Mon: seven arms of cool gas, no two alike, that wind thin into a small, quiet hole. */
 private fun DrawScope.lensHole(k: K, h: Hole) {
     val c = k.c
     val r = k.r
     halo(c, r, r * 2f, h.mid, 0.30f)
-    for (i in 0 until 11) {
-        val rad = r * 1.22f + (k.u * 0.90f - r * 1.22f) * i / 10f
-        val start = 360f * k.spin * (if (i % 3 == 0) 2f else 1f) + 360f * hash(i)
-        val sweep = 18f + 55f * hash(i + 40)
-        for (m in 0..1) arc(c, rad, start + 180f * m, sweep * (1f - 0.4f * m), if (i % 2 == 0) h.hot else h.mid, 0.95f - 0.06f * i - 0.2f * m, r * (0.07f - 0.004f * i))
+    rotate(-8f, c) {
+        scale(1f, 0.66f, c) {
+            for (arm in 0 until 7) {
+                val far = (k.u * 0.94f - r) * (0.62f + 0.38f * hash(arm + 4))
+                val wide = r * (0.10f + 0.22f * hash(arm + 8))
+                val from = TAU * (arm + 0.5f * hash(arm + 1)) / 7f + TAU * k.spin
+                var last = Offset.Unspecified
+                for (i in 0..26) {
+                    val q = i / 26f
+                    val d = r * 1.04f + far * q
+                    val a = from - 2.5f * ln(d / r)
+                    val p = Offset(c.x + cos(a) * d, c.y + sin(a) * d)
+                    if (i > 0) drawLine(lerp(h.hot, h.mid, minOf(1f, q * 2f)).copy(alpha = (1f - q) * (0.55f + 0.45f * hash(arm + 2))), last, p, sw(wide * (0.25f + 0.75f * q)), StrokeCap.Round)
+                    last = p
+                }
+            }
+        }
     }
     drawCircle(VOID, r, c)
-    drawCircle(h.mid.copy(alpha = 0.5f), r * 1.05f, c, style = Stroke(r * 0.12f))
     drawCircle(h.hot, r * 1.02f, c, style = Stroke(sw(r * 0.035f)))
-    sparkle4(c.x + r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.6f + 0.4f * k.flicker, Color.White, k.lw)
 }
 
 /** Sagittarius A*: smooth ribbons of fire flowing round the hole, each fading in and out with no hard ends. */
@@ -637,7 +621,7 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
                         p.lineTo(c.x + cos(a) * d, c.y + sin(a) * d)
                     }
                     p.close()
-                    drawPath(p, Brush.radialGradient(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u), alpha = 0.10f + 0.34f * q * q)
+                    drawPath(p, Glow.radial(0f to col, 0.5f to col, 1f to Color.Transparent, center = c, radius = u), alpha = 0.10f + 0.34f * q * q)
                 }
             }
         }
@@ -650,7 +634,7 @@ private fun DrawScope.spiralHole(k: K, h: Hole) {
     sparkle4(c.x - r * 0.74f, c.y - r * 0.74f, r * 0.5f, 0.7f + 0.3f * k.flicker, Color.White, k.lw)
 }
 
-// ---- Un-mended stars ------------------------------------------------------------------------------------------------
+// ---- Flawless stars ------------------------------------------------------------------------------------------------
 
 /**
  * A sparkle with a tall vertical spike and shorter side spikes, sides drawn in so it stays sharp: the shape in a row of black
@@ -761,10 +745,24 @@ internal fun DrawScope.drawStar(
         if (st.star >= FlameEngine.FIRST_FORM) unmendedBlackHole(k) else unmendedStar(k)
     }
 
-    // A mended streak: a thin dashed gold thread circling the star.
-    if (info.hasMendSeam) {
-        rotate(spin * 360f, c) {
-            drawCircle(Gold.copy(alpha = 0.8f), u * 0.94f, c, style = Stroke(lw * 1.1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(lw * 6f, lw * 5f))))
-        }
+    if (info.hasMendSeam) mendDust(k, st.star)
+}
+
+/** A mended run: specks of gold dust that circle the star, or the hole, and hold it steady. */
+private fun DrawScope.mendDust(k: K, star: Int) {
+    val r = when (star) {
+        0 -> k.u * 0.21f
+        6 -> k.u * 0.70f
+        FlameEngine.FIRST_FORM -> k.u * 0.20f
+        else -> k.r * 1.04f
+    }
+    for (i in 0 until 46) {
+        val a = TAU * (hash(i + 300) + k.spin * (1 + i % 2))
+        val twinkle = 0.55f + 0.45f * sin(TAU * (k.spin * (2 + i % 3) + hash(i + 340)))
+        val at = r + k.u * (0.03f + 0.15f * hash(i + 380) * hash(i + 420))
+        val o = Offset(k.c.x + at * cos(a), k.c.y + at * sin(a))
+        val s = k.u * (0.004f + 0.006f * hash(i + 460))
+        drawCircle(Gold.copy(alpha = 0.20f * twinkle), s * 3f, o)
+        drawCircle(lerp(Gold, Color.White, 0.35f).copy(alpha = 0.9f * twinkle), s, o)
     }
 }

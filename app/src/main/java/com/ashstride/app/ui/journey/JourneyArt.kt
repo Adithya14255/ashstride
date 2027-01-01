@@ -5,22 +5,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.ashstride.app.ui.components.Glow
 import com.ashstride.app.ui.components.sparklePath
 import com.ashstride.app.ui.theme.Sky
-import kotlin.math.cos
 import kotlin.math.sin
 
 private val FOG = Color(0xFF070A14)
-private val UNSEEN = Color(0xFF12182A)
 
 fun DrawScope.drawNightSky(alpha: Float = 1f) {
     drawRect(
-        Brush.radialGradient(
+        Glow.radial(
             listOf(Sky.Mid.copy(alpha = alpha * 0.5f), Sky.Zenith.copy(alpha = alpha), Sky.Zenith),
             center = Offset(size.width * 0.42f, size.height * 0.35f),
             radius = size.width * 1.1f,
@@ -49,7 +47,7 @@ private fun DrawScope.drawMist(y: Float, alpha: Float) {
 
 private fun DrawScope.drawMoon(x: Float, y: Float, r: Float, alpha: Float) {
     drawCircle(
-        Brush.radialGradient(listOf(Sky.Bright.copy(alpha = 0.35f * alpha), Color.Transparent), center = Offset(x, y), radius = r * 2.2f),
+        Glow.radial(listOf(Sky.Bright.copy(alpha = 0.35f * alpha), Color.Transparent), center = Offset(x, y), radius = r * 2.2f),
         radius = r * 2.2f,
         center = Offset(x, y),
     )
@@ -99,7 +97,7 @@ fun DrawScope.drawChapterPanorama(chapterId: String, fogged: Boolean) {
             for (i in 0..8) {
                 val x = size.width * (0.08f + i * 0.1f)
                 drawCircle(
-                    Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.35f * a), Color(0xFF4A4038).copy(alpha = 0.7f * a)), center = Offset(x, size.height * 0.78f), radius = 8.dp.toPx()),
+                    Glow.radial(listOf(Sky.Fire.copy(alpha = 0.35f * a), Color(0xFF4A4038).copy(alpha = 0.7f * a)), center = Offset(x, size.height * 0.78f), radius = 8.dp.toPx()),
                     5.dp.toPx(),
                     Offset(x, size.height * 0.78f),
                 )
@@ -178,57 +176,5 @@ fun DrawScope.drawChapterPanorama(chapterId: String, fogged: Boolean) {
             topLeft = Offset.Zero,
             size = size,
         )
-    }
-}
-
-fun DrawScope.drawWaypointGlyph(index: Int, unseen: Boolean) {
-    val a = if (unseen) 0.28f else 1f
-    val c = center
-    val d = 1.dp.toPx()
-    drawRoundRect(
-        brush = Brush.radialGradient(
-            listOf(
-                if (unseen) UNSEEN.copy(alpha = 0.9f) else Sky.Mid.copy(alpha = 0.55f),
-                Sky.Zenith.copy(alpha = 0.95f),
-            ),
-            center = c,
-            radius = size.minDimension * 0.9f,
-        ),
-        topLeft = Offset.Zero,
-        size = size,
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx()),
-    )
-    if (!unseen) drawNightSky(0.65f)
-    when (index) {
-        0 -> {
-            drawCircle(
-                Brush.radialGradient(listOf(Sky.Fire.copy(alpha = 0.5f * a), Color.Transparent), center = c, radius = 18 * d),
-                18 * d,
-                c,
-            )
-            drawOval(
-                brush = Brush.verticalGradient(
-                    listOf(Color(0xFF5A4038).copy(alpha = 0.85f * a), Color(0xFF2A2420).copy(alpha = a)),
-                ),
-                topLeft = Offset(c.x - 14 * d, c.y - 2 * d),
-                size = Size(28 * d, 12 * d),
-            )
-            drawCircle(Sky.Dust.copy(alpha = 0.55f * a), 4 * d, Offset(c.x, c.y + 2 * d))
-        }
-        1 -> { drawLine(Sky.Muted.copy(alpha = a), Offset(c.x - 14 * d, c.y + 8 * d), Offset(c.x, c.y - 12 * d), 2 * d); drawLine(Sky.Muted.copy(alpha = a), Offset(c.x + 14 * d, c.y + 8 * d), Offset(c.x, c.y - 12 * d), 2 * d) }
-        2 -> drawCircle(Sky.Muted.copy(alpha = 0.6f * a), 10 * d, Offset(c.x, c.y + 4 * d), style = Stroke(2 * d))
-        3, 4, 5, 6 -> { drawLine(Color(0xFF2A2018).copy(alpha = a), Offset(c.x, size.height - 2 * d), Offset(c.x, c.y), 4 * d); drawLine(Color(0xFF2A2018).copy(alpha = a), Offset(c.x - 6 * d, c.y - 8 * d), Offset(c.x + 6 * d, c.y - 8 * d), 2 * d) }
-        7, 8, 9 -> drawRect(Color(0xFFD8D4CC).copy(alpha = 0.35f * a), topLeft = Offset(2 * d, c.y), size = Size(size.width - 4 * d, size.height * 0.35f))
-        10, 11, 12 -> { drawOval(Sky.Silver.copy(alpha = 0.25f * a), topLeft = Offset(c.x - 16 * d, c.y - 6 * d), size = Size(32 * d, 14 * d)) }
-        13, 14, 15, 16 -> {
-            val shard = Path(); shard.moveTo(c.x, c.y - 14 * d); shard.lineTo(c.x + 6 * d, c.y); shard.lineTo(c.x, c.y + 16 * d); shard.lineTo(c.x - 6 * d, c.y); shard.close()
-            drawPath(shard, Sky.Bright.copy(alpha = 0.4f * a))
-        }
-        17, 18, 19 -> drawRect(Color.Black.copy(alpha = 0.5f * a))
-        20, 21 -> drawCircle(Sky.Dust.copy(alpha = 0.2f * a), 16 * d, c, style = Stroke(1.5f * d))
-        22 -> {
-            for (i in 0..4) drawLine(Sky.Dust.copy(alpha = 0.5f * a), Offset(c.x - 14 * d + i * 7 * d, size.height - 2 * d), Offset(c.x - 10 * d + i * 7 * d, c.y - 10 * d), 2 * d)
-        }
-        else -> drawCircle(Sky.Fire.copy(alpha = 0.55f * a), 14 * d, c)
     }
 }

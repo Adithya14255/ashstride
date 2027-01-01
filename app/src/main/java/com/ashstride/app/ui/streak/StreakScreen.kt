@@ -3,70 +3,76 @@ package com.ashstride.app.ui.streak
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.ashstride.app.ui.theme.DisplaySerif
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.Constellations
-import com.ashstride.app.domain.LedgerDay
-import com.ashstride.app.domain.MendCheck
-import com.ashstride.app.domain.MenderRules
 import com.ashstride.app.domain.StarChart
-import com.ashstride.app.domain.StreakEngine
+import com.ashstride.app.domain.Words
+import com.ashstride.app.domain.YearRecapEngine
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.celebrate.Celebration
+import com.ashstride.app.ui.celebrate.MonthLitScene
+import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.components.Chevron
+import com.ashstride.app.ui.components.Choice
+import com.ashstride.app.ui.components.Figure
+import com.ashstride.app.ui.components.FigureLine
+import com.ashstride.app.ui.components.FigureRow
+import com.ashstride.app.ui.components.FullScreenLayer
+import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
-import com.ashstride.app.ui.components.SkyHair
-import com.ashstride.app.ui.components.SkyLore
-import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.sparklePath
+import com.ashstride.app.ui.guide.GuideTip
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.share.MonthCard
+import com.ashstride.app.ui.share.MonthReel
+import com.ashstride.app.ui.share.SharePage
+import com.ashstride.app.ui.share.YearReel
 import com.ashstride.app.ui.theme.Sky
-import kotlinx.coroutines.launch
+import com.ashstride.app.ui.theme.Ui
+import com.ashstride.app.ui.year.YearStory
+import com.ashstride.app.ui.year.yearCard
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit) {
+fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues) {
     val model = app.model
     val ledger by model.ledger.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val today by model.today.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
     val inventory by model.inventory.collectAsStateWithLifecycle()
 
     var month by remember { mutableStateOf(YearMonth.from(LocalDate.now())) }
@@ -75,69 +81,54 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     var monthMode by rememberSaveable { mutableIntStateOf(0) }
     val yearView = mode == 2
     var selected by remember { mutableStateOf<LocalDate?>(null) }
+    var story by rememberSaveable { mutableStateOf<Int?>(null) }
+    var film by remember { mutableStateOf<Celebration.MonthLit?>(null) }
+    var share by remember { mutableStateOf<YearMonth?>(null) }
+    var shareYear by remember { mutableStateOf<Int?>(null) }
+    val name by model.uiPrefs.nameFlow.collectAsStateWithLifecycle("")
+    val flame by model.flame.collectAsStateWithLifecycle()
     val byDate = remember(ledger) { ledger.associateBy { it.date } }
     val firstYear = ledger.firstOrNull()?.date?.year ?: today.year
     val lastMend = remember(ledger) { ledger.filter { it.mended }.maxByOrNull { it.date }?.date }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        ScreenHeader("Streak", goal, onGoalClick)
+    Page(contentPadding, gap = 18.dp) {
+        ScreenHeader("Streak", tip = GuideTopic.STREAK)
 
         val s = snap
         if (s != null) {
-            Row(Modifier.fillMaxWidth()) {
-                Headline("Total", Fmt.n(s.streak.total), Modifier.weight(1f))
-                Headline("Pure", Fmt.n(s.streak.pure), Modifier.weight(1f))
-                Headline("Best", Fmt.n(s.streak.bestTotal), Modifier.weight(1f))
+            FigureRow {
+                Figure(Fmt.n(s.streak.total), "days now", Modifier.weight(1f))
+                FigureLine()
+                Figure(Fmt.n(s.streak.pure), Words.FLAWLESS.lowercase(), Modifier.weight(1f))
+                FigureLine()
+                Figure(Fmt.n(s.streak.bestTotal), "best", Modifier.weight(1f))
             }
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    if (lastMend == null) "No day has been mended yet" else "Last mended " + DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(lastMend),
-                    color = Sky.Dust,
-                    fontSize = 14.sp,
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                SmallLabel(
+                    "${Words.count(inventory.menders, "Mender")} ready" +
+                        (if (lastMend == null) "" else " · last mended day " + DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()).format(lastMend)),
+                    Modifier.weight(1f, fill = false), textAlign = TextAlign.Center,
                 )
-                TrackedLabel(
-                    "Menders ${inventory.menders}  -  ${inventory.shards} / ${MenderRules.SHARDS_PER_MENDER} shards",
-                    size = 10.sp,
-                    spacing = 1.4.sp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                )
+                GuideTip(GuideTopic.MENDERS)
             }
         }
 
-        SkyHair()
-
-        // Month or year.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            ModeLabel("Sky", mode == 0) { mode = 0; monthMode = 0 }
-            Spacer(Modifier.width(24.dp))
-            ModeLabel("Calendar", mode == 1) { mode = 1; monthMode = 1 }
-            Spacer(Modifier.width(24.dp))
-            ModeLabel("Year", mode == 2) { mode = 2 }
-        }
+        Choice(listOf("Sky", "Calendar", "Year"), mode, onSelect = { mode = it; if (it != 2) monthMode = it })
 
         if (!yearView) {
             val beast = Constellations.forMonth(month.monthValue)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Arrow("<", enabled = month.year > firstYear || month.monthValue > 1 && month.year == firstYear) { month = month.minusMonths(1) }
+                Arrow(left = true, enabled = month.year > firstYear || month.monthValue > 1 && month.year == firstYear) { month = month.minusMonths(1) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     SerifNumber(
-                        DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()).format(month).uppercase(),
-                        20.sp,
+                        DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()).format(month),
+                        24.sp,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                     )
-                    SkyLore("${beast.latin}  ·  ${beast.name}", color = Sky.Dust, textAlign = TextAlign.Center, maxLines = 2)
+                    SmallLabel("${beast.latin} · ${beast.name}", textAlign = TextAlign.Center, maxLines = 2)
                 }
-                Arrow(">", enabled = month.isBefore(YearMonth.from(today))) { month = month.plusMonths(1) }
+                Arrow(left = false, enabled = month.isBefore(YearMonth.from(today))) { month = month.plusMonths(1) }
             }
 
             if (mode == 1) {
@@ -155,26 +146,37 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             val stars = remember(month, byDate, today) { StarChart.stars(month, byDate, today) }
             Text(
                 if (mode == 1) "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} days kept"
+                else if (stars.all { it.lit }) "Fully lit: all ${stars.size} stars"
                 else "${StarChart.litCount(stars)} of ${month.lengthOfMonth()} stars lit",
-                color = Sky.Silver,
-                fontSize = 14.sp,
+                color = Ui.Text,
+                style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (mode != 1 && stars.all { it.lit }) AshButton("Watch it light up", { film = model.monthLit(month) }, Modifier.align(Alignment.CenterHorizontally))
+            if (stars.any { it.lit }) AshGhostButton("Share this month", { share = month }, Modifier.align(Alignment.CenterHorizontally))
             if (mode != 1) Legend()
             Text(
-                if (mode == 1) "Tap a day to see it, mend it, or take a Mender back off it. A bright number on a band is a goal met, gold is mended, and a dashed gold line under a number marks a missed day a Mender can still repair."
+                if (mode == 1) "Tap a day to open it, mend it, or take a Mender back off it."
                 else "Tap a star to see the day or mend it. Bigger stars mean more steps.",
-                color = Sky.Muted,
-                fontSize = 13.sp,
+                color = Ui.Text3,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Arrow("<", enabled = month.year > firstYear) { month = month.minusYears(1) }
-                SerifNumber("THE YEAR'S SKY", 22.sp)
-                Arrow(">", enabled = month.year < today.year) { month = month.plusYears(1) }
+                Arrow(left = true, enabled = month.year > firstYear) { month = month.minusYears(1) }
+                SerifNumber("${month.year}", 24.sp)
+                Arrow(left = false, enabled = month.year < today.year) { month = month.plusYears(1) }
+            }
+            // In the first days of January there is nothing to tell of the new year yet: then the last one still stands here.
+            val told = remember(ledger, month.year, today) {
+                listOf(month.year, today.year - 1).firstOrNull { (it == month.year || month.year == today.year) && YearRecapEngine.of(it, ledger, model.story.waypoints.map { w -> w.km }, today) != null }
+            }
+            if (told != null) {
+                AshButton("Play your $told", { story = told }, Modifier.align(Alignment.CenterHorizontally))
+                AshGhostButton(if (told == month.year) "Share this year" else "Share your $told", { shareYear = told }, Modifier.align(Alignment.CenterHorizontally))
             }
             Planisphere(
                 year = month.year,
@@ -185,66 +187,44 @@ fun StreakScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             )
             Text(
                 "Tap a month to open its chart.",
-                color = Sky.Muted,
-                fontSize = 13.sp,
+                color = Ui.Text3,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
             Legend()
         }
-        Spacer(Modifier.height(8.dp))
     }
 
+    story?.let { year ->
+        val recap = remember(ledger, year, today) { YearRecapEngine.of(year, ledger, model.story.waypoints.map { it.km }, today) }
+        if (recap != null) FullScreenLayer({ story = null }) { YearStory(app, recap) { story = null } }
+    }
+    film?.let { FullScreenLayer({ film = null }) { MonthLitScene(it) { film = null } } }
+    share?.let { m ->
+        val star = flame ?: snap?.flame
+        if (star != null) FullScreenLayer({ share = null }) { SharePage(remember(m, byDate, today, star) { MonthReel(MonthCard(m, byDate, today, star)) }) { share = null } }
+    }
+    shareYear?.let { year ->
+        val reel = remember(ledger, year, today, name) {
+            YearRecapEngine.of(year, ledger, model.story.waypoints.map { it.km }, today)?.let { YearReel(yearCard(it, name, model.story), byDate, today) }
+        }
+        if (reel != null) FullScreenLayer({ shareYear = null }) { SharePage(reel) { shareYear = null } }
+    }
     val sel = selected
     if (sel != null) {
-        DayDialog(
-            date = sel,
-            day = byDate[sel],
-            ledger = ledger,
-            today = today,
-            menders = inventory.menders,
-            onDismiss = { selected = null },
-            app = app,
-        )
+        FullScreenLayer({ selected = null }) { DayPage(app, sel, onDate = { selected = it }) { selected = null } }
     }
 }
 
 @Composable
-private fun Headline(label: String, value: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        SerifNumber(value, 40.sp)
-        TrackedLabel(label, size = 11.sp, spacing = 2.sp)
+internal fun Arrow(left: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClickLabel = if (left) "Earlier" else "Later", onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Chevron(if (enabled) Ui.Text else Ui.Text3.copy(alpha = 0.35f), left = left, modifier = Modifier.size(18.dp))
     }
-}
-
-@Composable
-private fun ModeLabel(text: String, active: Boolean, onClick: () -> Unit) {
-    TrackedLabel(
-        text,
-        color = if (active) Sky.Bright else Sky.Muted,
-        size = 12.sp,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .drawBehind {
-                if (active) drawLine(Sky.Dust, Offset(0f, size.height - 6.dp.toPx()), Offset(size.width, size.height - 6.dp.toPx()), strokeWidth = 1.dp.toPx())
-            }
-            .padding(horizontal = 2.dp, vertical = 10.dp),
-    )
-}
-
-@Composable
-private fun Arrow(glyph: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(
-        glyph,
-        color = if (enabled) Sky.Dust else Sky.Muted.copy(alpha = 0.3f),
-        fontSize = 24.sp,
-        fontFamily = DisplaySerif,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .size(48.dp)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(top = 8.dp),
-    )
 }
 
 @Composable
@@ -270,120 +250,6 @@ private fun LegendMark(kind: Int, label: String) {
             }
         }
         Spacer(Modifier.width(4.dp))
-        Text(label, color = Sky.Muted, fontSize = 12.5.sp)
+        Text(label, color = Ui.Text3, style = MaterialTheme.typography.bodySmall)
     }
-}
-
-@Composable
-private fun DayDialog(
-    date: LocalDate,
-    day: LedgerDay?,
-    ledger: List<LedgerDay>,
-    today: LocalDate,
-    menders: Int,
-    onDismiss: () -> Unit,
-    app: AshstrideApp,
-) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    val preview = StreakEngine.previewMend(ledger, date, today)
-    val retrieve = StreakEngine.previewRetrieve(ledger, date, today)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault()).format(date)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (day != null) {
-                    Text("${Fmt.n(day.steps)} of ${Fmt.n(day.goal)} steps  |  ${Fmt.km(day.distanceKm)}")
-                    val status = when {
-                        day.met && day.mended -> "Goal met, and also mended."
-                        day.met -> "Goal met."
-                        day.mended -> "Mended: counts for the streak, no steps or XP."
-                        else -> "Goal missed."
-                    }
-                    Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (preview.allowed) {
-                    Text(
-                        "Mend this day? Total streak ${Fmt.n(preview.totalBefore)} -> ${Fmt.n(preview.totalAfter)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    Text(
-                        "A mended day counts for streak and badges only. You can take the Mender back later to use it on another day, but this day then stops counting.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (menders <= 0) {
-                        Text(
-                            "You have no Menders. Win Hard or Legendary vigils at the Observatory to earn shards: three shards forge a Mender.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else if (retrieve.allowed) {
-                    Text(
-                        "Take the Mender back? Total streak ${Fmt.n(retrieve.totalBefore)} -> ${Fmt.n(retrieve.totalAfter)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    if (retrieve.bestAfter < retrieve.bestBefore) {
-                        Text(
-                            "Best streak ${Fmt.n(retrieve.bestBefore)} -> ${Fmt.n(retrieve.bestAfter)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        if (retrieve.costsStreak) {
-                            "The Mender goes back to your stash, ready for another missed day. This day stops counting, so the mended streak gets shorter."
-                        } else {
-                            "This day counts either way, so taking the Mender back costs nothing. It goes back to your stash."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else if (day != null && !day.met && !day.mended) {
-                    val reason = when (preview.check) {
-                        MendCheck.BELOW_FLOOR -> "Too few steps to mend: needs at least ${Fmt.n(StreakEngine.mendFloor(day.goal))} (25% of that day's goal)."
-                        else -> "This day cannot be mended."
-                    }
-                    Text(reason, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        },
-        confirmButton = {
-            if (preview.allowed && menders > 0) {
-                TextButton(
-                    enabled = !busy,
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            app.model.mend(date)
-                            busy = false
-                            onDismiss()
-                        }
-                    },
-                ) { Text("Use Mender") }
-            } else if (retrieve.allowed) {
-                TextButton(
-                    enabled = !busy,
-                    onClick = {
-                        busy = true
-                        scope.launch {
-                            app.model.retrieveMender(date)
-                            busy = false
-                            onDismiss()
-                        }
-                    },
-                ) { Text("Take Mender back") }
-            } else {
-                TextButton(onClick = onDismiss) { Text("Close") }
-            }
-        },
-        dismissButton = {
-            if ((preview.allowed && menders > 0) || retrieve.allowed) TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-    )
 }

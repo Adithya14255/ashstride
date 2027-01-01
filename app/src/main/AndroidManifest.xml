@@ -5,7 +5,17 @@
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Only asked for on phones where nothing writes steps to Health Connect, to count them with the phone itself. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Today's steps stay in the notifications, also after the phone was started again. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <uses-feature
+        android:name="android.software.live_wallpaper"
+        android:required="false" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
@@ -29,9 +39,40 @@
             </intent-filter>
         </activity>
 
+        <!-- Opens the app on Home again after something went wrong. -->
+        <activity
+            android:name=".AgainActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":again"
+            android:theme="@style/Theme.Ashstride" />
+
+        <receiver
+            android:name=".notify.MeteorReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".notify.TodayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps today's step count in the notifications, read when the screen comes on" />
+        </service>
+
+        <receiver
+            android:name=".notify.TodayReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".widget.AshWidgetProvider"
-            android:exported="false">
+            android:exported="false"
+            android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -39,6 +80,54 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/ash_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.StarWidgetProvider"
+            android:exported="false"
+            android:label="@string/star_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/star_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.HeatWidgetProvider"
+            android:exported="false"
+            android:label="@string/heat_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/heat_widget_info" />
+        </receiver>
+
+        <!-- Asked by the home screen which days the widget should show. -->
+        <activity
+            android:name=".widget.HeatWidgetActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.Ashstride">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".wallpaper.StarWallpaper"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/star_wallpaper" />
+        </service>
 
         <!-- Health Connect permission rationale (Android 13 and below, and the permission dialog's "privacy policy" link). -->
         <activity

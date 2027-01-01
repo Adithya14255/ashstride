@@ -43,6 +43,8 @@ data class Challenge(
     val targetDays: Int = 0,
     val targetKm: Double = 0.0,
     val windowMinutes: Int = 0,
+    /** How often this card has been swapped for another one this week. */
+    val rerolls: Int = 0,
 )
 
 /**
@@ -165,6 +167,16 @@ object ChallengeGenerator {
             val type = pickType(tier, index, hourlyAvailable)
             build(week, tier, type, goal, factor)
         }
+    }
+
+    /**
+     * The card that takes the place of [card] in a reroll: same week, same tier and same reward, but the next kind of task. Every
+     * kind of a tier comes round once before the first returns, so a reroll always changes the task and nothing is left to luck.
+     */
+    fun reroll(card: Challenge, days: List<LedgerDay>, goal: Int, hourlyAvailable: Boolean = false): Challenge {
+        val list = variants(card.tier).filter { hourlyAvailable || it != ChallengeType.CONTINUOUS_RUN }
+        val next = list[(list.indexOf(card.type) + 1) % list.size]
+        return build(card.weekStart, card.tier, next, goal, adaptationFactor(card.weekStart, days, goal)).copy(rerolls = card.rerolls + 1)
     }
 
     private fun variants(tier: ChallengeTier): List<ChallengeType> = when (tier) {
@@ -308,5 +320,35 @@ object ChallengeOdds {
             pct <= 5 -> "You have almost never cleared this"
             else -> "Cleared in $pct% of your recent weeks"
         }
+    }
+}
+
+/**
+ * How many cards can be swapped in one week. Everybody has one reroll; a long streak and a high rank each add up to two more.
+ * The count belongs to the whole week, not to one card, and starts afresh with the next week.
+ */
+object RerollRules {
+    const val BASE = 1
+    val STREAK_STEPS = listOf(30, 365)
+    val RANK_STEPS = listOf(Tier.RANGER, Tier.PARAGON)
+    val MOST = BASE + STREAK_STEPS.size + RANK_STEPS.size
+
+    fun fromStreak(streak: Int): Int = STREAK_STEPS.count { streak >= it }
+
+    fun fromRank(level: Int): Int = RANK_STEPS.count { level >= it.firstLevel }
+
+    fun allowance(streak: Int, level: Int): Int = BASE + fromStreak(streak) + fromRank(level)
+
+    fun used(offers: List<Challenge>): Int = offers.sumOf { it.rerolls }
+
+    /** Never below zero: a streak that breaks in the middle of the week can leave more used than allowed. */
+    fun left(offers: List<Challenge>, streak: Int, level: Int): Int = (allowance(streak, level) - used(offers)).coerceAtLeast(0)
+
+    /** What would add the next reroll, e.g. "One more at a 365 day streak or at rank Celestial". Null when nothing can. */
+    fun nextHint(streak: Int, level: Int): String? {
+        val s = STREAK_STEPS.firstOrNull { streak < it }?.let { "a $it day streak" }
+        val r = RANK_STEPS.firstOrNull { level < it.firstLevel }?.let { "rank ${it.title}" }
+        val both = listOfNotNull(s, r)
+        return if (both.isEmpty()) null else "One more each week at " + both.joinToString(" or at ") + "."
     }
 }

@@ -15,15 +15,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ashstride.app.domain.FlameEngine
+import com.ashstride.app.domain.Words
 import com.ashstride.app.ui.theme.Ui
 
 /**
@@ -35,8 +38,9 @@ import com.ashstride.app.ui.theme.Ui
 fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, onPick: ((Int) -> Unit)? = null) {
     val unlocked = FlameEngine.formsUnlocked(total)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val scroll = rememberScrollState()
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+            Modifier.fillMaxWidth().fadeWhereMore(scroll, sideways = true).horizontalScroll(scroll).padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             for (i in 0 until FlameEngine.FORM_COUNT) {
@@ -51,7 +55,7 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
                         .then(if (reached && onPick != null) Modifier.clickable { onPick(star) } else Modifier)
                         .alpha(if (reached) 1f else 0.42f)
                         .padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Canvas(Modifier.fillMaxWidth().height(30.dp)) {
                         val c = Offset(size.width / 2f, size.height / 2f)
@@ -67,6 +71,7 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
                         BLACK_HOLE_FORMS[i],
                         style = MaterialTheme.typography.labelSmall,
                         color = if (here) pal.rim else Ui.Text,
+                        textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -83,7 +88,7 @@ fun BlackHoleStrip(total: Int, shownStar: Int, modifier: Modifier = Modifier, on
         val note = buildString {
             if (unlocked == 0) append("The black hole cycle begins on day 90.")
             else append("$unlocked of 5 forms unlocked.")
-            if (next != null && next.first >= FlameEngine.FIRST_FORM) append(" Next: ${STAR_NAMES[next.first]} in ${next.second} day(s).")
+            if (next != null && next.first >= FlameEngine.FIRST_FORM) append(" Next: ${STAR_NAMES[next.first]} in ${Words.count(next.second, "day")}.")
             if (onPick != null && unlocked > 0) append(" Tap a lit form to wear it.")
         }
         Text(note, style = MaterialTheme.typography.bodySmall, color = starPalette(shownStar).rim)

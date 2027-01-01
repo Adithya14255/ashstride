@@ -11,12 +11,14 @@ data class BadgeEntry(
     val badgeId: String,
     val kind: BadgeKind,
     val title: String,
+    /** What it was given for, in one sentence: "You walked 30,000 steps in one day." */
+    val why: String,
     /** Short text drawn on the badge: "7", "1M". Empty for challenge badges (they draw a star). */
     val glyph: String,
     val rim: BadgeRim,
     /** Mended streak badges are silver with a stitched ring. */
     val stitched: Boolean,
-    /** "Pure", "Mended", "Lifetime" or the challenge tier. */
+    /** "Flawless", "Mended", "Lifetime" or the challenge tier. */
     val variantLabel: String,
     val date: LocalDate,
     val xp: Int,
@@ -49,27 +51,48 @@ object BadgeCatalog {
         else -> badgeId
     }
 
+    private fun n(v: Long): String = String.format(java.util.Locale.US, "%,d", v)
+
+    /** How a streak or lifetime badge is earned: "Meet your goal 30 days in a row". */
+    fun howFor(badgeId: String): String =
+        if (badgeId.startsWith("streak_")) "Meet your goal ${badgeId.removePrefix("streak_")} days in a row" else "Walk ${n(badgeId.removePrefix("steps_").toLongOrNull() ?: 0L)} steps in all"
+
+    private fun whyFor(a: BadgeAward): String {
+        val days = a.badgeId.removePrefix("streak_")
+        return when (a.variant) {
+            BadgeVariant.PURE -> "$days days in a row, without a single Mender."
+            BadgeVariant.MENDED -> "$days days in a row, with the help of a Mender."
+            BadgeVariant.STANDARD -> "You have walked ${n(a.badgeId.removePrefix("steps_").toLongOrNull() ?: 0L)} steps in all."
+        }
+    }
+
+    /** The metal of a lifetime-steps badge rises with the milestone. */
+    fun rimForSteps(milestone: Long): BadgeRim = when {
+        milestone >= 10_000_000L -> BadgeRim.PRISMATIC
+        milestone >= 2_500_000L -> BadgeRim.GOLD
+        milestone >= 500_000L -> BadgeRim.SILVER
+        else -> BadgeRim.BRONZE
+    }
+
     private fun fromAward(a: BadgeAward): BadgeEntry {
         val isStreak = a.badgeId.startsWith("streak_")
-        val glyph = if (isStreak) {
-            a.badgeId.removePrefix("streak_")
-        } else {
-            glyphForSteps(a.badgeId.removePrefix("steps_").toLongOrNull() ?: 0L)
-        }
+        val milestone = a.badgeId.removePrefix("steps_").toLongOrNull() ?: 0L
+        val glyph = if (isStreak) a.badgeId.removePrefix("streak_") else glyphForSteps(milestone)
         return BadgeEntry(
             key = keyOf(a.badgeId, a.variant),
             badgeId = a.badgeId,
             kind = if (isStreak) BadgeKind.STREAK else BadgeKind.STEPS,
             title = titleForId(a.badgeId),
+            why = whyFor(a),
             glyph = glyph,
             rim = when (a.variant) {
                 BadgeVariant.PURE -> BadgeRim.GOLD
                 BadgeVariant.MENDED -> BadgeRim.SILVER
-                BadgeVariant.STANDARD -> BadgeRim.BRONZE
+                BadgeVariant.STANDARD -> rimForSteps(milestone)
             },
             stitched = a.variant == BadgeVariant.MENDED,
             variantLabel = when (a.variant) {
-                BadgeVariant.PURE -> "Pure"
+                BadgeVariant.PURE -> Words.FLAWLESS
                 BadgeVariant.MENDED -> "Mended"
                 BadgeVariant.STANDARD -> "Lifetime"
             },
@@ -86,6 +109,7 @@ object BadgeCatalog {
             badgeId = id,
             kind = BadgeKind.CHALLENGE,
             title = ChallengeText.title(c),
+            why = "You won this vigil. Its task: " + ChallengeText.describe(c).replace("this week", "in one week"),
             glyph = "",
             rim = c.rim,
             stitched = false,
@@ -100,6 +124,7 @@ object BadgeCatalog {
         badgeId = f.def.id,
         kind = BadgeKind.FEAT,
         title = f.def.title,
+        why = f.def.done,
         glyph = f.def.glyph,
         rim = f.def.rim,
         stitched = false,

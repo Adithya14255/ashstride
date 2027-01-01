@@ -1,0 +1,52 @@
+<resources>
+    <!-- The system shows the eclipse first; ui/Opening.kt goes on from the same picture in the same place. -->
+    <style name="Theme.Ashstride" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/ash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+
+    <!-- The same eclipse in the colour of each star; LastStar.kt chooses the one for the next start. -->
+    <style name="Theme.Ashstride.Star0">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_0</item>
+    </style>
+    <style name="Theme.Ashstride.Star1">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_1</item>
+    </style>
+    <style name="Theme.Ashstride.Star2">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_2</item>
+    </style>
+    <style name="Theme.Ashstride.Star3">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_3</item>
+    </style>
+    <style name="Theme.Ashstride.Star4">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_4</item>
+    </style>
+    <style name="Theme.Ashstride.Star5">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_5</item>
+    </style>
+    <style name="Theme.Ashstride.Star6">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_6</item>
+    </style>
+    <style name="Theme.Ashstride.Star7">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_7</item>
+    </style>
+    <style name="Theme.Ashstride.Star8">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_8</item>
+    </style>
+    <style name="Theme.Ashstride.Star9">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_9</item>
+    </style>
+    <style name="Theme.Ashstride.Star10">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_10</item>
+    </style>
+    <style name="Theme.Ashstride.Star11">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_11</item>
+    </style>
+    <style name="Theme.Ashstride.Star12">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_12</item>
+    </style>
+    <style name="Theme.Ashstride.Star13">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/eclipse_13</item>
+    </style>
+</resources>

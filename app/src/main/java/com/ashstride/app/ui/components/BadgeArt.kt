@@ -1,5 +1,11 @@
 package com.ashstride.app.ui.components
 
+import com.ashstride.app.ui.theme.LabelSans
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,10 +73,57 @@ private fun starPath(cx: Float, cy: Float, rOuter: Float, rInner: Float): Path {
     return p
 }
 
+internal fun medalName(kind: BadgeKind, rim: BadgeRim, locked: Boolean): String {
+    val shape = when (kind) {
+        BadgeKind.STREAK -> "streak"
+        BadgeKind.STEPS -> "steps"
+        BadgeKind.CHALLENGE -> "vigil"
+        BadgeKind.FEAT -> "feat"
+    }
+    if (locked) return "${shape}_lock"
+    return shape + when (rim) {
+        BadgeRim.BRONZE -> "_bronze"
+        BadgeRim.SILVER -> "_silver"
+        BadgeRim.GOLD -> "_gold"
+        BadgeRim.PRISMATIC -> "_prism"
+    }
+}
+
+/** Ink for a number on the ribbon of a badge: the darkest shade of its own metal. */
+internal fun inkOf(rim: BadgeRim): Color = when (rim) {
+    BadgeRim.BRONZE -> Color(0xFF3A140A)
+    BadgeRim.SILVER -> Color(0xFF17213F)
+    BadgeRim.GOLD -> Color(0xFF472203)
+    BadgeRim.PRISMATIC -> Color(0xFF260F58)
+}
+
+/** A badge drawn with the flat layers and soft light of the stars, its number on the ribbon across it. */
+@Composable
+private fun Medal(picture: ImageBitmap, glyph: String, ink: Color, modifier: Modifier, badgeSize: Dp) {
+    val sz = badgeSize.value
+    Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
+        Image(picture, contentDescription = null, modifier = Modifier.fillMaxSize(), filterQuality = FilterQuality.High)
+        if (glyph.isNotEmpty()) {
+            // The size follows the badge, not the phone's text size, so the number always fits its ribbon.
+            val textSize = with(LocalDensity.current) { (sz * minOf(0.118f, 0.56f / (0.62f * glyph.length))).dp.toSp() }
+            Text(
+                glyph,
+                color = ink,
+                fontFamily = LabelSans,
+                fontWeight = FontWeight.Bold,
+                fontSize = textSize,
+                lineHeight = textSize,
+                maxLines = 1,
+                modifier = Modifier.offset(y = (sz * 0.205f).dp),
+            )
+        }
+    }
+}
+
 /**
- * Badge art drawn in code. The rim says how it was earned: gold Pure, silver stitched Mended, bronze Lifetime,
- * and bronze / silver / gold / prismatic for Easy / Medium / Hard / Legendary challenges.
- * The centre shows a flame (streaks), a pair of peaks (lifetime steps), a star (challenges) or a spark (great feats).
+ * A badge. The rim says how it was earned: gold Flawless, silver stitched Mended,
+ * bronze to prismatic by size for Lifetime steps, and bronze / silver / gold / prismatic for Easy / Medium / Hard / Legendary challenges.
+ * The centre shows a constellation (streaks), a road (lifetime steps), the seven nights of a moon (vigils) or a star (great feats).
  */
 @Composable
 fun BadgeArt(
@@ -83,6 +136,11 @@ fun BadgeArt(
     badgeSize: Dp = 56.dp,
 ) {
     val sz = badgeSize.value
+    val medal = rememberArt(NewArt.badge(medalName(kind, rim, locked)), with(LocalDensity.current) { badgeSize.roundToPx() })
+    if (medal != null) {
+        Medal(medal, if (kind == BadgeKind.CHALLENGE) "" else glyph, if (locked) Smoke else inkOf(rim), modifier, badgeSize)
+        return
+    }
     Box(modifier.size(badgeSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height / 2f)
@@ -91,7 +149,7 @@ fun BadgeArt(
             val rimStroke: Brush = if (locked) SolidColor(Cinder) else rimBrush(rim, c)
 
             drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFF2B3042), AshHigh), c, r),
+                brush = Glow.radial(listOf(Color(0xFF2B3042), AshHigh), c, r),
                 radius = r, center = c,
             )
             drawCircle(brush = rimStroke, radius = r, center = c, style = Stroke(width = (sz * 0.07f).dp.toPx()))

@@ -6,10 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -33,7 +34,7 @@ import com.ashstride.app.domain.LedgerDay
 import com.ashstride.app.domain.StarChart
 import com.ashstride.app.domain.StarState
 import com.ashstride.app.domain.StreakEngine
-import com.ashstride.app.ui.components.TrackedLabel
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.theme.Sky
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -69,10 +70,8 @@ fun MonthCalendar(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth()) {
             for (d in DayOfWeek.values()) {
-                TrackedLabel(
-                    d.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
-                    size = 10.sp,
-                    spacing = 1.sp,
+                SmallLabel(
+                    d.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -84,7 +83,7 @@ fun MonthCalendar(
             Row(Modifier.fillMaxWidth()) {
                 for (i in 0 until 7) {
                     val date = row.getOrNull(i)
-                    if (date == null) Box(Modifier.weight(1f).aspectRatio(1f)) else {
+                    if (date == null) Box(Modifier.weight(1f).height(DAY_HEIGHT)) else {
                         val day = byDate[date]
                         val state = StarChart.stateOf(day, date, today)
                         val tappable = day != null && state != StarState.FUTURE && state != StarState.NO_DATA
@@ -97,8 +96,7 @@ fun MonthCalendar(
                             joinRight = counts[i] && counts.getOrElse(i + 1) { false },
                             modifier = Modifier
                                 .weight(1f)
-                                .aspectRatio(1f)
-                                .heightIn(min = 44.dp)
+                                .height(DAY_HEIGHT)
                                 .then(if (tappable) Modifier.clickable { onDay(date) } else Modifier),
                         )
                     }
@@ -112,9 +110,10 @@ fun MonthCalendar(
 private enum class Mark { MET, MENDED, MISSED, TODAY, MENDABLE }
 
 /** What each look on the calendar means. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Legend(modifier: Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for ((mark, label) in listOf(Mark.MET to "Goal met", Mark.MENDED to "Mended", Mark.MISSED to "Missed", Mark.TODAY to "Today", Mark.MENDABLE to "Mendable")) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Canvas(Modifier.size(width = 22.dp, height = 16.dp)) {
@@ -130,13 +129,16 @@ private fun Legend(modifier: Modifier) {
                         )
                     }
                 }
-                Text(label, color = Sky.Muted, fontSize = 11.sp)
+                Text(label, color = Sky.Muted, fontSize = 12.sp)
             }
         }
     }
 }
 
 private const val BAND_ALPHA = 0.20f
+
+/** The same for all, so that the bands of neighbours meet exactly. */
+private val DAY_HEIGHT = 48.dp
 
 /** A soft capsule behind a number; a side that [joinLeft] / [joinRight] reaches the cell edge square, so neighbours run together. */
 private fun DrawScope.drawBand(w: Float, h: Float, heightFraction: Float, color: Color, joinLeft: Boolean, joinRight: Boolean) {
@@ -187,7 +189,7 @@ private fun DayCell(date: LocalDate, state: StarState, isToday: Boolean, mendabl
                 state == StarState.PENDING -> Sky.Fire
                 else -> Sky.Muted
             },
-            fontSize = 14.sp,
+            fontSize = 15.sp,
             fontWeight = if (state == StarState.MET || state == StarState.MENDED) FontWeight.SemiBold else FontWeight.Normal,
         )
     }

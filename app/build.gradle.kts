@@ -13,8 +13,8 @@ android {
         applicationId = "com.ashstride.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 49
-        versionName = "0.11.0"
+        versionCode = 70
+        versionName = "0.24.1"
     }
 
     // One fixed key for every build, so a new APK installs over the old one
@@ -41,6 +41,9 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+
+    // The tests in the phone package run the real screens on a simulated phone, which needs the app's own pictures and texts.
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "3g" } } }
 }
 
 dependencies {
@@ -51,15 +54,21 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.health.connect)
+    implementation(libs.play.services.fitness)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
     // The JVM has no org.json (Android supplies it on a device); the domain codecs and story parser use it.
-    testImplementation("org.json:json:20231013")}
+    testImplementation("org.json:json:20231013")
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core.ktx)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}

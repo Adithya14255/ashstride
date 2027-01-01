@@ -1,6 +1,6 @@
 {
   "title": "The Road To The First Star",
-  "premise": "A wanderer wakes in the ashes and walks toward a far star that never went out. Every step lights a star along the way.",
+  "premise": "A wanderer wakes on a dark plain and walks toward a far star that never went out. Every step lights a star along the way.",
   "routeKm": 12000,
   "chapters": [
     {
@@ -8,14 +8,14 @@
       "title": "The Dark Plain",
       "startKm": 0,
       "endKm": 900,
-      "intro": "Grey flats where the last fire died. Every step here is the first one."
+      "intro": "Grey flats under a wide sky. Every step here is the first one."
     },
     {
       "id": "c2",
       "title": "Starfall Wood",
       "startKm": 900,
       "endKm": 2200,
-      "intro": "A burnt forest that remembers the heat. Embers still glow under the roots."
+      "intro": "A forest where stars came down. They still glow under the roots."
     },
     {
       "id": "c3",
@@ -33,7 +33,7 @@
     },
     {
       "id": "c5",
-      "title": "The Drowned Spires",
+      "title": "The Flooded Towers",
       "startKm": 5400,
       "endKm": 7600,
       "intro": "Towers wade in black water. Something below keeps the bells."
@@ -47,7 +47,7 @@
     },
     {
       "id": "c7",
-      "title": "The Sunward Stair",
+      "title": "The Sunrise Stairs",
       "startKm": 9800,
       "endKm": 12000,
       "intro": "Terraces climb toward a light you can finally see."
@@ -57,7 +57,7 @@
     {
       "km": 0,
       "name": "Cold Beacon",
-      "text": "The ashes where you woke. The hearthstones are still warm.",
+      "text": "The place where you woke. The old stones are still warm.",
       "chapter": "c1"
     },
     {
@@ -69,19 +69,19 @@
     {
       "km": 600,
       "name": "The Hollow Well",
-      "text": "The water is dry but the stones hum when you drop an ember in.",
+      "text": "The water is gone, but the stones hum when you drop a pebble in.",
       "chapter": "c1"
     },
     {
       "km": 900,
       "name": "Edge of Starfall Wood",
-      "text": "Black trunks stand like pillars. The air smells of old smoke.",
+      "text": "Black trunks stand like pillars. Stardust hangs between them.",
       "chapter": "c2"
     },
     {
       "km": 1300,
-      "name": "Starburnt Chapel",
-      "text": "A roofless observatory. Someone left a lantern burning here.",
+      "name": "The Roofless Observatory",
+      "text": "The dome fell in long ago. Someone left a lantern burning here.",
       "chapter": "c2"
     },
     {
@@ -98,13 +98,13 @@
     },
     {
       "km": 2200,
-      "name": "Saltgate",
+      "name": "The Salt Gate",
       "text": "The road turns white and the forest ends at a line.",
       "chapter": "c3"
     },
     {
       "km": 2750,
-      "name": "The Pale Caravan",
+      "name": "The Lost Caravan",
       "text": "Wagons, frozen mid-journey, loaded with salt and silence.",
       "chapter": "c3"
     },
@@ -116,19 +116,19 @@
     },
     {
       "km": 3800,
-      "name": "Foot of the Glass Hills",
+      "name": "The Glass Slope",
       "text": "The first slope glitters like a field of knives.",
       "chapter": "c4"
     },
     {
       "km": 4300,
-      "name": "The Singing Shard",
+      "name": "The Singing Crystal",
       "text": "A tall crystal that hums your footsteps back to you.",
       "chapter": "c4"
     },
     {
       "km": 4800,
-      "name": "Hermit's Kiln",
+      "name": "The Hermit's Forge",
       "text": "A smith who has not spoken in years offers a seat by the fire.",
       "chapter": "c4"
     },
@@ -140,14 +140,14 @@
     },
     {
       "km": 5400,
-      "name": "The Drowned Stair",
+      "name": "The Drowned Stairs",
       "text": "Steps descend into black water. The road goes on underneath.",
       "chapter": "c5"
     },
     {
       "km": 6200,
-      "name": "Bellfall",
-      "text": "A tower of bells, every one cracked, all still ringing softly.",
+      "name": "The Bell Tower",
+      "text": "Every bell is cracked, and all still ring softly.",
       "chapter": "c5"
     },
     {
@@ -158,7 +158,7 @@
     },
     {
       "km": 7600,
-      "name": "Lastlight Pass",
+      "name": "Last Light Pass",
       "text": "The sun sets behind the mountains and does not rise again.",
       "chapter": "c6"
     },
@@ -170,20 +170,20 @@
     },
     {
       "km": 9100,
-      "name": "Wolfmoon Camp",
+      "name": "Wolf Moon Camp",
       "text": "A circle of stones. Others have waited out the dark here.",
       "chapter": "c6"
     },
     {
       "km": 9800,
-      "name": "Foot of the Sunward Stair",
+      "name": "Daybreak Steps",
       "text": "Dawn at last, thin and gold on the highest steps.",
       "chapter": "c7"
     },
     {
       "km": 10700,
       "name": "Aurora Terraces",
-      "text": "Gardens of living coals climb the mountainside.",
+      "text": "Gardens of light climb the mountainside.",
       "chapter": "c7"
     },
     {
@@ -203,12 +203,12 @@
     {
       "chapter": "c1",
       "arrive": "The observatory is a ring of cold stones. Three sealed cards wait on the altar.",
-      "lost": "The ashes swallow the week. The stones are patient.",
-      "won": "You press the last ember into the stone. The plain grows a little warmer."
+      "lost": "The wind takes the week. The stones are patient.",
+      "won": "You press the last spark into the stone. The plain grows a little warmer."
     },
     {
       "chapter": "c2",
-      "arrive": "Charred beams frame the observatory. Three cards lie sealed among the cinders.",
+      "arrive": "Dark beams frame the observatory. Three cards lie sealed among the roots.",
       "lost": "The forest forgets this week. It will wait for your return.",
       "won": "Sparks leap from the cards into the dead branches. Something stirs."
     },

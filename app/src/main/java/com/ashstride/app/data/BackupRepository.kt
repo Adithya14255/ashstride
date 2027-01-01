@@ -15,9 +15,10 @@ import com.ashstride.app.domain.BackupDay
 import com.ashstride.app.domain.BackupMend
 import com.ashstride.app.domain.BackupWeek
 import com.ashstride.app.domain.BackupXp
-import com.ashstride.app.domain.CsvResult
 import com.ashstride.app.sync.SyncPrefs
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Moves everything the app stores in and out of backup files. The format itself lives in the tested [BackupCodec]. */
 class BackupRepository(private val app: AshstrideApp) {
@@ -68,15 +69,9 @@ class BackupRepository(private val app: AshstrideApp) {
             db.badgeDao().insertAll(b.badges.map { BadgeUnlock(it.badgeId, it.variant, it.unlockedAt, it.awardedFor) })
             db.inventoryDao().insertIfAbsent(Inventory())
             db.inventoryDao().set(b.shards, b.menders)
+            HonestBook(db).tidy(LocalDate.now(), ZoneId.systemDefault())
         }
         syncPrefs.setGoal(b.goal)
         return b.days.size
-    }
-
-    /** Merges step rows from a CSV: rows with a date already stored replace that day. Returns days written. */
-    suspend fun importCsv(r: CsvResult): Int {
-        safetyCopy()
-        db.dayDao().upsertAll(r.days.map { DayEntry(it.date, it.steps, it.km, it.source, it.goal, it.mended, it.mendedAt) })
-        return r.days.size
     }
 }

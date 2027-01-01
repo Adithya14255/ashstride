@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The star, and three layers that pass over it now and then. Their beats never fall together for long, so no two moments are alike. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ViewFlipper
+        android:id="@+id/star_pulse"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="4300"
+        android:inAnimation="@anim/star_pulse"
+        android:outAnimation="@anim/star_gone" />
+
+    <ViewFlipper
+        android:id="@+id/star_body"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="5900"
+        android:inAnimation="@anim/star_in"
+        android:outAnimation="@anim/star_out" />
+
+    <ViewFlipper
+        android:id="@+id/star_comet_left"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="7700"
+        android:inAnimation="@anim/comet_left"
+        android:outAnimation="@anim/star_gone" />
+
+    <ViewFlipper
+        android:id="@+id/star_comet_right"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="9100"
+        android:inAnimation="@anim/comet_right"
+        android:outAnimation="@anim/star_gone" />
+</FrameLayout>

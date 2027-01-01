@@ -1,3 +1,4 @@
 <resources>
-    <color name="ash_bg">#070A17</color>
+    <!-- The night behind every page, before the colour of the star is known. -->
+    <color name="ash_bg">#07060D</color>
 </resources>

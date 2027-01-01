@@ -21,13 +21,14 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+      # The release build runs several times faster than the debug one. Both are signed with the same key.
+      - name: Build APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: ashstride-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       # Unit tests are a hard gate. They run after the APK is uploaded, so you can still

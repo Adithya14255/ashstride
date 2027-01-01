@@ -158,44 +158,4 @@ object BackupCodec {
         }
         return sb.toString()
     }
-
-    /**
-     * Reads a step CSV. Needs a header with at least date and steps; distance_km, goal, source and mended are
-     * optional (defaults: 0 km, [defaultGoal], IMPORTED, not mended). Bad rows are skipped and counted.
-     */
-    fun parseCsv(text: String, defaultGoal: Int): CsvResult {
-        val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
-        if (lines.isEmpty()) return CsvResult(emptyList(), 0)
-        val header = lines[0].lowercase().split(',').map { it.trim() }
-        val iDate = header.indexOf("date")
-        val iSteps = header.indexOf("steps")
-        if (iDate < 0 || iSteps < 0) throw IllegalArgumentException("CSV needs date and steps columns")
-        val iKm = header.indexOf("distance_km")
-        val iGoal = header.indexOf("goal")
-        val iSource = header.indexOf("source")
-        val iMended = header.indexOf("mended")
-        val rx = Regex("\\d{4}-\\d{2}-\\d{2}")
-        val out = ArrayList<BackupDay>()
-        var bad = 0
-        for (line in lines.drop(1)) {
-            val c = line.split(',').map { it.trim() }
-            val date = c.getOrNull(iDate)
-            val steps = c.getOrNull(iSteps)?.toIntOrNull()
-            if (date == null || !rx.matches(date) || steps == null || steps < 0) { bad++; continue }
-            out.add(
-                BackupDay(
-                    date = date,
-                    steps = steps,
-                    km = if (iKm >= 0) c.getOrNull(iKm)?.toDoubleOrNull() ?: 0.0 else 0.0,
-                    source = if (iSource >= 0) c.getOrNull(iSource)?.ifEmpty { null } ?: "IMPORTED" else "IMPORTED",
-                    goal = if (iGoal >= 0) c.getOrNull(iGoal)?.toIntOrNull() ?: defaultGoal else defaultGoal,
-                    mended = if (iMended >= 0) c.getOrNull(iMended) == "1" else false,
-                    mendedAt = null,
-                ),
-            )
-        }
-        return CsvResult(out, bad)
-    }
 }
-
-data class CsvResult(val days: List<BackupDay>, val skipped: Int)

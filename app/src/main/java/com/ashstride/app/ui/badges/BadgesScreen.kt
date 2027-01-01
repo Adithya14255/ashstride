@@ -1,5 +1,6 @@
 package com.ashstride.app.ui.badges
 
+import com.ashstride.app.ui.guide.GuideTopic
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,30 +29,33 @@ import com.ashstride.app.AshstrideApp
 import com.ashstride.app.domain.BadgeCatalog
 import com.ashstride.app.domain.BadgeEntry
 import com.ashstride.app.domain.BadgeEvaluator
-import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeKey
+import com.ashstride.app.domain.BadgeKind
 import com.ashstride.app.domain.BadgeRim
 import com.ashstride.app.domain.BadgeVariant
+import com.ashstride.app.domain.FeatEngine
+import com.ashstride.app.domain.FeatLadder
 import com.ashstride.app.ui.Fmt
+import com.ashstride.app.ui.components.AshDialog
 import com.ashstride.app.ui.components.BackHeader
 import com.ashstride.app.ui.components.BadgeArt
+import com.ashstride.app.ui.components.DialogButton
 import com.ashstride.app.ui.theme.Sky
-import com.ashstride.app.ui.theme.Smoke
+import com.ashstride.app.ui.theme.Ui
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private sealed interface Row2 {
     data class Header(val text: String) : Row2
     data class Earned(val entry: BadgeEntry) : Row2
-    data class Locked(val title: String, val sub: String, val kind: BadgeKind, val glyph: String) : Row2
+    data class Locked(val title: String, val how: String, val sub: String, val kind: BadgeKind, val glyph: String) : Row2
 }
 
 @Composable
-fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onBack: () -> Unit) {
+fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onBack: () -> Unit) {
     val model = app.model
     val snap by model.snapshot.collectAsStateWithLifecycle()
     val stats by model.stats.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
     val entries by model.badgeEntries.collectAsStateWithLifecycle()
     val feats by model.feats.collectAsStateWithLifecycle()
     val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
@@ -72,8 +74,8 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             val got = BadgeKey(id, BadgeVariant.PURE) in have || BadgeKey(id, BadgeVariant.MENDED) in have
             if (!got) {
                 locked += Row2.Locked(
-                    BadgeCatalog.titleForId(id),
-                    "Streak now ${Fmt.n(s.streak.total)} / $m  |  +${Fmt.n(BadgeEvaluator.streakXp(m, BadgeVariant.PURE))} XP",
+                    BadgeCatalog.titleForId(id), BadgeCatalog.howFor(id),
+                    "Streak now ${Fmt.n(s.streak.total)} / $m · +${Fmt.n(BadgeEvaluator.streakXp(m, BadgeVariant.PURE))} XP",
                     BadgeKind.STREAK, "$m",
                 )
             }
@@ -83,18 +85,16 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
             val id = BadgeEvaluator.stepsBadgeId(m)
             if (BadgeKey(id, BadgeVariant.STANDARD) !in have) {
                 locked += Row2.Locked(
-                    BadgeCatalog.titleForId(id),
-                    "${Fmt.n(total)} / ${Fmt.n(m)}  |  +${Fmt.n(BadgeEvaluator.stepsXp(m))} XP",
+                    BadgeCatalog.titleForId(id), BadgeCatalog.howFor(id),
+                    "${Fmt.n(total)} / ${Fmt.n(m)} · +${Fmt.n(BadgeEvaluator.stepsXp(m))} XP",
                     BadgeKind.STEPS, BadgeCatalog.glyphForSteps(m),
                 )
             }
         }
-        for (ladder in com.ashstride.app.domain.FeatLadder.values()) {
-            for (def in com.ashstride.app.domain.FeatEngine.rungs(ladder)) {
+        for (ladder in FeatLadder.values()) {
+            for (def in FeatEngine.rungs(ladder)) {
                 if (feats.has(def.id)) continue
-                val best = feats.best(ladder)
-                val bestText = if (ladder == com.ashstride.app.domain.FeatLadder.DAY_DISTANCE) Fmt.km(best) else Fmt.n(best.toLong())
-                locked += Row2.Locked(def.title, "${def.description}  |  best $bestText  |  +${def.honor} honor", BadgeKind.FEAT, def.glyph)
+                locked += Row2.Locked(def.title, def.description, "Best so far ${Fmt.feat(ladder.unit, feats.best(ladder))} · +${def.honor} honor", BadgeKind.FEAT, def.glyph)
             }
         }
         rows += Row2.Header("Locked (${locked.size})")
@@ -104,18 +104,18 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 20.dp + contentPadding.calculateLeftPadding(LayoutDirection.Ltr),
-            end = 20.dp,
+            start = Ui.ScreenPad + contentPadding.calculateLeftPadding(LayoutDirection.Ltr),
+            end = Ui.ScreenPad,
             top = 12.dp + contentPadding.calculateTopPadding(),
             bottom = 12.dp + contentPadding.calculateBottomPadding(),
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { BackHeader("Badges", goal, onGoalClick, onBack) }
+        item { BackHeader("Badges", onBack, tip = GuideTopic.BADGES) }
         if (s == null) item { Text("Loading your history...", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(rows) { r ->
             when (r) {
-                is Row2.Header -> Text(r.text, style = MaterialTheme.typography.titleMedium, color = Sky.Bright, modifier = Modifier.padding(top = 8.dp))
+                is Row2.Header -> Text(r.text, style = MaterialTheme.typography.titleLarge, color = Ui.Text, modifier = Modifier.padding(top = 10.dp))
                 is Row2.Earned -> {
                     val e = r.entry
                     Row(
@@ -125,12 +125,13 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BadgeArt(e.kind, e.rim, e.glyph, e.stitched, badgeSize = 60.dp)
+                        BadgeArt(e.kind, e.rim, e.glyph, e.stitched, badgeSize = 72.dp)
                         Spacer(Modifier.width(14.dp))
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(e.title, style = MaterialTheme.typography.titleMedium, color = Sky.Silver)
+                            Text(e.why, style = MaterialTheme.typography.bodyMedium, color = Ui.Text2)
                             Text(
-                                "${e.variantLabel}  |  ${dateFmt.format(e.date)}  |  " + (if (e.kind == BadgeKind.FEAT) "+${Fmt.n(e.honor)} honor" else "+${Fmt.n(e.xp)} XP"),
+                                "${e.variantLabel} · ${dateFmt.format(e.date)} · " + (if (e.kind == BadgeKind.FEAT) "+${Fmt.n(e.honor)} honor" else "+${Fmt.n(e.xp)} XP"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Sky.Muted,
                             )
@@ -138,10 +139,11 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     }
                 }
                 is Row2.Locked -> Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BadgeArt(r.kind, BadgeRim.BRONZE, r.glyph, stitched = false, locked = true, badgeSize = 60.dp)
+                    BadgeArt(r.kind, BadgeRim.BRONZE, r.glyph, stitched = false, locked = true, badgeSize = 72.dp)
                     Spacer(Modifier.width(14.dp))
-                    Column(Modifier.fillMaxWidth()) {
-                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = Smoke)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(r.title, style = MaterialTheme.typography.titleMedium, color = Ui.Text3)
+                        Text(r.how, style = MaterialTheme.typography.bodyMedium, color = Ui.Text3)
                         Text(r.sub, style = MaterialTheme.typography.bodySmall, color = Sky.Muted)
                     }
                 }
@@ -151,14 +153,16 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
 
     val shown = open
     if (shown != null) {
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { open = null },
-            title = { Text(shown.title) },
+            title = shown.title,
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${shown.variantLabel} badge, earned ${dateFmt.format(shown.date)}.")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BadgeArt(shown.kind, shown.rim, shown.glyph, shown.stitched, Modifier.align(Alignment.CenterHorizontally), badgeSize = 132.dp)
+                    Text(shown.why, color = Ui.Text)
+                    Text("${shown.variantLabel} · earned on ${dateFmt.format(shown.date)}", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        if (shown.kind == BadgeKind.FEAT) "+${Fmt.n(shown.honor)} honor so far. Honor buys Mender Shards at the observatory." else "+${Fmt.n(shown.xp)} XP",
+                        if (shown.kind == BadgeKind.FEAT) "+${Fmt.n(shown.honor)} honor so far. Honor buys Mender shards in the Observatory." else "+${Fmt.n(shown.xp)} XP",
                         color = MaterialTheme.colorScheme.secondary,
                     )
                     Text(
@@ -168,7 +172,7 @@ fun BadgesScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: 
                     )
                 }
             },
-            confirmButton = { TextButton(onClick = { open = null }) { Text("Close") } },
+            confirmButton = { DialogButton("Close", onClick = { open = null }, quiet = true) },
         )
     }
 }

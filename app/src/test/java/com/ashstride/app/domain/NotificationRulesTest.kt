@@ -86,4 +86,16 @@ class NotificationRulesTest {
         assertEquals("Streak 100", NotificationRules.milestoneText(listOf("Streak 100")))
         assertEquals("A and 2 more", NotificationRules.milestoneText(listOf("A", "B", "C")))
     }
+
+    @Test fun `the one more thing the notification of today's steps may say`() {
+        fun says(e: NoteExtra, left: Int = 4_281, min: Int = 45, streak: Int = 1_489, km: Double = 4.36) = NotificationRules.noteExtra(e, left, min, streak, km)
+        assertEquals(null, says(NoteExtra.NONE))
+        assertEquals("45 min to go", says(NoteExtra.TIME))
+        assertEquals("1 h 40 min to go", says(NoteExtra.TIME, min = 100))
+        assertEquals(null, says(NoteExtra.TIME, left = 0, min = 0))
+        assertEquals("1,489 days in a row", says(NoteExtra.STREAK))
+        assertEquals("1 day in a row", says(NoteExtra.STREAK, streak = 1))
+        assertEquals(null, says(NoteExtra.STREAK, streak = 0))
+        assertEquals("4.4 km", says(NoteExtra.DISTANCE))
+    }
 }

@@ -36,6 +36,7 @@ object ChallengeCodec {
             o.put("days", c.targetDays)
             o.put("km", c.targetKm)
             o.put("window", c.windowMinutes)
+            if (c.rerolls > 0) o.put("rerolls", c.rerolls)
             arr.put(o)
         }
         return arr.toString()
@@ -60,6 +61,7 @@ object ChallengeCodec {
                     targetDays = o.optInt("days", 0),
                     targetKm = o.optDouble("km", 0.0),
                     windowMinutes = o.optInt("window", 0),
+                    rerolls = o.optInt("rerolls", 0),
                 ),
             )
         }
@@ -79,10 +81,10 @@ object ChallengeText {
     }
 
     fun title(c: Challenge): String = when (c.type) {
-        ChallengeType.WEEKLY_TOTAL -> "The Long Road"
+        ChallengeType.WEEKLY_TOTAL -> "The Long Week"
         ChallengeType.DAYS_ABOVE -> "Steady Star"
         ChallengeType.SINGLE_DAY_PEAK -> "One Great Day"
-        ChallengeType.DISTANCE -> "Far Reach"
+        ChallengeType.DISTANCE -> "Far Horizon"
         ChallengeType.WEEKEND_ONLY -> "Weekend Vigil"
         ChallengeType.CONTINUOUS_RUN -> "Comet Run"
     }

@@ -1,12 +1,12 @@
 package com.ashstride.app.data.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
-
-data class LedgerSummary(val days: Int, val steps: Long, val km: Double)
 
 @Dao
 interface DayDao {
@@ -44,8 +44,6 @@ interface DayDao {
     @Query("SELECT * FROM day_entry ORDER BY date DESC")
     fun observeAll(): Flow<List<DayEntry>>
 
-    @Query("SELECT COUNT(*) AS days, COALESCE(SUM(steps), 0) AS steps, COALESCE(SUM(distanceKm), 0.0) AS km FROM day_entry")
-    fun observeSummary(): Flow<LedgerSummary>
 }
 
 @Dao
@@ -80,8 +78,20 @@ interface XpDao {
     @Query("SELECT * FROM xp_event WHERE type = :type")
     suspend fun getByType(type: String): List<XpEvent>
 
+    @Query("SELECT * FROM xp_event WHERE type IN (:types) ORDER BY id")
+    suspend fun getByTypes(types: List<String>): List<XpEvent>
+
+    @Query("SELECT * FROM xp_event WHERE type IN (:types) ORDER BY id")
+    fun observeByTypes(types: List<String>): Flow<List<XpEvent>>
+
+    @Update
+    suspend fun update(row: XpEvent)
+
     @Query("SELECT * FROM xp_event WHERE type = :type")
     fun observeByType(type: String): Flow<List<XpEvent>>
+
+    @Delete
+    suspend fun delete(rows: List<XpEvent>)
 
     @Query("DELETE FROM xp_event")
     suspend fun deleteAll()
@@ -172,6 +182,12 @@ interface BadgeDao {
 
     @Query("SELECT * FROM badge_unlock")
     suspend fun getAll(): List<BadgeUnlock>
+
+    @Query("SELECT * FROM badge_unlock")
+    fun observeAll(): Flow<List<BadgeUnlock>>
+
+    @Delete
+    suspend fun delete(rows: List<BadgeUnlock>)
 
     @Query("DELETE FROM badge_unlock")
     suspend fun deleteAll()

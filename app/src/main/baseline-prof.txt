@@ -1,0 +1,2 @@
+HSPLcom/ashstride/app/**;->**(**)**
+Lcom/ashstride/app/**;

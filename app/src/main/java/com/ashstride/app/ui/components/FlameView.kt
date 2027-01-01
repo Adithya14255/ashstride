@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -95,18 +96,23 @@ fun flameColors(info: FlameInfo): FlameColors {
 /** Name of the star being shown. */
 fun flameName(info: FlameInfo): String = STAR_NAMES[info.star.coerceIn(0, STAR_NAMES.size - 1)]
 
-/** "TIER 7", or "TIER 10 · FORM 3" on the black hole. */
+/** "STAR 7 OF 14". */
 fun flameTierLabel(info: FlameInfo): String = starTierLabel(info.star)
 
 fun starTierLabel(star: Int): String =
-    if (star < FlameEngine.FIRST_FORM) "TIER ${star + 1}" else "TIER 10 · FORM ${star - FlameEngine.FIRST_FORM + 1}"
+    "STAR ${star + 1} OF ${FlameEngine.STAR_COUNT}"
 
 /**
  * The streak star, drawn in code. Fourteen stars: nine of stellar evolution and the five forms of a black hole. Each moves:
- * spirals turn, rays breathe, jets sweep, particles stream.
+ * spirals turn, rays breathe, jets sweep, particles stream. A star that was hurried is some seconds [ahead] of the others.
  */
 @Composable
-fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true) {
+fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = true, ahead: State<Float>? = null) {
+    val shader = rememberStarShader(info.star)
+    if (shader != null) {
+        ShaderStar(shader, info, modifier, ahead)
+        return
+    }
     val transition = rememberInfiniteTransition(label = "star")
     val sway by transition.animateFloat(
         initialValue = 0f,
@@ -147,13 +153,13 @@ fun FlameView(info: FlameInfo, modifier: Modifier = Modifier, halo: Boolean = tr
 /** One line per star, in the order of [STAR_NAMES]. */
 val STAR_DESCRIPTIONS: List<String> = listOf(
     "A cloud of gas and dust, turning, drawing itself into a core. Nothing has lit yet, but everything will.",
-    "Too small to burn for real, glowing with the heat it was born with. A banded, dim ember.",
+    "Too small to burn for real, glowing with the heat it was born with. Banded, dim and calm.",
     "A small, red, patient star. It burns slowly and it will burn for a very long time.",
     "Steady, warm and golden, with a world in orbit. The kind of star a life can be built around.",
     "Young, enormous and blindingly blue. It burns fast, and it is not afraid of it.",
     "Swollen and red, its surface boiling in vast cells. Near the end, and magnificent.",
     "The explosion at the end of a giant's life. For a few weeks it outshines a galaxy.",
-    "What the fire leaves behind: a small, white-hot ember the size of a world, cooling for ever.",
+    "What a star leaves behind: a small, white-hot heart the size of a world, cooling for ever.",
     "A spinning neutron star sweeping the dark with twin beams of light, keeping time like a lighthouse.",
     "The star falls in on itself. Nothing can hold the weight, and the collapse has begun.",
     "About as wide as a city, and still a black hole. The smallest one you will meet here.",
@@ -164,12 +170,6 @@ val STAR_DESCRIPTIONS: List<String> = listOf(
 
 /** Streak days the star is showing. */
 fun flameTotalDays(info: FlameInfo): Int = info.total
-
-/** Days until the next star unlocks, or null once all sixteen are. */
-fun flameDaysToNextStar(info: FlameInfo): Int? = FlameEngine.nextUnlock(info.total)?.second
-
-/** Name of the next star to unlock, or null. */
-fun flameNextStarName(info: FlameInfo): String? = FlameEngine.nextUnlock(info.total)?.let { STAR_NAMES[it.first] }
 
 /** A star as it looks in the gallery: shown at the day it unlocks plus a little, so it is mid-growth. */
 fun starPreviewInfo(star: Int, mend: Boolean = false): FlameInfo {

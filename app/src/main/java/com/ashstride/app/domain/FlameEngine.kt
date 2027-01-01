@@ -19,7 +19,7 @@ data class FlameInfo(
     /** Index of the star being shown, 0..[FlameEngine.STAR_COUNT] - 1. */
     val star: Int,
     /**
-     * The star is shown in its un-mended form: earned with a run that never needed a Mender. It has no gold mend thread
+     * The star is shown in its flawless form: earned with a run that never needed a Mender. It has no gold mend thread
      * (so [hasMendSeam] is always false for it) and the black holes carry a special light of their own.
      */
     val pure: Boolean = false,
@@ -30,7 +30,6 @@ object FlameEngine {
 
     /** Nine stars, one every ten days, then the black hole cycle from day 90. */
     const val TIER_DAYS = 10
-    const val TIER_COUNT = 10
     const val BLACK_HOLE_TIER = 9
     const val FIRST_FORM = 9
     const val FORM_COUNT = 5
@@ -51,14 +50,14 @@ object FlameEngine {
     fun isUnlocked(star: Int, total: Int): Boolean = star in 0 until STAR_COUNT && total >= starUnlockDay(star)
 
     /**
-     * The un-mended form of a star unlocks on the same day as the star itself, but counted on the natural (pure) streak.
+     * The flawless form of a star unlocks on the same day as the star itself, but counted on the natural (pure) streak.
      * It is an achievement: once a pure run has reached it, the form stays yours. The Protostar's form needs one natural day.
      */
     fun pureUnlockDay(star: Int): Int = maxOf(1, starUnlockDay(star))
 
     fun isPureUnlocked(star: Int, bestPure: Int): Boolean = star in 0 until STAR_COUNT && bestPure >= pureUnlockDay(star)
 
-    /** Every star whose un-mended form a best pure streak has unlocked, oldest first. */
+    /** Every star whose flawless form a best pure streak has unlocked, oldest first. */
     fun pureStars(bestPure: Int): List<Int> = (0 until STAR_COUNT).filter { isPureUnlocked(it, bestPure) }
 
     /** The newest star a streak has reached. */
@@ -93,9 +92,10 @@ object FlameEngine {
 
     /**
      * Which star to show and in which form. [choice] is the star the player picked, or -1 for "always the newest";
-     * [pureChoice] says they picked its un-mended form. A pick that is not available (yet, or any more after a broken
-     * streak) falls back to the newest star. On the newest star the un-mended form is shown by itself while the current
-     * pure streak ([pureStreak]) has reached it; an un-mended form you picked needs only [bestPure] (it is an achievement).
+     * [pureChoice] says they picked its flawless form. A pick that is not available (yet, or any more after a broken
+     * streak) falls back to the newest star. On the newest star the flawless form is shown by itself while the current
+     * pure streak ([pureStreak]) has reached it; a flawless form you picked needs only [bestPure] (it is an achievement),
+     * and that holds for "always the newest" too: the newest star is then flawless whenever its flawless form is yours.
      */
     fun resolve(total: Int, pureStreak: Int, bestPure: Int, choice: Int, pureChoice: Boolean): Pair<Int, Boolean> {
         if (choice >= 0) {
@@ -103,7 +103,7 @@ object FlameEngine {
             if (isUnlocked(choice, total)) return choice to false
         }
         val star = autoStar(total)
-        return star to (pureStreak >= pureUnlockDay(star))
+        return star to (pureStreak >= pureUnlockDay(star) || choice < 0 && pureChoice && isPureUnlocked(star, bestPure))
     }
 
     fun info(
@@ -129,8 +129,8 @@ object FlameEngine {
     }
 
     /**
-     * The same streak shown with the player's chosen star (and its un-mended form, if they picked that). [runHasMend] is
-     * whether the live run contains a mend, so the gold thread comes back when a non-un-mended form is shown.
+     * The same streak shown with the player's chosen star (and its flawless form, if they picked that). [runHasMend] is
+     * whether the live run contains a mend, so the gold thread comes back when a non-flawless form is shown.
      */
     fun withChoice(
         info: FlameInfo,

@@ -1,0 +1,86 @@
+<!DOCTYPE html><meta charset=utf-8><link rel=stylesheet href=base.css><style>
+body{display:flex;gap:24px;padding:0;width:2640px}
+.ph{position:relative;width:412px;height:892px;overflow:hidden;background:#07060d;flex:none;font-variant-numeric:lining-nums}
+.ph>*{position:absolute}.sb{left:26px;right:26px;top:14px;display:flex;justify-content:space-between;font:500 14px Figtree;color:#e8e4f4;z-index:9}
+.sys{left:0;right:0;bottom:0;height:44px;display:flex;justify-content:space-around;align-items:center;padding:0 60px;z-index:9}.sys svg{width:17px;height:17px;stroke:#b9b4c9;fill:none;stroke-width:1.8}
+.stars{inset:0}
+/* A */
+.A{font-family:Figtree;background:radial-gradient(120% 60% at 50% 42%,#1a1136 0,#0b0818 48%,#06050c 100%)}
+.A h1,.A .n{font-family:Marcellus;font-weight:400}
+.A .nav,.B .nav{left:0;right:0;bottom:44px;height:64px;display:flex;justify-content:space-around;align-items:center}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:#8f88a8}.nav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.nav .on{color:#fff}
+/* B */
+.B{font-family:Sora;background:radial-gradient(90% 50% at 50% 43%,#150f2c 0,#08070f 70%)}
+/* C */
+.C{font-family:Saira;background:#08080c}.C .c{font-family:SairaC}
+.cut{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.bar{height:3px;background:#ffffff1f;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:#c9a4ff}
+</style><body><script>
+const I={home:'<circle cx=12 cy=12 r=4.2 /><ellipse cx=12 cy=12 rx=10.5 ry=3.6 transform="rotate(-18 12 12)"/>',streak:'<path d="M5 18 10 7l5 6 4-8"/><circle cx=5 cy=18 r=1.5 /><circle cx=10 cy=7 r=1.5 /><circle cx=15 cy=13 r=1.5 /><circle cx=19 cy=5 r=1.5 />',obs:'<path d="M4 20h16M6 20a6 6 0 0 1 12 0M12 14 17 4"/><path d="m14.6 3 4 2"/>',road:'<path d="M8 21c-3-5 10-7 7-11-2-3-6-2-5-7"/><circle cx=10 cy=3 r=1.3 />',me:'<circle cx=12 cy=8 r=3.8 /><path d="M4.500 20.500c1-5 14-5 15 0"/>'};
+const ic=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+const sb='<div class=sb><span>9:41</span><span>5G&nbsp; 84%</span></div>',sys='<div class=sys><svg viewBox="0 0 18 18"><path d="M5 3v12M9 3v12M13 3v12"/></svg><svg viewBox="0 0 18 18"><rect x=3 y=3 width=12 height=12 rx=3 /></svg><svg viewBox="0 0 18 18"><path d="M12 3 6 9l6 6"/></svg></div>';
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const stars=(n=70,o=1)=>{let s='';for(let i=0;i<n;i++)s+=`<circle cx=${rnd()*412} cy=${rnd()*892} r=${(.4+rnd()*rnd()*1.3).toFixed(2)} fill=#fff opacity=${((.1+rnd()*.5)*o).toFixed(2)} />`;return `<svg class=stars width=412 height=892>${s}</svg>`};
+const nav=(on,l=1)=>`<div class=nav>${[['home','Home'],['streak','Streak'],['obs','Observatory'],['road','Journey'],['me','Profile']].map(([k,t])=>`<a class="${k==on?'on':''}">${ic(k)}${l?t:''}</a>`).join('')}</div>`;
+const P=[];
+/* ---------- A Eclipse */
+P.push(`<div class="ph A">${stars()}${sb}
+<div style="left:28px;right:28px;top:58px;display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:23px">Saturday, 21 November</h1></div>
+<img src=a/asset13r.webp style="left:-74px;top:146px;width:560px">
+<div style="left:0;right:0;top:500px;text-align:center"><div class=n style="font-size:92px;line-height:1">8,412</div><div style="font-size:17px;color:#c9c2de;margin-top:8px">1,588 to go &nbsp;·&nbsp; goal 10,000</div></div>
+<div style="left:28px;right:28px;top:674px;display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;border-top:1px solid #ffffff1c;padding-top:18px">
+${[['252','day streak'],['82','Celestial'],['2 days','to pick a vigil']].map(([a,b],i)=>`<div style="${i?'border-left:1px solid #ffffff14':''}"><div class=n style="font-size:27px">${a}</div><div style="font-size:13.5px;color:#a79fc0;margin-top:3px">${b}</div></div>`).join('')}</div>
+${nav('home')}${sys}</div>`);
+const V=[['bronze','Easy','The Long Road','70,000 steps this week','+300 XP','#d99a63'],['silver','Medium','Steady Star','11,000 steps on 5 days','+700 XP','#cfd6e6'],['gold','Hard','One Great Day','19,000 steps in a single day','+1,500 XP','#f0c869']];
+P.push(`<div class="ph A">${stars(60,.8)}${sb}
+<div style="left:28px;right:28px;top:58px"><h1 style="font-size:32px">Observatory</h1><div style="font-size:15px;color:#b4acc9;margin-top:4px">Pick one vigil. 2 days left in this week.</div></div>
+<div style="left:14px;right:14px;top:142px;display:flex;gap:8px;align-items:flex-start">${V.map((v,i)=>`<div style="flex:1;height:${i==2?258:236}px;margin-top:${i==2?0:22}px;border-radius:64px 64px 14px 14px;border:1px solid ${i==2?v[5]:'#ffffff22'};background:linear-gradient(#ffffff0${i==2?'f':'7'},#ffffff03);text-align:center;padding-top:22px;${i==2?'box-shadow:0 0 34px #f0c86930':''}"><img src=a/vigil_${v[0]}.webp style="width:${i==2?98:84}px"><div style="font-size:13px;color:${v[5]};margin-top:12px">${v[1]}</div><div class=n style="font-size:19px;line-height:1.15;margin:3px 8px 0">${v[2]}</div></div>`).join('')}</div>
+<div style="left:28px;right:28px;top:418px"><div style="font-size:21px;font-weight:600;line-height:1.3">Walk 19,000 steps in a single day</div>
+<div style="display:flex;gap:8px;margin-top:12px">${['1,500 XP','Gold badge','1 shard'].map(x=>`<span style="background:#f0c86922;color:#f6d98f;border-radius:20px;padding:6px 12px;font-size:14px;font-weight:500">${x}</span>`).join('')}</div>
+<div style="font-size:14.5px;color:#a79fc0;margin-top:12px">You have managed this in 23% of your weeks.</div>
+<div style="display:flex;gap:10px;margin-top:18px"><div style="flex:1;height:52px;border-radius:26px;background:#f2effa;color:#120c22;font-weight:600;font-size:16.5px;display:grid;place-items:center">Take this vigil</div><div style="width:132px;height:52px;border-radius:26px;border:1px solid #ffffff3a;font-weight:500;font-size:15.5px;display:grid;place-items:center">Reroll · 4 left</div></div></div>
+<div style="left:28px;right:28px;top:640px">${[['Menders','2 ready, 1 of 3 shards to the next'],['Great feats','14 earned, 640 honor to spend'],['Your vigil sky','12 won, 12 stars']].map(([a,b])=>`<div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff16;height:47px"><span class=n style="font-size:18px">${a}</span><span style="font-size:13.5px;color:#a79fc0">${b} &nbsp;›</span></div>`).join('')}</div>
+${nav('obs')}${sys}</div>`);
+/* ---------- B Orbit */
+const sat=(x,y,r,a,b,c='#fff',al='middle',dx=0,dy=0)=>`<circle cx=${x} cy=${y} r=${r} fill="${c}"/><circle cx=${x} cy=${y} r=${r+6} fill=none stroke="${c}" stroke-opacity=.35 /><text x=${x+dx} y=${y+dy} text-anchor=${al} font-size=19 font-weight=600 fill=#fff>${a}</text><text x=${x+dx} y=${y+dy+18} text-anchor=${al} font-size=12.500 fill=#a59dbd>${b}</text>`;
+P.push(`<div class="ph B">${stars(50,.8)}${sb}
+<svg width=412 height=892 style="left:0;top:0"><g transform="rotate(-8 206 384)" fill=none stroke=#b49cff><ellipse cx=206 cy=384 rx=262 ry=152 stroke-opacity=.20 /><ellipse cx=206 cy=384 rx=330 ry=236 stroke-opacity=.14 /></g></svg>
+<img src=a/asset13r.webp style="left:-34px;top:196px;width:480px">
+<svg width=412 height=892 style="left:0;top:0;font-family:Sora">
+${sat(74,238,6,'252 days','Streak','#ffd98a','start',20,-3)}${sat(334,186,5,'Level 82','Celestial','#c9a4ff','end',-18,-3)}${sat(92,540,5,'218 km','to the Overlook','#7fd6ff','start',18,0)}${sat(330,512,6,'Pick one','Vigil · 2 days','#ff9d8a','end',-20,14)}</svg>
+<div style="left:28px;top:56px;font-size:21px;font-weight:600">Today</div><div style="right:28px;top:58px;font-size:14px;color:#a59dbd">Sat 21 Nov</div>
+<div style="left:0;right:0;top:612px;text-align:center"><div style="font-size:68px;font-weight:600;letter-spacing:-3px;line-height:1">8,412</div><div style="font-size:14.5px;color:#a59dbd;margin-top:10px">of 10,000 steps &nbsp;·&nbsp; 6.5 km</div></div>
+<div style="left:28px;right:28px;top:738px;display:flex;justify-content:space-between">${['M','T','W','T','F','S','S'].map((d,i)=>`<div style="text-align:center;font-size:12px;color:#8d85a6"><div style="width:26px;height:26px;border-radius:50%;margin-bottom:5px;${i<6?'background:#b88cff;opacity:'+(.55+.07*i):'border:2px solid #b88cff'}"></div></div>`).join('')}</div>
+<div style="left:34px;right:34px;bottom:50px;height:56px;border-radius:28px;background:#ffffff12;border:1px solid #ffffff1c"></div>${nav('home',0).replace('class=nav','class=nav style="left:34px;right:34px;bottom:50px;height:56px"')}${sys}</div>`);
+const ticks=[...Array(72)].map((_,i)=>{const a=i*5*Math.PI/180,r=i%6?160:154;return `<path d="M${206+r*Math.cos(a)} ${300+r*Math.sin(a)}L${206+166*Math.cos(a)} ${300+166*Math.sin(a)}"/>`}).join('');
+const con=[[120,350],[152,312],[190,326],[206,232],[232,322],[268,300],[300,346]];
+P.push(`<div class="ph B">${stars(40,.6)}${sb}
+<div style="left:28px;top:56px;font-size:21px;font-weight:600">Observatory</div><div style="right:28px;top:58px;font-size:14px;color:#a59dbd">2 days left</div>
+<svg width=412 height=892 style="left:0;top:0"><defs><radialGradient id=l><stop offset=.3 stop-color=#1b2350 /><stop offset=.85 stop-color=#0d1030 /><stop offset=1 stop-color=#05060f /></radialGradient></defs><circle cx=206 cy=300 r=150 fill=url(#l) /><g stroke=#cfc6ea stroke-opacity=.45>${ticks}</g><circle cx=206 cy=300 r=150 fill=none stroke=#cfc6ea stroke-opacity=.6 stroke-width=1.4 />
+<path d="M206 126A174 174 0 0 1 356.700 387" fill=none stroke=#f0c869 stroke-width=3 stroke-linecap=round />
+${[...Array(50)].map(()=>{const a=rnd()*6.3,r=Math.sqrt(rnd())*142;return `<circle cx=${206+r*Math.cos(a)} cy=${300+r*Math.sin(a)} r=${.4+rnd()} fill=#fff opacity=${.2+rnd()*.5} />`}).join('')}
+<path d="M${con.map(p=>p.join(' ')).join('L')}" fill=none stroke=#f0c869 stroke-opacity=.7 stroke-width=1.4 />${con.map((p,i)=>`<circle cx=${p[0]} cy=${p[1]} r=${i==3?13:9} fill=#f0c869 opacity=.16 /><circle cx=${p[0]} cy=${p[1]} r=${i==3?6:3.4} fill=#ffe9b8 />`).join('')}
+<path d="M24 292l-8 8 8 8M388 292l8 8-8 8" fill=none stroke=#fff stroke-width=2 /></svg>
+<div style="left:0;right:0;top:488px;text-align:center;padding:0 28px"><div style="font-size:14px;color:#f0c869;font-weight:600">Hard vigil</div><div style="font-size:26px;font-weight:600;letter-spacing:-.6px;margin-top:4px">One Great Day</div><div style="font-size:15px;color:#bdb5d2;margin-top:8px">Walk 19,000 steps in a single day</div>
+<div style="font-size:14px;margin-top:10px;color:#f6d98f">1,500 XP &nbsp;+&nbsp; gold badge &nbsp;+&nbsp; 1 shard</div></div>
+<div style="left:28px;right:28px;top:630px;display:flex;gap:10px"><div style="flex:1;height:52px;border-radius:16px;background:#b88cff;color:#150a2c;font-weight:600;font-size:16px;display:grid;place-items:center">Choose</div><div style="flex:1;height:52px;border-radius:16px;background:#ffffff14;font-weight:500;font-size:15px;display:grid;place-items:center">Reroll (4 left)</div></div>
+<div style="left:28px;right:28px;top:704px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${[['2','Menders'],['640','Honor'],['12','Vigils won']].map(([a,b])=>`<div style="background:#ffffff0c;border-radius:16px;padding:10px 14px"><div style="font-size:20px;font-weight:600">${a}</div><div style="font-size:12.5px;color:#a59dbd">${b}</div></div>`).join('')}</div>
+<div style="left:34px;right:34px;bottom:50px;height:56px;border-radius:28px;background:#ffffff12;border:1px solid #ffffff1c"></div>${nav('obs',0).replace('class=nav','class=nav style="left:34px;right:34px;bottom:50px;height:56px"')}${sys}</div>`);
+/* ---------- C Console */
+const cnav=on=>`<div style="left:0;right:0;bottom:44px;height:58px;display:flex;background:linear-gradient(#08080c00,#08080c 40%);border-top:1px solid #ffffff1a">${[['home','Home'],['streak','Streak'],['obs','Observatory'],['road','Journey'],['me','Profile']].map(([k,t])=>`<div style="flex:1;display:grid;place-items:center;position:relative;color:${k==on?'#fff':'#817d8e'};font:500 14px SairaC">${k==on?'<i style="position:absolute;top:-1px;left:18%;right:18%;height:3px;background:#c9a4ff"></i>':''}${t}</div>`).join('')}</div>`;
+P.push(`<div class="ph C">${stars(60,.7)}${sb}
+<img src=a/asset13r.webp style="left:-214px;top:62px;width:840px">
+<div style="inset:0;background:linear-gradient(#08080c00 48%,#08080cd9 66%,#08080c 78%)"></div>
+<div style="left:24px;right:24px;top:54px;display:flex;justify-content:space-between;align-items:flex-start"><div><div class=c style="font-size:21px;font-weight:700">TON 618</div><div style="font-size:13.5px;color:#a6a1b5">Day 252 &nbsp;/&nbsp; 119 without a Mender</div></div><div class="cut c" style="background:#ffffff1a;padding:7px 14px;font-size:15px;font-weight:500">Lv. 82</div></div>
+<div style="left:24px;right:24px;top:486px"><div class=c style="font-weight:700;font-size:104px;line-height:.86;letter-spacing:-3px">8,412</div><div style="display:flex;justify-content:space-between;font-size:15px;color:#c3bed1;margin-top:16px"><span>Steps today</span><span>84% of 10,000</span></div><div class=bar style="height:5px;margin-top:8px;border-radius:0"><i style="width:84%"></i></div></div>
+<div style="left:24px;right:24px;top:658px;display:grid;gap:7px">${[['Vigil','Choose one of three','2 days left','#ff9d8a'],['Journey','The Glass Overlook','218 km to go','#7fd6ff']].map(([a,b,c,d])=>`<div class=cut style="background:#ffffff12;height:54px;display:flex;align-items:center;padding:0 16px 0 0"><i style="width:4px;height:100%;background:${d};margin-right:14px"></i><div style="flex:1"><div style="font-size:12.5px;color:#a6a1b5">${a}</div><div class=c style="font-size:18px;font-weight:500;line-height:1.15">${b}</div></div><div style="font-size:14px;color:#dcd7ea">${c}</div></div>`).join('')}</div>
+${cnav('home')}${sys}</div>`);
+P.push(`<div class="ph C">${stars(30,.5)}${sb}<img src=a/dragon.webp style="right:-150px;top:10px;width:430px;opacity:.07">
+<div style="left:24px;right:24px;top:52px;display:flex;justify-content:space-between;align-items:flex-end"><div><div class=c style="font-size:38px;font-weight:700;line-height:1">Observatory</div><div style="font-size:14px;color:#a6a1b5;margin-top:4px">Week of 16 November &nbsp;/&nbsp; 2 days left</div></div></div>
+<div style="left:24px;right:24px;top:136px;display:flex;gap:22px;border-bottom:1px solid #ffffff1c" class=c>${['Vigils','Feats','Menders','Log'].map((t,i)=>`<div style="padding-bottom:9px;font-size:17px;font-weight:500;color:${i?'#8d899b':'#fff'};${i?'':'box-shadow:0 2px #c9a4ff'}">${t}</div>`).join('')}</div>
+<div style="left:24px;right:24px;top:190px;display:grid;gap:9px">${V.map((v,i)=>`<div class=cut style="background:${i==2?'linear-gradient(100deg,#f0c86933,#ffffff12 60%)':'#ffffff0f'};padding:14px 16px 14px 0;display:flex"><i style="width:4px;margin:-14px 12px -14px 0;background:${v[5]}"></i><img src=a/vigil_${v[0]}.webp style="width:64px;height:64px;object-fit:contain;margin-right:12px"><div style="flex:1"><div style="display:flex;justify-content:space-between;font-size:13px"><span style="color:${v[5]}">${v[1]}</span><span style="color:#a6a1b5">${['won 97%','won 69%','won 23%'][i]} of weeks</span></div><div class=c style="font-size:22px;font-weight:700;line-height:1.15">${v[2]}</div><div style="font-size:14.5px;color:#cdc8da;margin-top:3px">${v[3]}</div>${i==2?`<div style="display:flex;gap:7px;margin-top:11px;font-size:13.5px">${['1,500 XP','Gold badge','1 shard'].map(x=>`<span style="background:#0006;padding:4px 9px">${x}</span>`).join('')}</div><div style="display:flex;gap:8px;margin-top:12px" class=c><div class=cut style="flex:1;background:#f0c869;color:#1c1405;height:46px;display:grid;place-items:center;font-weight:700;font-size:17px">Accept</div><div class=cut style="flex:1;background:#ffffff1c;height:46px;display:grid;place-items:center;font-weight:500;font-size:16px">Reroll</div></div>`:`<div style="font-size:13.5px;color:#f6d98f;margin-top:4px">${v[4]} + ${v[0]} badge</div>`}</div></div>`).join('')}</div>
+<div style="left:24px;right:24px;top:688px;display:flex;justify-content:space-between;font-size:14.5px;color:#c3bed1"><span>Rerolls this week</span><span style="display:flex;gap:6px">${[1,1,1,1,0].map(x=>`<i style="width:22px;height:8px;transform:skewX(-24deg);background:${x?'#c9a4ff':'#ffffff22'}"></i>`).join('')}</span></div>
+<div style="left:24px;right:24px;top:716px;font-size:13.5px;color:#8d899b">The fifth comes with a 365 day streak.</div>
+${cnav('obs')}${sys}</div>`);
+const q=new URLSearchParams(location.search).get('i');document.body.innerHTML=q==null?P.join(''):P[q];
+</script>

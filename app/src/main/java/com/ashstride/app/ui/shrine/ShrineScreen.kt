@@ -1,46 +1,27 @@
+@file:OptIn(ExperimentalFoundationApi::class)
+
 package com.ashstride.app.ui.shrine
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
-import com.ashstride.app.ui.theme.DisplaySerif
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,364 +30,157 @@ import com.ashstride.app.domain.Challenge
 import com.ashstride.app.domain.ChallengeGenerator
 import com.ashstride.app.domain.ChallengeOdds
 import com.ashstride.app.domain.ChallengeText
-import com.ashstride.app.domain.FlameInfo
+import com.ashstride.app.domain.RerollRules
 import com.ashstride.app.domain.ShrineSky
 import com.ashstride.app.domain.WeekStatus
-import com.ashstride.app.ui.PastWeek
+import com.ashstride.app.domain.Words
+import com.ashstride.app.ui.Fmt
 import com.ashstride.app.ui.ShrineState
-import com.ashstride.app.ui.components.FlameShowcase
-import com.ashstride.app.ui.components.FlameView
+import com.ashstride.app.ui.SubScreen
+import com.ashstride.app.ui.components.AshButton
+import com.ashstride.app.ui.components.AshDialog
+import com.ashstride.app.ui.components.AshGhostButton
+import com.ashstride.app.ui.components.DialogButton
+import com.ashstride.app.ui.components.Figure
+import com.ashstride.app.ui.components.FigureLine
+import com.ashstride.app.ui.components.FigureRow
+import com.ashstride.app.ui.components.LinkRow
+import com.ashstride.app.ui.components.Page
 import com.ashstride.app.ui.components.ScreenHeader
 import com.ashstride.app.ui.components.SerifNumber
+import com.ashstride.app.ui.components.SkyBody
 import com.ashstride.app.ui.components.SkyHair
-import com.ashstride.app.ui.components.TrackedLabel
-import com.ashstride.app.ui.components.rememberReduceMotion
+import com.ashstride.app.ui.components.SkyLore
+import com.ashstride.app.ui.components.SmallLabel
 import com.ashstride.app.ui.components.rimColor
-import com.ashstride.app.ui.theme.Sky
-import kotlinx.coroutines.launch
+import com.ashstride.app.ui.guide.GuideTopic
+import com.ashstride.app.ui.rememberSafeScope
+import com.ashstride.app.ui.theme.Ui
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /**
- * The Shrine as a star shrine (Cosmic Lantern batch 2): a scene for the chapter you are walking, your own flame on the
- * altar, three sealed star sigils above it. Picking one ignites it and the other two drift away. Rules are unchanged
- * (ShrineEngine, pick window, one card per week); this file only draws them.
+ * The Observatory: the vigil of the week in the eyepiece of a telescope. While the week is open, a swipe shows the three on offer
+ * and one of them can be chosen; afterwards the chosen one stands there alone and lights up. Menders, honor and the vigils of past
+ * weeks have pages of their own, opened from the three figures below.
  */
 @Composable
-fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onGoalClick: () -> Unit, onOpenBadges: () -> Unit, onOpenTierMap: (Int) -> Unit) {
+fun ShrineScreen(app: AshstrideApp, contentPadding: PaddingValues, onOpen: (SubScreen) -> Unit) {
     val model = app.model
     val shrine by model.shrine.collectAsStateWithLifecycle()
     val inventory by model.inventory.collectAsStateWithLifecycle()
+    val honor by model.honor.collectAsStateWithLifecycle()
     val journey by model.journey.collectAsStateWithLifecycle()
     val snap by model.snapshot.collectAsStateWithLifecycle()
-    val chosenFlame by model.flame.collectAsStateWithLifecycle()
-    val goal by model.goal.collectAsStateWithLifecycle()
     val wins by model.wins.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val scope = rememberSafeScope()
     var confirm by remember { mutableStateOf<Challenge?>(null) }
-    var showFlame by remember { mutableStateOf(false) }
-    val dateFmt = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+    val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        ScreenHeader("Observatory", goal, onGoalClick)
-
-        val sh = shrine
-        if (sh == null) {
-            Text("Loading...", color = Sky.Muted)
-        } else {
-            val scene = journey?.let { model.story.sceneFor(it.chapter.id) }
-            val sceneIndex = journey?.let { ShrineSky.sceneIndex(it.chapter.id) } ?: 0
-            val lastLost = sh.past.firstOrNull()?.status == WeekStatus.LOST && sh.status == WeekStatus.OPEN
-            val mood = when {
-                sh.status == WeekStatus.WON -> SceneMood.WON
-                lastLost -> SceneMood.LOST
-                else -> SceneMood.QUIET
-            }
-
-            ShrineStage(
-                index = sceneIndex,
-                mood = mood,
-                sh = sh,
-                flame = chosenFlame,
-                onSigil = { c -> if (sh.canPick) confirm = c },
-                onFlame = { showFlame = true },
-            )
-            if (scene != null) {
-                Text(
-                    when {
-                        sh.status == WeekStatus.WON -> scene.won
-                        lastLost -> scene.lost
-                        else -> scene.arrive
-                    },
-                    color = Sky.Silver,
-                    fontFamily = DisplaySerif,
-                    fontStyle = FontStyle.Italic,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                )
-            }
-
-            // This week runs Monday to Sunday midnight; the next shrine opens on the Monday after.
-            val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
-            val weekEnd = ChallengeGenerator.weekEndFor(sh.weekStart)
-            val nextShrine = weekEnd.plusDays(1)
-            val weekLabel = dayFmt.format(sh.weekStart) + " > " + dayFmt.format(weekEnd)
+    val sh = shrine
+    val picked = sh?.picked
+    val nextWeek = sh?.let { dayFmt.format(ChallengeGenerator.weekEndFor(it.weekStart).plusDays(1)) }
+    Page(contentPadding, gap = 18.dp) {
+        ScreenHeader(
+            "Observatory",
             when {
-                sh.status == ShrineState.NONE -> {
-                    Text("The observatory is quiet. Sigils appear once your history has loaded.", color = Sky.Muted)
-                }
-                sh.status == WeekStatus.OPEN -> {
-                    SkyHeading("Choose your vigil  |  $weekLabel")
-                    Text(
-                        "Touch one sigil. It lights the moment you choose, and progress counts from Monday. The other two drift away.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Sky.Muted,
+                sh == null -> "Loading..."
+                sh.status == ShrineState.NONE -> "Your first vigils appear once your history has loaded."
+                sh.status == WeekStatus.OPEN -> "A vigil is a task for the week. Pick one, ${Words.count(sh.daysLeft, "day")} left."
+                sh.status == WeekStatus.WON -> "This week's vigil is won. New ones come on $nextWeek."
+                else -> "Your vigil for this week, ${Words.count(sh.daysLeft, "day")} left. New ones come on $nextWeek."
+            },
+            tip = GuideTopic.VIGILS,
+        )
+
+        val vigils = if (picked != null) listOf(picked) else sh?.offers.orEmpty()
+        if (sh != null && vigils.isNotEmpty()) {
+            val pager = rememberPagerState { vigils.size }
+            val shown = vigils[pager.currentPage.coerceIn(vigils.indices)]
+            Lens(
+                vigils, pager,
+                chosen = picked != null,
+                plan = { ShrineSky.plan(it, sh.soFar[it.id]) },
+                fraction = sh.soFar[shown.id]?.fraction?.toFloat() ?: 0f,
+            )
+            Crossfade(shown, animationSpec = tween(260), label = "vigil") { c -> VigilText(sh, c) }
+
+            if (picked == null && sh.canPick) {
+                val streak = snap?.streak?.total ?: 0
+                val level = snap?.level?.level ?: 1
+                val rerolls = RerollRules.left(sh.offers, streak, level)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AshButton("Choose", onClick = { confirm = shown }, modifier = Modifier.weight(1f))
+                    AshGhostButton(
+                        "Reroll ($rerolls left)", enabled = rerolls > 0, modifier = Modifier.weight(1f),
+                        onClick = { scope.launch { model.rerollChallenge(sh.weekStart, shown.id) } },
                     )
-                    Column {
-                        sh.offers.forEachIndexed { i, c ->
-                            if (i > 0) SkyHair(alpha = 0.18f)
-                            OfferRow(c, ChallengeOdds.label(sh.odds[c.id]), sh.canPick) { confirm = c }
-                        }
-                    }
                 }
-                else -> {
-                    SkyHeading("This week's vigil  |  $weekLabel")
-                    val picked = sh.picked
-                    if (picked != null) {
-                        val tint = rimColor(picked.rim)
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TrackedLabel(ChallengeText.tierName(picked.tier), color = tint)
-                            SerifNumber(ChallengeText.title(picked), 26.sp)
-                            Text(ChallengeText.describe(picked), color = Sky.Silver, style = MaterialTheme.typography.bodyMedium)
-                            TrialConstellation(ShrineSky.plan(picked, sh.progress), tint)
-                            val p = sh.progress
-                            if (p != null) {
-                                Text(ChallengeText.progress(picked, p), color = Sky.Bright, style = MaterialTheme.typography.titleSmall)
-                            }
-                            Text(ChallengeText.rewardText(picked), color = Sky.Dust, style = MaterialTheme.typography.labelLarge)
-                            val odds = ChallengeOdds.label(sh.odds[picked.id])
-                            if (odds != null) Text(odds, color = Sky.Muted, style = MaterialTheme.typography.bodySmall)
-                            Text(
-                                when (sh.status) {
-                                    WeekStatus.WON -> "Complete. Its star now shines in your vigil sky. The next observatory opens ${dayFmt.format(nextShrine)}."
-                                    else -> "${sh.daysLeft} day(s) left. The next observatory opens ${dayFmt.format(nextShrine)}."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Sky.Muted,
-                            )
-                        }
-                    }
-                }
+                RerollRules.nextHint(streak, level)?.let { SmallLabel(it.replace("One more", "One more reroll"), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
             }
-
-            // Mender shards: three shard stars forge a Mender at a lantern spark.
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SkyHeading("Mender stash")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TrackedLabel("Shards", size = 11.sp)
-                    TrackedLabel("Menders  ${inventory.menders}", size = 11.sp)
-                }
-                ShardStars(inventory.shards, inventory.menders)
-                Text(
-                    "Hard vigils give 1 shard, Legendary give 2. Great milestones pay shards too: long streaks, lifetime steps and far destinations on the road. Three shards forge a Mender, which fixes one missed day on the Streak page. You can hold as many as you earn, and take one back off a mended day to use it somewhere else.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Sky.Muted,
-                )
-            }
-
-            HonorPanel(app, onOpenBadges)
-
-            if (sh.past.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SkyHeading("Past weeks")
-                    for (w in sh.past) PastRow(w, dateFmt)
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SkyHeading("Your vigil sky")
-                TrialSky(wins.size)
-                Text(
-                    if (wins.isEmpty()) "No vigil won yet. The first one lights the first star." else "${wins.size} vigil(s) won: one star for each.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Sky.Muted,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+            if (sh.status == WeekStatus.WON) {
+                journey?.let { model.story.sceneFor(it.chapter.id).won }?.let { SkyLore(it, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
             }
         }
-        Spacer(Modifier.height(8.dp))
-    }
 
-    val flameNow = snap
-    if (showFlame && flameNow != null) {
-        FlameShowcase(
-            info = chosenFlame ?: flameNow.flame,
-            onOpenTierMap = { showFlame = false; onOpenTierMap(0) },
-            onDismiss = { showFlame = false },
-            bestPure = flameNow.streak.bestPure,
-        )
+        Column(Modifier.padding(top = 4.dp)) {
+            SkyHair()
+            FigureRow(Modifier.padding(top = 8.dp)) {
+                Figure(Fmt.n(inventory.menders), "Menders", Modifier.weight(1f)) { onOpen(SubScreen.MENDERS) }
+                FigureLine()
+                Figure(Fmt.n(honor.balance), "Honor", Modifier.weight(1f)) { onOpen(SubScreen.HONOR) }
+                FigureLine()
+                Figure(Fmt.n(wins.size), "Vigils won", Modifier.weight(1f)) { onOpen(SubScreen.VIGILS) }
+            }
+        }
+        LinkRow("Goals", "This week, this month, this year") { onOpen(SubScreen.GOALS) }
     }
 
     val c = confirm
     if (c != null) {
-        AlertDialog(
+        AshDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Light this sigil?") },
+            title = "Choose ${ChallengeText.title(c)}?",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(ChallengeText.tierName(c.tier) + ": " + ChallengeText.title(c), style = MaterialTheme.typography.titleMedium)
                     Text(ChallengeText.describe(c))
-                    Text(ChallengeText.rewardText(c), color = MaterialTheme.colorScheme.secondary)
-                    Text(
-                        "You cannot change your pick afterwards. The other two sigils fade away.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(ChallengeText.rewardText(c), color = Ui.Gold)
+                    Text("You cannot change it afterwards, and the other two are gone for this week.")
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                DialogButton("Choose", onClick = {
                     val ws = shrine?.weekStart
                     confirm = null
                     if (ws != null) scope.launch { model.pickChallenge(ws, c.id) }
-                }) { Text("Light it") }
+                })
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+            dismissButton = { DialogButton("Cancel", onClick = { confirm = null }, quiet = true) },
         )
     }
 }
 
-private val StageHeight = 300.dp
-private val SigilBox = 88.dp
-private val SigilGap = 12.dp
-
-/** The scene, your flame on the altar and the weekly sigils floating above it. */
+/** What the vigil in the eyepiece asks for, what it gives and how far you are. */
 @Composable
-private fun ShrineStage(
-    index: Int,
-    mood: SceneMood,
-    sh: ShrineState,
-    flame: FlameInfo?,
-    onSigil: (Challenge) -> Unit,
-    onFlame: () -> Unit,
-) {
-    val pickedId = sh.picked?.id
-    val drift = remember { Animatable(0f) }
-    LaunchedEffect(pickedId) {
-        if (pickedId != null) drift.animateTo(1f, tween(2200)) else drift.snapTo(0f)
-    }
-    val reduce = rememberReduceMotion()
-    val transition = rememberInfiniteTransition(label = "sigils")
-    val pulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart),
-        label = "sigilPulse",
-    )
-
-    Box(Modifier.fillMaxWidth().height(StageHeight)) {
-        Canvas(Modifier.fillMaxSize()) { drawShrineScene(index, mood) }
-
-        if (flame != null) {
-            FlameView(
-                flame,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = StageHeight * (1f - SceneGeo.ALTAR_TOP))
-                    .size(80.dp)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onFlame() },
-            )
-        }
-
-        if (sh.status != ShrineState.NONE && sh.offers.isNotEmpty()) {
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(SigilGap),
-            ) {
-                sh.offers.forEachIndexed { i, c ->
-                    val isPick = pickedId == c.id
-                    val state = if (pickedId == null || !isPick) SigilState.SEALED else SigilState.IGNITED
-                    val tint = rimColor(c.rim)
-                    val tap = pickedId == null && sh.canPick
-                    Box(
-                        Modifier
-                            .size(SigilBox)
-                            .graphicsLayer {
-                                val k = drift.value
-                                if (pickedId != null) {
-                                    if (isPick) {
-                                        translationX = (1 - i) * (SigilBox + SigilGap).toPx() * k
-                                        scaleX = 1f + 0.18f * k
-                                        scaleY = 1f + 0.18f * k
-                                    } else {
-                                        alpha = 1f - k
-                                        translationY = -46.dp.toPx() * k
-                                        translationX = (i - 1) * 14.dp.toPx() * k
-                                    }
-                                }
-                            }
-                            .then(
-                                if (tap) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSigil(c) }
-                                else Modifier,
-                            ),
-                    ) {
-                        Canvas(Modifier.fillMaxSize()) {
-                            drawSigil(
-                                Offset(size.width / 2f, size.height * 0.44f),
-                                size.width * 0.34f,
-                                c.rim,
-                                state,
-                                if (reduce) 0f else pulse,
-                            )
-                        }
-                        TrackedLabel(
-                            ChallengeText.tierName(c.tier),
-                            color = tint,
-                            size = 10.sp,
-                            spacing = 1.6.sp,
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OfferRow(c: Challenge, odds: String?, canPick: Boolean, onClick: () -> Unit) {
-    val tint = rimColor(c.rim)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(enabled = canPick, onClick = onClick)
-            .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.Top,
+private fun VigilText(sh: ShrineState, c: Challenge) {
+    val progress = sh.soFar[c.id]
+    Column(
+        // The three are not equally long; a common height keeps the buttons in their place while you look through them.
+        Modifier.fillMaxWidth().heightIn(min = 166.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Canvas(Modifier.padding(top = 4.dp).size(24.dp)) {
-            drawGlint(center, 8.dp.toPx(), tint, alpha = 0.55f)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            TrackedLabel(ChallengeText.tierName(c.tier), color = tint)
-            SerifNumber(ChallengeText.title(c), 21.sp)
-            Text(ChallengeText.describe(c), color = Sky.Silver, style = MaterialTheme.typography.bodyMedium)
-            Text(ChallengeText.rewardText(c), color = Sky.Dust, style = MaterialTheme.typography.labelLarge)
-            if (odds != null) Text(odds, color = Sky.Muted, style = MaterialTheme.typography.bodySmall)
-            if (canPick) TrackedLabel("Tap to choose", color = Sky.Fire, size = 11.sp)
-        }
-    }
-}
-
-@Composable
-private fun PastRow(w: PastWeek, fmt: DateTimeFormatter) {
-    val tint = w.picked?.let { rimColor(it.rim) } ?: Sky.Muted
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        TrialMarkStar(ShrineSky.markOf(w.status), tint, Modifier.size(24.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                w.picked?.let { ChallengeText.title(it) + "  |  " + ChallengeText.tierName(it.tier) } ?: "No sigil chosen",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Sky.Silver,
-            )
-            Text(
-                fmt.format(w.weekStart) + " > " + fmt.format(ChallengeGenerator.weekEndFor(w.weekStart)),
-                style = MaterialTheme.typography.bodySmall,
-                color = Sky.Muted,
+        SmallLabel(ChallengeText.tierName(c.tier) + " vigil", color = rimColor(c.rim), textAlign = TextAlign.Center)
+        SerifNumber(ChallengeText.title(c), 30.sp, textAlign = TextAlign.Center, maxLines = 2)
+        SkyBody(ChallengeText.describe(c), color = Ui.Text, textAlign = TextAlign.Center)
+        SkyBody(ChallengeText.rewardText(c), color = Ui.Gold, textAlign = TextAlign.Center)
+        if (progress != null) {
+            SkyBody(
+                if (sh.status == WeekStatus.WON) "Done: " + ChallengeText.progress(c, progress) else "This week so far: " + ChallengeText.progress(c, progress),
+                textAlign = TextAlign.Center,
             )
         }
-        when (w.status) {
-            WeekStatus.WON -> TrackedLabel("Won", color = Sky.Dust, size = 11.sp)
-            WeekStatus.LOST -> TrackedLabel("Cold", color = Sky.Muted, size = 11.sp)
-            else -> TrackedLabel("Skipped", color = Sky.Muted, size = 11.sp)
-        }
+        ChallengeOdds.label(sh.odds[c.id])?.let { SmallLabel("$it.", textAlign = TextAlign.Center) }
     }
 }
