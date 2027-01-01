@@ -2,6 +2,7 @@ package com.ashstride.app.ui
 
 import androidx.room.withTransaction
 import com.ashstride.app.AshstrideApp
+import com.ashstride.app.data.HonestBook
 import com.ashstride.app.data.SkyBook
 import com.ashstride.app.data.UiPrefs
 import com.ashstride.app.data.db.BadgeUnlock
@@ -83,6 +84,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
@@ -91,6 +93,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A shower while it is on: what was walked in it so far and the XP that has added. */
 data class MeteorNow(val shower: MeteorShower, val steps: Int, val xp: Int)
@@ -411,8 +414,19 @@ class AppModel(private val app: AshstrideApp) {
                 }
             }
         }
+        val honest = scope.launch {
+            try {
+                keepHonest()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // All or nothing: the next start tries again.
+                app.failed(e)
+            }
+        }
         // Settle finished weeks and open this week's cards whenever the ledger, the step buckets or the date change.
         scope.launch {
+            honest.join()
             combine(ledger, samples, _today) { l, s, t -> Triple(l.size, s.size, t) }.collect {
                 try {
                     settleWeeks()
@@ -428,6 +442,7 @@ class AppModel(private val app: AshstrideApp) {
         }
         // Showers and world dust follow the steps, the level, and the clock: a shower begins and ends by itself.
         scope.launch {
+            honest.join()
             combine(snapshot, samples, wins, showerClock) { s, _, _, _ -> s }.collectLatest { s ->
                 if (s == null) return@collectLatest
                 delay(400)
@@ -441,6 +456,7 @@ class AppModel(private val app: AshstrideApp) {
             }
         }
         scope.launch {
+            honest.join()
             combine(snapshot, weekRows, journey) { s, w, j -> Triple(s, w, j) }.collect { (s, w, j) ->
                 if (s != null && j != null) {
                     try {
@@ -451,6 +467,24 @@ class AppModel(private val app: AshstrideApp) {
                 }
             }
         }
+    }
+
+    /** Once, before anything is paid or celebrated: takes out of the books what was never earned (see [HonestBook]). */
+    private suspend fun keepHonest() {
+        if (uiPrefs.honest()) return
+        val taken = withContext(Dispatchers.IO) { HonestBook(db).tidy(LocalDate.now(), ZoneId.systemDefault()) }
+        if (taken != null) {
+            // What is paid and celebrated next goes by these, so they have to know first.
+            withTimeoutOrNull(10_000) {
+                snapshot.first { s -> s != null && s.level.level <= taken.level }
+                if (taken.vigils.isNotEmpty()) weekRows.first { w -> w.isNotEmpty() && w.none { it.status == WeekStatus.WON && it.picked in taken.vigils } }
+                wins.first { w -> w.none { it.challenge.id in taken.vigils } }
+            }
+            // What is earned from here on is celebrated as if for the first time.
+            uiPrefs.seen().level?.let { if (it > taken.level) uiPrefs.setSeenLevel(taken.level) }
+            uiPrefs.seenFeats()?.let { uiPrefs.setSeenFeats(it - taken.feats) }
+        }
+        uiPrefs.setHonest()
     }
 
     fun refreshToday() {

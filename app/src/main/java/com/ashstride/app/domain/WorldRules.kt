@@ -288,7 +288,7 @@ object WorldBook {
 
     fun egg(e: WarmEgg): String = "${e.key}|${e.since}|${e.stepsBefore}"
 
-    private fun eggOf(ref: String): WarmEgg? {
+    fun eggOf(ref: String): WarmEgg? {
         val p = ref.split("|")
         if (p.size < 3) return null
         return WarmEgg(p[0], runCatching { LocalDate.parse(p[1]) }.getOrNull() ?: return null, p[2].toIntOrNull() ?: return null)

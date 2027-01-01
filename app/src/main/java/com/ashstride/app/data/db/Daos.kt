@@ -1,6 +1,7 @@
 package com.ashstride.app.data.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -88,6 +89,9 @@ interface XpDao {
 
     @Query("SELECT * FROM xp_event WHERE type = :type")
     fun observeByType(type: String): Flow<List<XpEvent>>
+
+    @Delete
+    suspend fun delete(rows: List<XpEvent>)
 
     @Query("DELETE FROM xp_event")
     suspend fun deleteAll()
@@ -181,6 +185,9 @@ interface BadgeDao {
 
     @Query("SELECT * FROM badge_unlock")
     fun observeAll(): Flow<List<BadgeUnlock>>
+
+    @Delete
+    suspend fun delete(rows: List<BadgeUnlock>)
 
     @Query("DELETE FROM badge_unlock")
     suspend fun deleteAll()

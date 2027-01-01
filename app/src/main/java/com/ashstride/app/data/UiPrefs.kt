@@ -48,6 +48,7 @@ class UiPrefs(private val context: Context) {
     private val seenMonthsKey = stringSetPreferencesKey("seen_lit_months")
     private val seenFeatsKey = stringSetPreferencesKey("seen_feats")
     private val featsRecoveredKey = booleanPreferencesKey("feats_recovered")
+    private val honestKey = booleanPreferencesKey("honest_book")
     private val showerSeenKey = stringPreferencesKey("shower_seen")
     private val showerOverKey = stringPreferencesKey("shower_over")
     private val welcomedKey = booleanPreferencesKey("welcomed")
@@ -146,6 +147,10 @@ class UiPrefs(private val context: Context) {
     /** True once feats celebrated before 0.12.1, when they were not yet kept on record, have been put on record. */
     suspend fun featsRecovered(): Boolean = context.uiStore.data.first()[featsRecoveredKey] ?: false
     suspend fun setFeatsRecovered() { context.uiStore.edit { it[featsRecoveredKey] = true } }
+
+    /** Whether the books were looked through for what was not earned. */
+    suspend fun honest(): Boolean = context.uiStore.data.first()[honestKey] ?: false
+    suspend fun setHonest() { context.uiStore.edit { it[honestKey] = true } }
 
     suspend fun seen(): SeenMarks {
         val p = context.uiStore.data.first()
